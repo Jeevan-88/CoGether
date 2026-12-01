@@ -353,11 +353,15 @@ export default function ProductDetailPage({
               type="button"
               className="coshop-pdp-buy-now-btn"
               onClick={() => {
-                handleAddToCartClick();
-                alert(`Proceeding to instant checkout for ${product.title}`);
+                if (product.affiliateUrl) {
+                  window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer');
+                } else {
+                  handleAddToCartClick();
+                  alert(`Proceeding to instant checkout for ${product.title}`);
+                }
               }}
             >
-              Buy now
+              {product.affiliateUrl ? `Buy on ${product.retailerName || 'Store'} ↗` : 'Buy now'}
             </button>
           </div>
 

@@ -18,13 +18,10 @@ export default function ContentDetailsModal({
     content.playbackMode === 'YOUTUBE_PLAYER';
 
   const defaultPoster =
-    content.poster ||
-    'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80';
+    content.poster || '/assets/posters/night_of_the_living_dead.jpg';
 
   const defaultBackdrop =
-    content.backdrop ||
-    content.poster ||
-    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1920&q=80';
+    content.backdrop || content.poster || '/assets/cinema/aot_hero.jpg';
 
   return (
     <div className="cd-overlay" onClick={onClose}>
@@ -46,9 +43,11 @@ export default function ContentDetailsModal({
             <img
               src={defaultPoster}
               alt={content.title}
+              referrerPolicy="no-referrer"
               className="cd-poster"
               onError={(e) => {
-                e.target.src = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80';
+                e.target.onerror = null;
+                e.target.src = '/assets/posters/night_of_the_living_dead.jpg';
               }}
             />
             <div className="cd-titles">
@@ -60,6 +59,7 @@ export default function ContentDetailsModal({
               <div className="cd-metadata-pills">
                 {content.year && <span className="cd-pill">{content.year}</span>}
                 {content.runtime && <span className="cd-pill">{content.runtime}</span>}
+                {content.language && <span className="cd-pill">{content.language}</span>}
                 {content.genre && <span className="cd-pill">{content.genre}</span>}
                 {content.rating && (
                   <span className="cd-pill rating">
@@ -107,41 +107,50 @@ export default function ContentDetailsModal({
                 <button
                   type="button"
                   className="wt-btn wt-btn-primary"
-                  onClick={() => {
-                    onClose();
-                    onPlayDirect(content);
-                  }}
+                  onClick={() => onPlayDirect(content)}
                 >
                   ▶ Watch Free (Instant)
                 </button>
                 <button
                   type="button"
                   className="wt-btn wt-btn-secondary"
-                  onClick={() => {
-                    onClose();
-                    onWatchTogether(content);
-                  }}
+                  onClick={() => onWatchTogether(content)}
                 >
                   👥 Watch Together
                 </button>
               </>
             ) : (
               <>
+                {content.trailerUrl && (
+                  <button
+                    type="button"
+                    className="wt-btn wt-btn-primary"
+                    onClick={() =>
+                      onPlayDirect({
+                        ...content,
+                        title: `${content.title} (Official Trailer)`,
+                        providerName: 'YouTube',
+                        sourceType: 'YOUTUBE',
+                        playbackMode: 'YOUTUBE_PLAYER',
+                        videoStreamUrl: content.trailerUrl
+                      })
+                    }
+                  >
+                    ▶ Watch Official Trailer
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="wt-btn wt-btn-primary"
-                  onClick={() => {
-                    onClose();
-                    onWatchTogether(content);
-                  }}
+                  className={content.trailerUrl ? 'wt-btn wt-btn-secondary' : 'wt-btn wt-btn-primary'}
+                  onClick={() => onWatchTogether(content)}
                 >
-                  👥 Watch Together Setup
+                  👥 Watch Full Movie Setup
                 </button>
                 {content.externalUrl && (
                   <button
                     type="button"
                     className="wt-btn wt-btn-secondary"
-                    onClick={() => window.open(content.externalUrl, '_blank')}
+                    onClick={() => window.open(content.externalUrl, '_blank', 'noopener,noreferrer')}
                   >
                     ↗ Visit {content.providerName || 'Platform'}
                   </button>

@@ -7,14 +7,22 @@ import BuildingInteriorView from './components/BuildingInteriorView';
 import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
 import MergedCameraView from './MergedCameraView';
+import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 
 /**
  * CoStudy World — 2D Learning City & Gamified CSE Knowledge World
  * Master container managing HUD, View States, and Learning Loops.
  */
-export default function CoStudyWorld({ onBackToHome, onSelectService } = {}) {
-  const { user, profile, accessToken, logout } = useAuth();
-  const displayName = profile?.displayName || profile?.username || user?.name || (user?.isGuest ? 'Guest' : 'Scholar');
+export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProfile, onOpenAuth } = {}) {
+  const { user, profile, accessToken, guestRemainingSeconds } = useAuth();
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
+  const displayName =
+    profile?.displayName ||
+    profile?.display_name ||
+    fullName ||
+    profile?.username ||
+    user?.name ||
+    (user && !user.isGuest ? 'Member' : 'Guest');
   // Current view state: 'CITY_MAP', 'BUILDING_INTERIOR', 'LESSON_STAGE', 'STUDY_ROOM'
   const [currentView, setCurrentView] = useState('CITY_MAP');
 
@@ -160,6 +168,40 @@ export default function CoStudyWorld({ onBackToHome, onSelectService } = {}) {
           >
             <span>📹</span>
             <span>{currentView === 'STUDY_ROOM' ? 'Exit Room' : 'Duo Study Room'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (user && !user.isGuest) {
+                if (onOpenProfile) onOpenProfile();
+              } else if (onOpenAuth) {
+                onOpenAuth('signup');
+              }
+            }}
+            title={user && !user.isGuest ? 'Open Profile, Avatar & Account Deletion' : 'Guest Preview — Sign Up Free'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '5px 12px 5px 6px',
+              borderRadius: '999px',
+              border: '1px solid rgba(255,255,255,0.18)',
+              background: 'rgba(255,255,255,0.08)',
+              color: '#fff',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 700
+            }}
+          >
+            <div style={{ width: '26px', height: '26px', borderRadius: '50%', overflow: 'hidden', background: '#1e293b', flexShrink: 0 }}>
+              <CogetherAvatarRenderer config={profile?.avatarConfig || profile?.avatar_config} size={26} animated={false} />
+            </div>
+            <span>
+              {user && !user.isGuest
+                ? `${displayName}${profile?.username ? ` (@${profile.username})` : ''}`
+                : `Guest${guestRemainingSeconds != null ? ` ${Math.floor(guestRemainingSeconds / 60)}:${String(guestRemainingSeconds % 60).padStart(2, '0')}` : ''}`}
+            </span>
           </button>
         </div>
       </header>

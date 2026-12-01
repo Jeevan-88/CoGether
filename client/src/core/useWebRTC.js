@@ -137,6 +137,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
   }, [sendTelemetry, updatePeerState]);
 
   useEffect(() => {
+    if (!roomId || !signalingUrl) return undefined;
     let cancelled = false;
 
     async function initMediaAndSocket() {

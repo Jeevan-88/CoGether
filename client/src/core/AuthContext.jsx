@@ -119,30 +119,67 @@ export function AuthProvider({ children }) {
     restoreSession();
   }, [restoreSession]);
 
-  // Server-authoritative 5-minute guest countdown
+  // Server-authoritative AND anonymous browser 5-minute guest countdown across platform hubs
   useEffect(() => {
-    if (!user?.isGuest || !user?.guestExpiresAt) return;
+    if (isLoading) return undefined;
+
+    if (user && !user.isGuest) {
+      try {
+        sessionStorage.removeItem('cogether_anon_preview_expires_at');
+      } catch (_e) {}
+      setGuestRemainingSeconds(null);
+      setIsGuestExpired(false);
+      return undefined;
+    }
 
     const updateCountdown = () => {
-      const now = Date.now();
-      const expiresAt = new Date(user.guestExpiresAt).getTime();
-      const diff = Math.max(0, Math.floor((expiresAt - now) / 1000));
+      const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const inServiceModule =
+        /\/(cowatch|watch|cinema|coplay|games|play|coshop|shop|costudy|study|room)/.test(path) ||
+        /tab=(cinemaHub|gamesHub|coshop|studyHub)/.test(search);
+
+      let expiresAt = null;
+      if (user?.isGuest && user?.guestExpiresAt) {
+        expiresAt = new Date(user.guestExpiresAt).getTime();
+      } else if (!user && inServiceModule) {
+        try {
+          const saved = sessionStorage.getItem('cogether_anon_preview_expires_at');
+          if (saved && Number(saved) > 0) {
+            expiresAt = Number(saved);
+          } else {
+            expiresAt = Date.now() + 300 * 1000;
+            sessionStorage.setItem('cogether_anon_preview_expires_at', String(expiresAt));
+          }
+        } catch (_e) {
+          expiresAt = Date.now() + 300 * 1000;
+        }
+      }
+
+      if (!expiresAt) {
+        setGuestRemainingSeconds(null);
+        return;
+      }
+
+      const diff = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
       setGuestRemainingSeconds(diff);
 
       if (diff <= 0) {
         setIsGuestExpired(true);
-        localStorage.removeItem('cogether_access_token');
-        localStorage.removeItem('cogether_refresh_token');
-        setAccessToken(null);
-        setUser(null);
-        setProfile(null);
+        if (user?.isGuest) {
+          localStorage.removeItem('cogether_access_token');
+          localStorage.removeItem('cogether_refresh_token');
+          setAccessToken(null);
+          setUser(null);
+          setProfile(null);
+        }
       }
     };
 
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, isLoading]);
 
   // Start 5-minute Guest Exploration Session
   const startGuestSession = async (displayName = 'Guest') => {
@@ -189,31 +226,6 @@ export function AuthProvider({ children }) {
       return { success: false, error: 'NETWORK_ERROR' };
     }
   };
-
-  // 5-minute Guest countdown timer and expiration enforcement
-  useEffect(() => {
-    if (!user?.isGuest || !user?.guestExpiresAt) {
-      return;
-    }
-
-    const interval = setInterval(() => {
-      const expiresAt = new Date(user.guestExpiresAt).getTime();
-      const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
-      setGuestRemainingSeconds(remaining);
-      if (remaining <= 0) {
-        clearInterval(interval);
-        setIsGuestExpired(true);
-        localStorage.removeItem('cogether_access_token');
-        localStorage.removeItem('cogether_refresh_token');
-        setAccessToken(null);
-        setUser(null);
-        setProfile(null);
-        setAuthError('Guest session expired. Please sign up or log in to continue.');
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [user?.isGuest, user?.guestExpiresAt]);
 
   // Direct registration with Email, Password (Argon2id), Handle & Profile Setup
   const registerWithPassword = async ({

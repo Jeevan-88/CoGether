@@ -2,6 +2,10 @@ import { MOVIE_CATALOG } from './movieCatalog.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useSocial } from '../../core/SocialContext.jsx';
+import { API_URL } from '../../config/api.js';
+import { getSignalingUrl } from '../../core/signalingConfig.js';
+import { useWebRTC } from '../../core/useWebRTC.js';
+import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import {
   pushRoute,
   replaceRoute,
@@ -57,7 +61,7 @@ const renderLogo = (k, size = 18) => {
   );
 };
 
-// ── HERO DATA (Exact Verified Titles from Master Catalog) ──
+// ── HERO DATA (Verified Crisp Original Posters & Chromium-Verified Playable Streams) ──
 const H = [
   {
     t: 'Attack on Titan Part 1: Guren no Yumiya',
@@ -67,12 +71,27 @@ const H = [
     bg: '#180a0e',
     x: 65,
     y: 30,
-    poster: 'https://img.youtube.com/vi/AHT772bRkMY/maxresdefault.jpg',
+    poster: '/assets/cinema/aot_hero.jpg',
     stream: 'https://www.youtube.com/watch?v=AHT772bRkMY',
     ytId: 'AHT772bRkMY',
     platform: 'youtube',
     tag: 'Featured Anime Stream',
     synopsis: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth. Watch the complete feature-length anime movie directly.'
+  },
+  {
+    t: 'Tears of Steel — 4K Sci-Fi Open Film',
+    m: '2012 · Sci-Fi Action · 4K CC-BY',
+    a: '#3d6fa0',
+    b: '#1e2540',
+    bg: '#101422',
+    x: 50,
+    y: 35,
+    poster: 'https://i.ytimg.com/vi/R6MlUcmOul8/maxresdefault.jpg',
+    stream: 'https://www.youtube.com/watch?v=R6MlUcmOul8',
+    ytId: 'R6MlUcmOul8',
+    platform: 'youtube',
+    tag: '4K Sci-Fi Stream',
+    synopsis: 'A team of warriors and scientists defends futuristic Amsterdam from destructive robots in this 4K open-source VFX featurette.'
   },
   {
     t: 'Akira',
@@ -82,7 +101,7 @@ const H = [
     bg: '#1a0b12',
     x: 75,
     y: 25,
-    poster: 'https://upload.wikimedia.org/wikipedia/en/5/5d/AKIRA_%281988_poster%29.jpg',
+    poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
     stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU',
     ytId: 'YvfWrC5prvU',
     platform: 'youtube',
@@ -90,29 +109,14 @@ const H = [
     synopsis: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.'
   },
   {
-    t: 'Ramayana: The Legend of Prince Rama',
-    m: '1992 · Anime Epic · 2h 15m',
-    a: '#c97d28',
-    b: '#2f1b40',
-    bg: '#1c1010',
-    x: 50,
-    y: 35,
-    poster: 'https://img.youtube.com/vi/qv9z4rp375U/maxresdefault.jpg',
-    stream: 'https://www.youtube.com/watch?v=qv9z4rp375U',
-    ytId: 'qv9z4rp375U',
-    platform: 'youtube',
-    tag: 'Animation Classic',
-    synopsis: 'Prince Rama is exiled from Ayodhya and embarks on a sacred quest across ancient India with Lakshmana and Hanuman to rescue Sita from Ravana.'
-  },
-  {
     t: 'Night of the Living Dead',
-    m: '1968 · Horror · 1h 35m',
+    m: '1968 · Horror Classic · 1h 35m',
     a: '#6b1530',
     b: '#3a3a3f',
     bg: '#1a0c12',
     x: 72,
     y: 28,
-    poster: 'https://archive.org/download/night_of_the_living_dead_ipod/__ia_thumb.jpg',
+    poster: '/assets/posters/night_of_the_living_dead.jpg',
     stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4',
     platform: 'tubi',
     tag: 'Free Public Domain Cinema',
@@ -120,660 +124,253 @@ const H = [
   }
 ];
 
-// ── FOCUS CAROUSEL DATA (8 Trending Titles from Template) ──
+// ── FOCUS CAROUSEL DATA (Verified Original Posters — High-Res & Crisp) ──
 const T = [
-  { t: 'Attack on Titan Part 1: Guren no Yumiya', y: '2014 · 1h 59m', r: '9.1', p: 'crunchyroll', a: '#8a1e2b', b: '#2a1518', poster: 'https://img.youtube.com/vi/AHT772bRkMY/maxresdefault.jpg', desc: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to join the Scout Regiment to exterminate every Titan on Earth.' },
-  { t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'crunchyroll', a: '#c5222f', b: '#2d1630', poster: 'https://upload.wikimedia.org/wikipedia/en/5/5d/AKIRA_%281988_poster%29.jpg', desc: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.' },
-  { t: 'SPY × FAMILY CODE: White', y: '2023 · 1h 50m', r: '8.7', p: 'crunchyroll', a: '#e0536c', b: '#2f1525', poster: 'https://upload.wikimedia.org/wikipedia/en/b/be/Spy_%C3%97_Family_Code_White_poster.jpg', desc: 'While on a winter family trip, Anya accidentally swallows a chocolate concealing secret microfilm.' },
-  { t: 'Ramayana: The Legend of Prince Rama', y: '1992 · 2h 15m', r: '9.3', p: 'crunchyroll', a: '#c97d28', b: '#2f1b40', poster: 'https://img.youtube.com/vi/qv9z4rp375U/maxresdefault.jpg', desc: 'Prince Rama is exiled from Ayodhya and embarks on a sacred quest to rescue Sita from the demon king Ravana.' },
-  { t: 'Night of the Living Dead', y: '1968 · 1h 35m', r: '8.2', p: 'tubi', a: '#6b1530', b: '#3a3a3f', poster: 'https://archive.org/download/night_of_the_living_dead_ipod/__ia_thumb.jpg', desc: 'Strangers barricade themselves in a rural farmhouse to defend against flesh-eating ghouls in George Romero’s classic.' },
-  { t: 'House on Haunted Hill', y: '1959 · 1h 15m', r: '8.1', p: 'tubi', a: '#8d8a92', b: '#5a1228', poster: 'https://archive.org/download/The_House_On_Haunted_Hill/__ia_thumb.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked in a haunted mansion.' },
-  { t: 'The General', y: '1926 · 1h 18m', r: '8.5', p: 'tubi', a: '#9a2a45', b: '#4a4a50', poster: 'https://archive.org/download/TheGeneral/__ia_thumb.jpg', desc: 'Buster Keaton stars as train engineer Johnnie Gray racing behind enemy lines to rescue his beloved locomotive.' },
-  { t: 'Little Nemo: Adventures in Slumberland', y: '1989 · 1h 25m', r: '8.3', p: 'crunchyroll', a: '#3d6fa0', b: '#1e2540', poster: 'https://upload.wikimedia.org/wikipedia/en/e/eb/Little_Nemo_Adventures_in_Slumberland_poster.jpg', desc: 'A young boy journeys into the magnificent kingdom of Slumberland to rescue King Morpheus with the royal scepter.' }
+  { t: 'Attack on Titan Part 1: Guren no Yumiya', y: '2014 · 1h 59m', r: '9.1', p: 'youtube', free: true, ytId: 'AHT772bRkMY', stream: 'https://www.youtube.com/watch?v=AHT772bRkMY', a: '#8a1e2b', b: '#2a1518', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg', desc: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to join the Scout Regiment to exterminate every Titan on Earth.' },
+  { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', y: '2013 · 2h 10m', r: '8.7', p: 'youtube', free: true, language: 'Hindi', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', a: '#c97d28', b: '#2f1b40', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Biographical sports drama starring Farhan Akhtar — watch full Hindi movie free inside CoWatch.' },
+  { t: 'Aditya 369 (4K Telugu Full Movie)', y: '1991 · 2h 17m', r: '8.8', p: 'youtube', free: true, language: 'Telugu', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', a: '#3d6fa0', b: '#1e2540', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Iconic Telugu time-travel sci-fi classic restored in 4K.' },
+  { t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'youtube', free: true, ytId: 'YvfWrC5prvU', stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU', a: '#c5222f', b: '#2d1630', poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg', desc: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.' },
+  { t: 'Your Name.', y: '2016 · 1h 47m', r: '8.9', p: 'crunchyroll', trailerYtId: 'xU47nhruN-Q', a: '#e0536c', b: '#2f1525', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png', desc: 'Two strangers find themselves linked across time and distance. Watch official trailer or launch Crunchyroll Watch Together.' },
+  { t: 'House on Haunted Hill', y: '1959 · 1h 15m', r: '8.1', p: 'tubi', free: true, stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', a: '#8d8a92', b: '#5a1228', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked in a haunted mansion.' },
+  { t: 'His Girl Friday', y: '1940 · 1h 32m', r: '8.5', p: 'tubi', free: true, stream: 'https://archive.org/download/his_girl_friday/his_girl_friday.mp4', a: '#9a2a45', b: '#4a4a50', poster: '/assets/posters/his_girl_friday.jpg', desc: 'Howard Hawks classic comedy starring Cary Grant and Rosalind Russell.' },
+  { t: 'Night of the Living Dead', y: '1968 · 1h 35m', r: '8.2', p: 'tubi', free: true, stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', a: '#6b1530', b: '#241a20', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: 'George A. Romero classic public-domain zombie horror milestone.' }
 ];
 
-// ── CATEGORIES DATA (Exact Mapping from Template + Enhanced Catalogs) ──
+// ── CATEGORIES DATA (Playable Movies, Regional Cinema, Series, Anime, YouTube, Live & Sports) ──
 const C = {
   Movies: {
-    plats: ['tubi', 'netflix', 'primevideo', 'hbomax', 'appletv', 'hulu', 'paramountplus'],
+    plats: ['tubi', 'youtube', 'netflix', 'primevideo', 'hbomax', 'appletv', 'hulu', 'paramountplus'],
     items: [
-      {
-            "t": "Night of the Living Dead",
-            "p": "tubi",
-            "y": "1968 \u00b7 1h 35m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4",
-            "poster": "https://archive.org/download/night_of_the_living_dead_ipod/__ia_thumb.jpg",
-            "desc": "Strangers barricade themselves in a rural farmhouse to defend against flesh-eating ghouls in George A. Romero's groundbreaking independent horror landmark."
-      },
-      {
-            "t": "House on Haunted Hill",
-            "p": "tubi",
-            "y": "1959 \u00b7 1h 15m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4",
-            "poster": "https://archive.org/download/The_House_On_Haunted_Hill/__ia_thumb.jpg",
-            "desc": "An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked inside his terrifying haunted mansion with sinister traps."
-      },
-      {
-            "t": "The General",
-            "p": "tubi",
-            "y": "1927 \u00b7 1h 19m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheGeneral/The_General_512kb.mp4",
-            "poster": "https://archive.org/download/TheGeneral/__ia_thumb.jpg",
-            "desc": "Buster Keaton stars as train engineer Johnnie Gray, who single-handedly races deep behind enemy lines to rescue his beloved locomotive and the woman he loves."
-      },
-      {
-            "t": "The Phantom of the Opera",
-            "p": "tubi",
-            "y": "1925 \u00b7 1h 33m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/ThePhantomOfTheOpera_364/ThePhantomOfTheOperaPresentedByMoviePowder_512kb.mp4",
-            "poster": "https://archive.org/download/ThePhantomOfTheOpera_364/__ia_thumb.jpg",
-            "desc": "Lon Chaney delivers an unforgettable performance as the disfigured phantom who haunts the subterranean vaults of the Paris Opera House."
-      },
-      {
-            "t": "The Terror",
-            "p": "tubi",
-            "y": "1963 \u00b7 1h 21m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheTerror/TheTerror.mp4",
-            "poster": "https://archive.org/download/TheTerror/__ia_thumb.jpg",
-            "desc": "A lost French officer under Napoleon is captivated by an enigmatic maiden who leads him to the remote gothic castle of the reclusive Baron von Leppe."
-      },
-      {
-            "t": "The Torch",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 24m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/the-torch-1950/The%20Torch%20%281950%29.mp4",
-            "poster": "https://archive.org/download/the-torch-1950/__ia_thumb.jpg",
-            "desc": "During the Mexican Revolution, guerrilla rebel leader General Jose Juan Reyes captures a small town and falls passionately in love with the fiery daughter of the local grandee."
-      },
-      {
-            "t": "The Man Who Cheated Himself",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 21m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheManWhoCheatedHimself1950/TheManWhoCheatedHimself1950.mp4",
-            "poster": "https://archive.org/download/TheManWhoCheatedHimself1950/__ia_thumb.jpg",
-            "desc": "A veteran San Francisco homicide detective helps his socialite lover conceal her husband's murder, only to have his rookie younger brother assigned to solve the case."
-      },
-      {
-            "t": "Tomorrow We Live",
-            "p": "tubi",
-            "y": "1942 \u00b7 1h 25m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TomorrowWeLive/TomorrowWeLive.mp4",
-            "poster": "https://archive.org/download/TomorrowWeLive/__ia_thumb.jpg",
-            "desc": "In occupied coastal France, brave French Resistance saboteurs risk their lives in the underground network to transmit vital German naval secrets to British intelligence."
-      },
-      {
-            "t": "His Girl Friday",
-            "p": "tubi",
-            "y": "1940 \u00b7 1h 32m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/his_girl_friday/his_girl_friday.mp4",
-            "poster": "https://archive.org/download/his_girl_friday/__ia_thumb.jpg",
-            "desc": "Howard Hawks' lightning-fast screwball comedy starring Cary Grant as an unscrupulous newspaper editor plotting to win back ace reporter ex-wife Rosalind Russell."
-      },
-      {
-            "t": "I Accuse My Parents",
-            "p": "tubi",
-            "y": "1944 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/IAccuseMyParents/IAccuseMyParents.mp4",
-            "poster": "https://archive.org/download/IAccuseMyParents/__ia_thumb.jpg",
-            "desc": "Neglected by his alcoholic parents, high-school essay champion Jimmy Wilson gets swept up in a dangerous criminal syndicate before standing trial."
-      },
-      {
-            "t": "He Walked by Night",
-            "p": "tubi",
-            "y": "1948 \u00b7 1h 19m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/He_Walked_by_Night_1948/He_Walked_by_Night.mp4",
-            "poster": "https://archive.org/download/He_Walked_by_Night_1948/__ia_thumb.jpg",
-            "desc": "A brilliant, tech-savvy burglar and cop killer eludes LAPD detectives through the storm drain tunnels beneath Los Angeles in this gritty proto-Dragnet procedural."
-      },
-      {
-            "t": "Blood on the Sun",
-            "p": "tubi",
-            "y": "1945 \u00b7 1h 34m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/BloodontheSun/BloodontheSun.mp4",
-            "poster": "https://archive.org/download/BloodontheSun/__ia_thumb.jpg",
-            "desc": "James Cagney plays Nick Condon, an American newspaper editor in pre-WWII Tokyo who uncovers a secret imperial blueprint for world conquest."
-      },
-      {
-            "t": "Detour",
-            "p": "tubi",
-            "y": "1945 \u00b7 1h 07m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/Detour_66/DetourPresentedByMoviePowder.mp4",
-            "poster": "https://archive.org/download/Detour_66/__ia_thumb.jpg",
-            "desc": "Edgar G. Ulmer's quintessential poverty-row noir: hitchhiker Al Roberts falls into a spiral of accidental death and merciless blackmail on the lonely desert road."
-      },
-      {
-            "t": "Love Island",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 06m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/love_island/love_island.mp4",
-            "poster": "https://archive.org/download/love_island/__ia_thumb.jpg",
-            "desc": "An American naval flyer is forced to parachute over a secluded tropical paradise where he helps an island princess avoid an arranged marriage with a despotic tribal chief."
-      },
-      {
-            "t": "The Payoff",
-            "p": "tubi",
-            "y": "1942 \u00b7 56m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/payoff_ipod/payoff.mp4",
-            "poster": "https://archive.org/download/payoff_ipod/__ia_thumb.jpg",
-            "desc": "A crusade by a principled newspaper reporter against a city boss unearths bribery, corruption and framed murders."
-      },
-      {
-            "t": "The Fatal Hour",
-            "p": "tubi",
-            "y": "1940 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/fatal_hour/fatal_hour.mp4",
-            "poster": "https://archive.org/download/fatal_hour/__ia_thumb.jpg",
-            "desc": "Boris Karloff portrays brilliant Chinese-American detective James Lee Wong investigating the suspicious waterfront murder of an undercover police officer."
-      },
-      {
-            "t": "Sherlock Holmes and the Secret Weapon",
-            "p": "tubi",
-            "y": "1943 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/secret_weapon/sherlock_holmes_and_the_secret_weapon.mp4",
-            "poster": "https://archive.org/download/secret_weapon/__ia_thumb.jpg",
-            "desc": "Basil Rathbone and Nigel Bruce face off against Professor Moriarty to protect a brilliant Swiss scientist's newly invented bomb sight for allied forces."
-      },
-      {
-            "t": "Namakura Gatana",
-            "p": "tubi",
-            "y": "1917 \u00b7 5m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/namakura-gatana-1917/Namakura%20Gatana%201917%20restoration.ia.mp4",
-            "poster": "https://archive.org/download/namakura-gatana-1917/__ia_thumb.jpg",
-            "desc": "The oldest surviving Japanese animated short film, created by Junichi Kouchi, portraying a dim-witted samurai testing a blunt sword on townspeople."
-      },
-      {
-            "t": "The Cameraman's Revenge",
-            "p": "tubi",
-            "y": "1912 \u00b7 13m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheCameramansRevenge/TheCameramansRevenge.mp4",
-            "poster": "https://archive.org/download/TheCameramansRevenge/__ia_thumb.jpg",
-            "desc": "Wladyslaw Starewicz's legendary stop-motion puppet comedy using preserved insect specimens, depicting a grasshopper projectionist avenging an infidelity."
-      },
-      {
-            "t": "Go for Broke!",
-            "p": "tubi",
-            "y": "1951 \u00b7 1h 32m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/go_for_broke_ACM/Go_for_Broke.mp4",
-            "poster": "https://archive.org/download/go_for_broke_ACM/__ia_thumb.jpg",
-            "desc": "The courageous real-life story of the U.S. Army's 442nd Regimental Combat Team, composed predominantly of Nisei Japanese-American soldiers in WWII Europe."
-      }
-]
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Full-length Hindi biographical sports drama — instant free browser playback.' },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', stream: 'https://www.youtube.com/watch?v=tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg', desc: 'Ajay Devgan & Urmila Matondkar Hindi action drama playable in-room.' },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Iconic Telugu time-machine sci-fi classic restored in 4K.' },
+      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'yiiGeMjCY7c', stream: 'https://www.youtube.com/watch?v=yiiGeMjCY7c', poster: 'https://i.ytimg.com/vi/yiiGeMjCY7c/maxresdefault.jpg', desc: 'Doppelganger action thriller dubbed in Hindi.' },
+      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: true, language: 'English', subCategory: 'Horror', ytId: '1f1GHxjXLRE', stream: 'https://www.youtube.com/watch?v=1f1GHxjXLRE', poster: 'https://i.ytimg.com/vi/1f1GHxjXLRE/maxresdefault.jpg', desc: 'Full Hollywood creature horror feature free in English.' },
+      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: true, language: 'English', subCategory: 'Horror', ytId: 'ygIrpMLgfbw', stream: 'https://www.youtube.com/watch?v=ygIrpMLgfbw', poster: 'https://i.ytimg.com/vi/ygIrpMLgfbw/maxresdefault.jpg', desc: 'Full English supernatural horror feature.' },
+      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: true, language: 'English', subCategory: 'Thriller', ytId: 'sbVI-ytF9pA', stream: 'https://www.youtube.com/watch?v=sbVI-ytF9pA', poster: 'https://i.ytimg.com/vi/sbVI-ytF9pA/maxresdefault.jpg', desc: 'Full-length screenlife psychological thriller feature.' },
+      { t: 'Night of the Living Dead', p: 'tubi', y: '1968 · 1h 35m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: "Strangers barricade themselves in a rural farmhouse in George A. Romero's groundbreaking horror landmark." },
+      { t: 'House on Haunted Hill', p: 'tubi', y: '1959 · 1h 15m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests to survive a night inside his haunted mansion.' },
+      { t: 'The General', p: 'tubi', y: '1927 · 1h 19m', r: '8.2', free: true, language: 'English', subCategory: 'Action', stream: 'https://archive.org/download/TheGeneral/The_General_512kb.mp4', poster: '/assets/posters/the_general.png', desc: 'Buster Keaton classic action-comedy train chase across enemy lines.' },
+      { t: 'The Phantom of the Opera', p: 'tubi', y: '1925 · 1h 33m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/ThePhantomOfTheOpera_364/ThePhantomOfTheOperaPresentedByMoviePowder_512kb.mp4', poster: '/assets/posters/phantom_of_the_opera.jpg', desc: 'Lon Chaney delivers an unforgettable performance beneath the Paris Opera House.' },
+      { t: 'The Terror', p: 'tubi', y: '1963 · 1h 21m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/TheTerror/TheTerror.mp4', poster: '/assets/posters/the_terror.png', desc: 'A French officer discovers a gothic castle mystery starring Boris Karloff & Jack Nicholson.' },
+      { t: 'His Girl Friday', p: 'tubi', y: '1940 · 1h 32m', r: '8.5', free: true, language: 'English', subCategory: 'Comedy', stream: 'https://archive.org/download/his_girl_friday/his_girl_friday.mp4', poster: '/assets/posters/his_girl_friday.jpg', desc: 'Howard Hawks screwball comedy starring Cary Grant and Rosalind Russell.' },
+      { t: 'Detour', p: 'tubi', y: '1945 · 1h 07m', r: '8.2', free: true, language: 'English', subCategory: 'Thriller', stream: 'https://archive.org/download/Detour_66/DetourPresentedByMoviePowder.mp4', poster: '/assets/posters/detour.jpg', desc: 'Quintessential film noir thriller on a desert highway.' },
+      { t: 'Love Island', p: 'tubi', y: '1950 · 1h 06m', r: '8.0', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/love_island/love_island.mp4', poster: '/assets/posters/love_island.jpg', desc: 'Adventure romance featuring Eva Gabor on a secluded island.' },
+      { t: 'Go for Broke!', p: 'tubi', y: '1951 · 1h 32m', r: '8.2', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/go_for_broke_ACM/Go_for_Broke.mp4', poster: 'https://archive.org/services/img/go_for_broke_ACM', desc: 'True WWII heroism of the 442nd Regimental Combat Team.' },
+      { t: 'Interstellar', p: 'primevideo', y: '2014 · 2h 49m', r: '8.7', language: 'English', subCategory: 'Sci-Fi', trailerYtId: 'zSWdZVtXT7E', poster: '/assets/cinema/poster_interstellar.png', desc: 'Watch official 4K trailer in CoWatch or sync Prime Video together.' },
+      { t: 'Dune: Part Two', p: 'hbomax', y: '2024 · 2h 46m', r: '8.6', language: 'English', subCategory: 'Sci-Fi', trailerYtId: 'n9xhJrPXop4', poster: '/assets/cinema/poster_dune.png', desc: 'Paul Atreides unites with Chani and the Fremen. Watch official trailer or host HBO Max party.' },
+      { t: 'The Dark Knight', p: 'hbomax', y: '2008 · 2h 32m', r: '9.0', language: 'English', subCategory: 'Action', trailerYtId: 'EXeTwQWrcwY', poster: '/assets/cinema/poster_darkknight.png', desc: 'Batman faces the chaotic Joker in Gotham City.' },
+      { t: 'Spider-Man: Across the Spider-Verse', p: 'netflix', y: '2023 · 2h 20m', r: '8.7', language: 'English', subCategory: 'Action', trailerYtId: 'cqGjhVJWtEg', poster: '/assets/cinema/poster_spiderman.png', desc: 'Miles Morales leaps through the Multiverse. Preview official trailer or launch Netflix sync.' },
+      { t: 'Deadpool & Wolverine', p: 'hulu', y: '2024 · 2h 08m', r: '8.1', language: 'English', subCategory: 'Comedy', trailerYtId: '73_1biulkYk', poster: '/assets/cinema/poster_deadpool.png', desc: 'Marvel buddy action comedy — official trailer preview & Hulu/Disney+ party setup.' },
+      { t: 'Inside Out 2', p: 'appletv', y: '2024 · 1h 36m', r: '8.3', language: 'English', subCategory: 'Comedy', poster: '/assets/cinema/poster_insideout.png', desc: 'New emotions arrive in Riley headquarters.' }
+    ]
   },
   'Free Movies': {
-    plats: ['tubi'],
+    plats: ['tubi', 'youtube'],
     items: [
-      {
-            "t": "Night of the Living Dead",
-            "p": "tubi",
-            "y": "1968 \u00b7 1h 35m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4",
-            "poster": "https://archive.org/download/night_of_the_living_dead_ipod/__ia_thumb.jpg",
-            "desc": "Strangers barricade themselves in a rural farmhouse to defend against flesh-eating ghouls in George A. Romero's groundbreaking independent horror landmark."
-      },
-      {
-            "t": "House on Haunted Hill",
-            "p": "tubi",
-            "y": "1959 \u00b7 1h 15m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4",
-            "poster": "https://archive.org/download/The_House_On_Haunted_Hill/__ia_thumb.jpg",
-            "desc": "An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked inside his terrifying haunted mansion with sinister traps."
-      },
-      {
-            "t": "The General",
-            "p": "tubi",
-            "y": "1927 \u00b7 1h 19m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheGeneral/The_General_512kb.mp4",
-            "poster": "https://archive.org/download/TheGeneral/__ia_thumb.jpg",
-            "desc": "Buster Keaton stars as train engineer Johnnie Gray, who single-handedly races deep behind enemy lines to rescue his beloved locomotive and the woman he loves."
-      },
-      {
-            "t": "The Phantom of the Opera",
-            "p": "tubi",
-            "y": "1925 \u00b7 1h 33m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/ThePhantomOfTheOpera_364/ThePhantomOfTheOperaPresentedByMoviePowder_512kb.mp4",
-            "poster": "https://archive.org/download/ThePhantomOfTheOpera_364/__ia_thumb.jpg",
-            "desc": "Lon Chaney delivers an unforgettable performance as the disfigured phantom who haunts the subterranean vaults of the Paris Opera House."
-      },
-      {
-            "t": "The Terror",
-            "p": "tubi",
-            "y": "1963 \u00b7 1h 21m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheTerror/TheTerror.mp4",
-            "poster": "https://archive.org/download/TheTerror/__ia_thumb.jpg",
-            "desc": "A lost French officer under Napoleon is captivated by an enigmatic maiden who leads him to the remote gothic castle of the reclusive Baron von Leppe."
-      },
-      {
-            "t": "The Torch",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 24m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/the-torch-1950/The%20Torch%20%281950%29.mp4",
-            "poster": "https://archive.org/download/the-torch-1950/__ia_thumb.jpg",
-            "desc": "During the Mexican Revolution, guerrilla rebel leader General Jose Juan Reyes captures a small town and falls passionately in love with the fiery daughter of the local grandee."
-      },
-      {
-            "t": "The Man Who Cheated Himself",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 21m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheManWhoCheatedHimself1950/TheManWhoCheatedHimself1950.mp4",
-            "poster": "https://archive.org/download/TheManWhoCheatedHimself1950/__ia_thumb.jpg",
-            "desc": "A veteran San Francisco homicide detective helps his socialite lover conceal her husband's murder, only to have his rookie younger brother assigned to solve the case."
-      },
-      {
-            "t": "Tomorrow We Live",
-            "p": "tubi",
-            "y": "1942 \u00b7 1h 25m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TomorrowWeLive/TomorrowWeLive.mp4",
-            "poster": "https://archive.org/download/TomorrowWeLive/__ia_thumb.jpg",
-            "desc": "In occupied coastal France, brave French Resistance saboteurs risk their lives in the underground network to transmit vital German naval secrets to British intelligence."
-      },
-      {
-            "t": "His Girl Friday",
-            "p": "tubi",
-            "y": "1940 \u00b7 1h 32m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/his_girl_friday/his_girl_friday.mp4",
-            "poster": "https://archive.org/download/his_girl_friday/__ia_thumb.jpg",
-            "desc": "Howard Hawks' lightning-fast screwball comedy starring Cary Grant as an unscrupulous newspaper editor plotting to win back ace reporter ex-wife Rosalind Russell."
-      },
-      {
-            "t": "I Accuse My Parents",
-            "p": "tubi",
-            "y": "1944 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/IAccuseMyParents/IAccuseMyParents.mp4",
-            "poster": "https://archive.org/download/IAccuseMyParents/__ia_thumb.jpg",
-            "desc": "Neglected by his alcoholic parents, high-school essay champion Jimmy Wilson gets swept up in a dangerous criminal syndicate before standing trial."
-      },
-      {
-            "t": "He Walked by Night",
-            "p": "tubi",
-            "y": "1948 \u00b7 1h 19m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/He_Walked_by_Night_1948/He_Walked_by_Night.mp4",
-            "poster": "https://archive.org/download/He_Walked_by_Night_1948/__ia_thumb.jpg",
-            "desc": "A brilliant, tech-savvy burglar and cop killer eludes LAPD detectives through the storm drain tunnels beneath Los Angeles in this gritty proto-Dragnet procedural."
-      },
-      {
-            "t": "Blood on the Sun",
-            "p": "tubi",
-            "y": "1945 \u00b7 1h 34m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/BloodontheSun/BloodontheSun.mp4",
-            "poster": "https://archive.org/download/BloodontheSun/__ia_thumb.jpg",
-            "desc": "James Cagney plays Nick Condon, an American newspaper editor in pre-WWII Tokyo who uncovers a secret imperial blueprint for world conquest."
-      },
-      {
-            "t": "Detour",
-            "p": "tubi",
-            "y": "1945 \u00b7 1h 07m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/Detour_66/DetourPresentedByMoviePowder.mp4",
-            "poster": "https://archive.org/download/Detour_66/__ia_thumb.jpg",
-            "desc": "Edgar G. Ulmer's quintessential poverty-row noir: hitchhiker Al Roberts falls into a spiral of accidental death and merciless blackmail on the lonely desert road."
-      },
-      {
-            "t": "Love Island",
-            "p": "tubi",
-            "y": "1950 \u00b7 1h 06m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/love_island/love_island.mp4",
-            "poster": "https://archive.org/download/love_island/__ia_thumb.jpg",
-            "desc": "An American naval flyer is forced to parachute over a secluded tropical paradise where he helps an island princess avoid an arranged marriage with a despotic tribal chief."
-      },
-      {
-            "t": "The Payoff",
-            "p": "tubi",
-            "y": "1942 \u00b7 56m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/payoff_ipod/payoff.mp4",
-            "poster": "https://archive.org/download/payoff_ipod/__ia_thumb.jpg",
-            "desc": "A crusade by a principled newspaper reporter against a city boss unearths bribery, corruption and framed murders."
-      },
-      {
-            "t": "The Fatal Hour",
-            "p": "tubi",
-            "y": "1940 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/fatal_hour/fatal_hour.mp4",
-            "poster": "https://archive.org/download/fatal_hour/__ia_thumb.jpg",
-            "desc": "Boris Karloff portrays brilliant Chinese-American detective James Lee Wong investigating the suspicious waterfront murder of an undercover police officer."
-      },
-      {
-            "t": "Sherlock Holmes and the Secret Weapon",
-            "p": "tubi",
-            "y": "1943 \u00b7 1h 08m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/secret_weapon/sherlock_holmes_and_the_secret_weapon.mp4",
-            "poster": "https://archive.org/download/secret_weapon/__ia_thumb.jpg",
-            "desc": "Basil Rathbone and Nigel Bruce face off against Professor Moriarty to protect a brilliant Swiss scientist's newly invented bomb sight for allied forces."
-      },
-      {
-            "t": "Namakura Gatana",
-            "p": "tubi",
-            "y": "1917 \u00b7 5m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/namakura-gatana-1917/Namakura%20Gatana%201917%20restoration.ia.mp4",
-            "poster": "https://archive.org/download/namakura-gatana-1917/__ia_thumb.jpg",
-            "desc": "The oldest surviving Japanese animated short film, created by Junichi Kouchi, portraying a dim-witted samurai testing a blunt sword on townspeople."
-      },
-      {
-            "t": "The Cameraman's Revenge",
-            "p": "tubi",
-            "y": "1912 \u00b7 13m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/TheCameramansRevenge/TheCameramansRevenge.mp4",
-            "poster": "https://archive.org/download/TheCameramansRevenge/__ia_thumb.jpg",
-            "desc": "Wladyslaw Starewicz's legendary stop-motion puppet comedy using preserved insect specimens, depicting a grasshopper projectionist avenging an infidelity."
-      },
-      {
-            "t": "Go for Broke!",
-            "p": "tubi",
-            "y": "1951 \u00b7 1h 32m",
-            "r": "8.2",
-            "free": true,
-            "stream": "https://archive.org/download/go_for_broke_ACM/Go_for_Broke.mp4",
-            "poster": "https://archive.org/download/go_for_broke_ACM/__ia_thumb.jpg",
-            "desc": "The courageous real-life story of the U.S. Army's 442nd Regimental Combat Team, composed predominantly of Nisei Japanese-American soldiers in WWII Europe."
-      }
-]
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Full-length Hindi biographical sports drama.' },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', stream: 'https://www.youtube.com/watch?v=tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg', desc: 'Full Hindi action drama starring Ajay Devgan.' },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Telugu time-travel sci-fi classic in crisp 4K.' },
+      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'yiiGeMjCY7c', stream: 'https://www.youtube.com/watch?v=yiiGeMjCY7c', poster: 'https://i.ytimg.com/vi/yiiGeMjCY7c/maxresdefault.jpg', desc: 'Full Hindi dubbed doppelganger action film.' },
+      { t: 'Bhairavakona Action Feature (Telugu)', p: 'youtube', y: 'Telugu · 2h 12m', r: '8.1', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'A7jiNYxkB7c', stream: 'https://www.youtube.com/watch?v=A7jiNYxkB7c', poster: 'https://i.ytimg.com/vi/A7jiNYxkB7c/maxresdefault.jpg', desc: 'Telugu supernatural mystery thriller.' },
+      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: true, language: 'English', subCategory: 'Horror', ytId: '1f1GHxjXLRE', stream: 'https://www.youtube.com/watch?v=1f1GHxjXLRE', poster: 'https://i.ytimg.com/vi/1f1GHxjXLRE/maxresdefault.jpg', desc: 'Full English horror sci-fi feature film.' },
+      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: true, language: 'English', subCategory: 'Horror', ytId: 'ygIrpMLgfbw', stream: 'https://www.youtube.com/watch?v=ygIrpMLgfbw', poster: 'https://i.ytimg.com/vi/ygIrpMLgfbw/maxresdefault.jpg', desc: 'Full-length English supernatural horror movie.' },
+      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: true, language: 'English', subCategory: 'Thriller', ytId: 'sbVI-ytF9pA', stream: 'https://www.youtube.com/watch?v=sbVI-ytF9pA', poster: 'https://i.ytimg.com/vi/sbVI-ytF9pA/maxresdefault.jpg', desc: 'Full-length English psychological thriller movie.' },
+      { t: 'Built to Kill (Full Action Thriller Movie)', p: 'youtube', y: '1h 22m · English', r: '7.8', free: true, language: 'English', subCategory: 'Action', ytId: '59peorw0xfI', stream: 'https://www.youtube.com/watch?v=59peorw0xfI', poster: 'https://i.ytimg.com/vi/59peorw0xfI/maxresdefault.jpg', desc: 'Full-length English suspense thriller.' },
+      { t: 'Night of the Living Dead', p: 'tubi', y: '1968 · 1h 35m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: 'George A. Romero iconic 1968 horror classic.' },
+      { t: 'House on Haunted Hill', p: 'tubi', y: '1959 · 1h 15m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'Vincent Price classic haunted mansion chiller.' },
+      { t: 'The General', p: 'tubi', y: '1927 · 1h 19m', r: '8.2', free: true, language: 'English', subCategory: 'Action', stream: 'https://archive.org/download/TheGeneral/The_General_512kb.mp4', poster: '/assets/posters/the_general.png', desc: 'Buster Keaton silent comedy-action masterpiece.' },
+      { t: 'The Phantom of the Opera', p: 'tubi', y: '1925 · 1h 33m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/ThePhantomOfTheOpera_364/ThePhantomOfTheOperaPresentedByMoviePowder_512kb.mp4', poster: '/assets/posters/phantom_of_the_opera.jpg', desc: 'Lon Chaney silent horror classic.' },
+      { t: 'The Terror', p: 'tubi', y: '1963 · 1h 21m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/TheTerror/TheTerror.mp4', poster: '/assets/posters/the_terror.png', desc: 'Gothic castle horror starring Boris Karloff & Jack Nicholson.' },
+      { t: 'His Girl Friday', p: 'tubi', y: '1940 · 1h 32m', r: '8.5', free: true, language: 'English', subCategory: 'Comedy', stream: 'https://archive.org/download/his_girl_friday/his_girl_friday.mp4', poster: '/assets/posters/his_girl_friday.jpg', desc: 'Howard Hawks classic newsroom comedy.' },
+      { t: 'Detour', p: 'tubi', y: '1945 · 1h 07m', r: '8.2', free: true, language: 'English', subCategory: 'Thriller', stream: 'https://archive.org/download/Detour_66/DetourPresentedByMoviePowder.mp4', poster: '/assets/posters/detour.jpg', desc: 'Edgar G. Ulmer quintessential film noir.' },
+      { t: 'Love Island', p: 'tubi', y: '1950 · 1h 06m', r: '8.0', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/love_island/love_island.mp4', poster: '/assets/posters/love_island.jpg', desc: 'Tropical adventure starring Eva Gabor.' },
+      { t: "The Cameraman's Revenge", p: 'tubi', y: '1912 · 13m', r: '8.2', free: true, language: 'English', subCategory: 'Comedy', stream: 'https://archive.org/download/TheCameramansRevenge/TheCameramansRevenge.mp4', poster: '/assets/posters/cameramans_revenge.jpg', desc: 'Pioneering stop-motion puppet film from 1912.' },
+      { t: 'The Torch', p: 'tubi', y: '1950 · 1h 24m', r: '8.2', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/the-torch-1950/The%20Torch%20%281950%29.mp4', poster: 'https://archive.org/services/img/the-torch-1950', desc: 'Revolutionary romance set in Mexico.' },
+      { t: 'The Man Who Cheated Himself', p: 'tubi', y: '1950 · 1h 21m', r: '8.2', free: true, language: 'English', subCategory: 'Thriller', stream: 'https://archive.org/download/TheManWhoCheatedHimself1950/TheManWhoCheatedHimself1950.mp4', poster: 'https://archive.org/services/img/TheManWhoCheatedHimself1950', desc: 'San Francisco homicide detective noir thriller.' },
+      { t: 'Tomorrow We Live', p: 'tubi', y: '1942 · 1h 25m', r: '8.2', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/TomorrowWeLive/TomorrowWeLive.mp4', poster: 'https://archive.org/services/img/TomorrowWeLive', desc: 'French Resistance drama in WWII Europe.' },
+      { t: 'Blood on the Sun', p: 'tubi', y: '1945 · 1h 34m', r: '8.2', free: true, language: 'English', subCategory: 'Action', stream: 'https://archive.org/download/BloodontheSun/BloodontheSun.mp4', poster: 'https://archive.org/services/img/BloodontheSun', desc: 'James Cagney newspaper espionage thriller.' },
+      { t: 'Go for Broke!', p: 'tubi', y: '1951 · 1h 32m', r: '8.2', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/go_for_broke_ACM/Go_for_Broke.mp4', poster: 'https://archive.org/services/img/go_for_broke_ACM', desc: 'WWII Nisei combat team story.' }
+    ]
   },
   Series: {
     plats: ['netflix', 'hbomax', 'appletv', 'hulu', 'primevideo', 'crunchyroll', 'paramountplus'],
     items: [
-      { t: 'Severance', p: 'appletv', y: '2022 · 2 Seasons', r: '8.7', poster: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80' },
-      { t: 'The Bear', p: 'hulu', y: '2022 · 3 Seasons', r: '8.6', poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Arcane', p: 'netflix', y: '2021 · 2 Seasons', r: '9.0', poster: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=800&q=80' },
-      { t: 'House of the Dragon', p: 'hbomax', y: '2022 · 2 Seasons', r: '8.5', poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80' },
-      { t: 'The Boys', p: 'primevideo', y: '2019 · 4 Seasons', r: '8.7', poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Stranger Things', p: 'netflix', y: '2016 · 4 Seasons', r: '8.7', poster: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80' }
+      { t: 'Breaking Bad', p: 'netflix', y: '2008 · 60m ep', r: '9.2', genre: 'Thriller', language: 'English', trailerYtId: 'HhesaQXLuRY', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/501/1253519.jpg', desc: 'Walter White turns to a life of crime. Watch official series trailer or sync on Netflix.' },
+      { t: 'Stranger Things 4', p: 'netflix', y: '2022 · Sci-Fi', r: '8.7', genre: 'Sci-Fi', language: 'English', trailerYtId: 'b9EkMc79ZSU', poster: '/assets/cinema/poster_mystery.png', desc: 'Hawkins faces the upside down. Preview official trailer or sync Netflix.' },
+      { t: 'Game of Thrones', p: 'hbomax', y: '2011 · 60m ep', r: '8.9', genre: 'Drama', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/498/1245274.jpg' },
+      { t: 'Shōgun', p: 'hulu', y: '2024 · Drama', r: '8.7', genre: 'Drama', language: 'English', poster: '/assets/cinema/shogun_hero.jpg' },
+      { t: 'Firefly', p: 'hulu', y: '2002 · Sci-Fi', r: '9.0', genre: 'Sci-Fi', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/1/2600.jpg' },
+      { t: 'The Wire', p: 'hbomax', y: '2002 · Crime', r: '8.9', genre: 'Thriller', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/504/1260189.jpg' },
+      { t: 'Person of Interest', p: 'primevideo', y: '2011 · Sci-Fi', r: '8.8', genre: 'Sci-Fi', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/163/407679.jpg' },
+      { t: 'Death Note', p: 'crunchyroll', y: '2006 · Anime', r: '8.8', genre: 'Thriller', language: 'Japanese', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/499/1249019.jpg' }
     ]
   },
   Anime: {
     plats: ['youtube', 'crunchyroll', 'netflix', 'bilibili', 'tubi', 'primevideo'],
     items: [
       {
-        "t": "Attack on Titan Part 1: Guren no Yumiya",
-        "p": "youtube",
-        "y": "2014 · 1h 59m",
-        "r": "9.1",
-        "free": true,
-        "ytId": "AHT772bRkMY",
-        "stream": "https://www.youtube.com/watch?v=AHT772bRkMY",
-        "poster": "https://img.youtube.com/vi/AHT772bRkMY/maxresdefault.jpg",
-        "desc": "When the Colossal Titan shatters Wall Maria, Eren Yeager witnesses his mother being devoured and pledges to join the Scout Regiment to exterminate every Titan on Earth."
+        t: 'Attack on Titan Part 1: Guren no Yumiya',
+        p: 'youtube',
+        y: '2014 · 1h 59m',
+        r: '9.1',
+        free: true,
+        language: 'Japanese',
+        subCategory: 'Official Anime',
+        ytId: 'AHT772bRkMY',
+        stream: 'https://www.youtube.com/watch?v=AHT772bRkMY',
+        poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg',
+        desc: 'When the Colossal Titan shatters Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth.'
       },
       {
-        "t": "Akira",
-        "p": "youtube",
-        "y": "1988 · 2h 04m",
-        "r": "8.8",
-        "free": true,
-        "ytId": "YvfWrC5prvU",
-        "stream": "https://www.youtube.com/watch?v=YvfWrC5prvU",
-        "poster": "https://upload.wikimedia.org/wikipedia/en/5/5d/AKIRA_%281988_poster%29.jpg",
-        "desc": "A secret military project endangers Neo-Tokyo when it turns a reckless biker gang member into a rampaging psionic psychopath who can only be stopped by his childhood friend."
+        t: 'Akira',
+        p: 'youtube',
+        y: '1988 · 2h 04m',
+        r: '8.8',
+        free: true,
+        language: 'Japanese',
+        subCategory: 'Official Anime',
+        ytId: 'YvfWrC5prvU',
+        stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU',
+        poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
+        desc: 'A secret military project endangers Neo-Tokyo in Katsuhiro Otomo cyberpunk landmark.'
       },
       {
-        "t": "Ramayana: The Legend of Prince Rama",
-        "p": "youtube",
-        "y": "1992 · 2h 15m",
-        "r": "9.3",
-        "free": true,
-        "ytId": "qv9z4rp375U",
-        "stream": "https://www.youtube.com/watch?v=qv9z4rp375U",
-        "poster": "https://img.youtube.com/vi/qv9z4rp375U/maxresdefault.jpg",
-        "desc": "Prince Rama is exiled from Ayodhya and embarks on a sacred quest across ancient India with Lakshmana and Hanuman to rescue Sita from Ravana."
+        t: 'Ramayana: The Legend of Prince Rama',
+        p: 'youtube',
+        y: '1992 · 2h 15m',
+        r: '9.3',
+        free: true,
+        language: 'Hindi',
+        subCategory: 'Official Anime',
+        ytId: 'qv9z4rp375U',
+        stream: 'https://www.youtube.com/watch?v=qv9z4rp375U',
+        poster: 'https://i.ytimg.com/vi/qv9z4rp375U/hqdefault.jpg',
+        desc: 'Prince Rama embarks on a sacred quest across ancient India in this Indo-Japanese anime epic.'
       },
       {
-        "t": "Little Nemo: Adventures in Slumberland",
-        "p": "youtube",
-        "y": "1989 · 1h 25m",
-        "r": "8.3",
-        "free": true,
-        "ytId": "wRs4Y3Kzdt0",
-        "stream": "https://www.youtube.com/watch?v=wRs4Y3Kzdt0",
-        "poster": "https://upload.wikimedia.org/wikipedia/en/e/eb/Little_Nemo_Adventures_in_Slumberland_poster.jpg",
-        "desc": "A young boy journeys into the magnificent kingdom of Slumberland and must brave the menacing Nightmare King to rescue King Morpheus with the royal scepter."
-      },
-
-      {
-            "t": "SPY \u00d7 FAMILY CODE: White",
-            "p": "crunchyroll",
-            "y": "2023 \u00b7 1h 50m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/b/be/Spy_%C3%97_Family_Code_White_poster.jpg",
-            "desc": "While on a winter family trip, Anya accidentally swallows a piece of chocolate concealing a dangerous military microfilm, setting off a comedic geopolitical crisis. (Studio: Muse Hindi Dub)",
-            "rightsRequired": true
-      },
-
-      {
-            "t": "Assassination Classroom: 365 Days' Time",
-            "p": "crunchyroll",
-            "y": "2016 \u00b7 1h 32m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/4/4b/Ansatsu_Kyoushitsu_365_Nichi_no_Jikan.jpg",
-            "desc": "Seven years after graduation, Nagisa Shiota and Karma Akabane return to their secluded Class 3-E schoolhouse on the hill to reminisce about their life lessons under Koro-sensei. (Studio: Muse Asia)",
-            "rightsRequired": true
+        t: 'KonoSuba Season 1 Ep 1 (EN Sub)',
+        p: 'youtube',
+        y: 'Ani-One Asia · 24m',
+        r: '8.6',
+        free: true,
+        language: 'Japanese',
+        subCategory: 'Official Anime',
+        ytId: 'kSfgo_VS4U4',
+        stream: 'https://www.youtube.com/watch?v=kSfgo_VS4U4',
+        poster: 'https://i.ytimg.com/vi/kSfgo_VS4U4/maxresdefault.jpg',
+        desc: 'Official licensed English-subtitled episode from Ani-One Asia.'
       },
       {
-            "t": "Mobile Suit Gundam I",
-            "p": "crunchyroll",
-            "y": "1981 \u00b7 2h 17m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/5/52/Mobile_suit_gundam_movie_poster.jpg",
-            "desc": "In Universal Century 0079, teenage civilian Amuro Ray accidentally climbs into the cockpit of the Earth Federation RX-78-2 Gundam to protect his colony from Zeon assault. (Studio: GUNDAM CHANNEL INTL)",
-            "rightsRequired": true
+        t: 'Haikyu!! OVA 1: Lev Appears!',
+        p: 'youtube',
+        y: 'Ani-One Asia · 24m',
+        r: '8.8',
+        free: true,
+        language: 'Japanese',
+        subCategory: 'Official Anime',
+        ytId: 'c-DZ_QlEjMs',
+        stream: 'https://www.youtube.com/watch?v=c-DZ_QlEjMs',
+        poster: 'https://i.ytimg.com/vi/c-DZ_QlEjMs/maxresdefault.jpg',
+        desc: 'Official Haikyu!! OVA playable inside CoWatch.'
       },
       {
-            "t": "Mobile Suit Gundam II: Soldiers of Sorrow",
-            "p": "crunchyroll",
-            "y": "1981 \u00b7 2h 14m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/b/b8/Gundam_II_Soldiers_of_Sorrow_poster.jpg",
-            "desc": "The crew of the Federation assault carrier White Base battles across Eurasian deserts against Zeon commander Ramba Ral and the lethal Black Tri-Stars. (Studio: GUNDAM CHANNEL INTL)",
-            "rightsRequired": true
+        t: 'MAO Episode 1 (EN Sub · Ani-One)',
+        p: 'youtube',
+        y: 'Ani-One India · 24m',
+        r: '8.4',
+        free: true,
+        language: 'Japanese',
+        subCategory: 'Official Anime',
+        ytId: 'WzXvV-XkbfY',
+        stream: 'https://www.youtube.com/watch?v=WzXvV-XkbfY',
+        poster: 'https://i.ytimg.com/vi/WzXvV-XkbfY/maxresdefault.jpg',
+        desc: 'Official Ani-One India licensed anime premiere.'
       },
       {
-            "t": "Mobile Suit Gundam III: Encounters in Space",
-            "p": "crunchyroll",
-            "y": "1982 \u00b7 2h 21m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/4/4e/Gundam_III_Encounters_in_Space_poster.jpg",
-            "desc": "The decisive battles of the One Year War unfold at Solomon and A Baoa Qu as Amuro Ray awakens as a Newtype and faces his nemesis Char Aznable. (Studio: GUNDAM CHANNEL INTL)",
-            "rightsRequired": true
+        t: 'Your Name.',
+        p: 'crunchyroll',
+        y: '2016 · 1h 47m',
+        r: '8.9',
+        language: 'Japanese',
+        subCategory: 'Drama',
+        trailerYtId: 'xU47nhruN-Q',
+        poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png',
+        desc: 'Two strangers find themselves linked across time and space.'
       },
       {
-            "t": "Mobile Suit Gundam: Char's Counterattack",
-            "p": "crunchyroll",
-            "y": "1988 \u00b7 2h 00m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/d/d4/Char%27s_counterattack_poster.jpg",
-            "desc": "Char Aznable resurfaces as supreme leader of Neo Zeon, dropping massive asteroid Fifth Luna onto Earth to trigger a nuclear winter, prompting Amuro Ray in the Nu Gundam to intercept. (Studio: GUNDAM CHANNEL INTL)",
-            "rightsRequired": true
+        t: 'Jujutsu Kaisen',
+        p: 'crunchyroll',
+        y: '2023 · Shibuya Arc',
+        r: '8.7',
+        language: 'Japanese',
+        subCategory: 'Action',
+        poster: '/assets/cinema/poster_jujutsu.png',
+        desc: 'Sorcerers confront curses in Shibuya.'
       },
       {
-            "t": "Fairy Tail the Movie: Phoenix Priestess",
-            "p": "crunchyroll",
-            "y": "2012 \u00b7 1h 26m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/9/90/Fairy_Tail_the_Movie_Phoenix_Priestess_poster.jpg",
-            "desc": "Lucy Heartfilia meets a mysterious girl named \u00c9clair who has lost her memories but carries the Phoenix Stone, drawing the guild into combat with the greedy prince of Veronica. (Studio: Muse Asia / Kodansha Official)",
-            "rightsRequired": true
+        t: 'Chainsaw Man',
+        p: 'crunchyroll',
+        y: '2022 · Action Horror',
+        r: '8.6',
+        language: 'Japanese',
+        subCategory: 'Horror',
+        poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx127230-DdP4vAdssLoz.png',
+        desc: 'Denji fights devils alongside Pochita.'
       },
       {
-            "t": "Fairy Tail the Movie: Dragon Cry",
-            "p": "crunchyroll",
-            "y": "2017 \u00b7 1h 25m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/7/7b/Fairy_Tail_Dragon_Cry_poster.jpg",
-            "desc": "Natsu and the Fairy Tail wizards infiltrate the fortified Stella Kingdom to reclaim the Dragon Cry, a sacred staff infused with the cataclysmic emotions of ancient dragons. (Studio: Muse Asia / Kodansha Official)",
-            "rightsRequired": true
-      },
-
-      {
-            "t": "Attack on Titan Part 2: Jiyuu no Tsubasa",
-            "p": "crunchyroll",
-            "y": "2015 \u00b7 2h 00m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/e/e2/Attack_on_Titan_Part_2_Wings_of_Freedom_poster.jpg",
-            "desc": "Eren Yeager and Captain Levi lead the Scout Regiment into the Titan forest on the 57th Expedition, engaging in a deadly tactical game with the enigmatic Female Titan. (Studio: Muse Asia / Pony Canyon)",
-            "rightsRequired": true
+        t: 'Mob Psycho 100',
+        p: 'crunchyroll',
+        y: '2016 · Supernatural',
+        r: '8.5',
+        language: 'Japanese',
+        subCategory: 'Action',
+        poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21507-6YUSbh2m0N1p.jpg',
+        desc: 'Psychic eighth-grader Shigeo Kageyama balances adolescence and esper spirits.'
       },
       {
-            "t": "Attack on Titan Season 2: Roar of Awakening",
-            "p": "crunchyroll",
-            "y": "2018 \u00b7 2h 01m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/3/30/Attack_on_Titan_Season_2_Roar_of_Awakening_poster.jpg",
-            "desc": "Titans mysteriously appear within Wall Rose without any breach, revealing horrific secrets about Utgard Castle and the shocking betrayal of the Armored and Colossal Titans. (Studio: Muse Asia / Pony Canyon)",
-            "rightsRequired": true
-      },
-      {
-            "t": "Treasure Island",
-            "p": "crunchyroll",
-            "y": "1987 \u00b7 1h 28m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/1/1d/Takarajima_anime_film_poster.jpg",
-            "desc": "Director Osamu Dezaki crafts a visually poetic cinematic adaptation of Robert Louis Stevenson classic, following Jim Hawkins and the charismatic rogue Long John Silver. (Studio: Anime! on TMS Official)",
-            "rightsRequired": true
-      },
-      {
-            "t": "The Mystical Laws",
-            "p": "crunchyroll",
-            "y": "2012 \u00b7 1h 59m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/en/6/69/The_Mystical_Laws_poster.jpg",
-            "desc": "In a near-future world conquered by the high-tech Godom Empire wielding alien weaponry, a spiritual visionary awakens the ancient mystical laws of the cosmos to liberate humanity. (Studio: HS Pictures Studio)",
-            "rightsRequired": true
-      },
-      {
-            "t": "Neelkanth and the Dawn of Divine Destiny",
-            "p": "crunchyroll",
-            "y": "2020 \u00b7 1h 10m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Neelkanth_Varni_Murti.jpg",
-            "desc": "The awe-inspiring journey of 11-year-old child yogi Neelkanth Varni as he leaves his home in Ayodhya to travel 12,000 kilometers barefoot across the icy Himalayas and rainforests of India. (Studio: BAPS Media)",
-            "rightsRequired": true
-      },
-      {
-            "t": "Ghanshyam and the Storm of Evil",
-            "p": "crunchyroll",
-            "y": "2018 \u00b7 58m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/commons/7/7b/Swaminarayan_Chhapaiya.jpg",
-            "desc": "Young child Ghanshyam protects the innocent residents of Chhapaiya village from malicious sorcerers and elemental demons through divine calm and supernatural strength. (Studio: Kids BAPS Official)",
-            "rightsRequired": true
-      },
-      {
-            "t": "Ghanshyam and the Miracles of Life",
-            "p": "crunchyroll",
-            "y": "2019 \u00b7 1h 02m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/commons/0/07/Swaminarayan_BAPS_Shri_Ghanshyam_Maharaj.jpg",
-            "desc": "Heartwarming animated accounts of child Ghanshyam healing the sick, restoring life to suffering creatures, and preaching unconditional compassion across rural Awadh. (Studio: Kids BAPS Official)",
-            "rightsRequired": true
-      },
-      {
-            "t": "Ghanshyam and the Aura of Ayodhya",
-            "p": "crunchyroll",
-            "y": "2021 \u00b7 1h 05m",
-            "r": "8.8",
-            "poster": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Ram_Mandir_Ayodhya_at_dusk.jpg",
-            "desc": "Ghanshyam travels to the sacred riverbanks of Ayodhya, engaging venerable Sanskrit pandits in profound philosophical debates and displaying divine transcendence. (Studio: Kids BAPS Official)",
-            "rightsRequired": true
+        t: 'ERASED',
+        p: 'crunchyroll',
+        y: '2016 · Mystery Thriller',
+        r: '8.3',
+        language: 'Japanese',
+        subCategory: 'Thriller',
+        poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21234-XmqW39aQ9o7O.jpg',
+        desc: 'A manga artist travels back in time to prevent a childhood tragedy.'
       }
-]
+    ]
   },
   YouTube: {
     plats: ['youtube'],
     items: [
-      { t: 'Lofi Hip Hop Radio', p: 'youtube', y: '24/7 Live Stream', r: '9.8', free: true, ytId: 'jfKfPfyJRdk', poster: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Universe in 4K', p: 'youtube', y: '1h 31m · Space Doc', r: '9.2', free: true, ytId: '5vuA3CSa0J4', poster: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Kurzgesagt Space', p: 'youtube', y: '11m · Animation', r: '9.4', free: true, ytId: 'on2H8qt54Sub', poster: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Spring: CGI Film', p: 'youtube', y: '8m · 4K Open Film', r: '8.8', free: true, ytId: 'whfcsc7x0gI', poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80' }
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · Hindi · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg' },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · Hindi · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg' },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: 'Aditya · Telugu · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg' },
+      { t: 'Amigos Features | Aditya Movies', p: 'youtube', y: 'Aditya Movies · Telugu', r: '8.0', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'wBGpeINkeI8', poster: 'https://i.ytimg.com/vi/wBGpeINkeI8/maxresdefault.jpg' },
+      { t: 'KonoSuba Season 1 Ep 1 (EN Sub)', p: 'youtube', y: 'Ani-One · Anime', r: '8.6', free: true, language: 'Japanese', subCategory: 'Official Anime', ytId: 'kSfgo_VS4U4', poster: 'https://i.ytimg.com/vi/kSfgo_VS4U4/maxresdefault.jpg' },
+      { t: 'Tears of Steel — 4K Open Movie', p: 'youtube', y: '12m · Sci-Fi CC-BY', r: '8.4', free: true, language: 'English', subCategory: 'Free Movies', ytId: 'R6MlUcmOul8', poster: 'https://i.ytimg.com/vi/R6MlUcmOul8/maxresdefault.jpg' },
+      { t: 'Awake | 4K Sci-Fi Film · DUST', p: 'youtube', y: 'DUST · Sci-Fi', r: '8.5', free: true, language: 'English', subCategory: 'Free Movies', ytId: 'c3CCCvgg0sk', poster: 'https://i.ytimg.com/vi/c3CCCvgg0sk/maxresdefault.jpg' },
+      { t: 'Spring — 4K Blender Open Film', p: 'youtube', y: '8m · Fantasy CC-BY', r: '8.8', free: true, language: 'English', subCategory: 'Free Movies', ytId: 'WhWc3b3KhnY', poster: 'https://i.ytimg.com/vi/WhWc3b3KhnY/maxresdefault.jpg' },
+      { t: 'Synthwave Radio — Chill Beats', p: 'youtube', y: '24/7 Live Stream', r: '9.5', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: '4xDzrJKXOOY', poster: 'https://i.ytimg.com/vi/4xDzrJKXOOY/maxresdefault.jpg' },
+      { t: '1 A.M Study Session — Lofi Beats', p: 'youtube', y: 'Lofi Girl · Ambient', r: '9.7', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: 'lTRiuFIWV54', poster: 'https://i.ytimg.com/vi/lTRiuFIWV54/maxresdefault.jpg' },
+      { t: 'Harvard CS50 — Full Course', p: 'youtube', y: 'freeCodeCamp · Tech', r: '9.7', free: true, language: 'English', subCategory: 'Tech & Dev', ytId: '8mAITcNt710', poster: 'https://i.ytimg.com/vi/8mAITcNt710/maxresdefault.jpg' },
+      { t: 'Rogue Wave Science Documentary', p: 'youtube', y: 'Veritasium · Doc', r: '9.2', free: true, language: 'English', subCategory: 'Documentaries', ytId: 'WbM7GP7QoEM', poster: 'https://i.ytimg.com/vi/WbM7GP7QoEM/maxresdefault.jpg' }
     ]
   },
   'Live TV': {
     plats: ['youtube', 'twitch', 'nbc'],
     items: [
-      { t: 'NASA TV Live ISS', p: 'youtube', y: '24/7 Live Feed', r: '9.7', free: true, ytId: '21X5lGlDOfg', poster: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Global News 24/7', p: 'youtube', y: 'Live Broadcast', r: '8.5', free: true, ytId: 'jfKfPfyJRdk', poster: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Lo‑fi Radio Ambient', p: 'youtube', y: 'Chill & Study', r: '9.8', free: true, ytId: 'jfKfPfyJRdk', poster: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80' }
+      { t: 'Synthwave Live 24/7 Stream', p: 'youtube', y: 'Live Chill', r: '9.5', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: '4xDzrJKXOOY', poster: 'https://i.ytimg.com/vi/4xDzrJKXOOY/maxresdefault.jpg' },
+      { t: 'Lofi Rain Night — Deep Focus', p: 'youtube', y: 'Lofi Girl · Focus', r: '9.7', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: 'nx32Ue0AAA0', poster: 'https://i.ytimg.com/vi/nx32Ue0AAA0/maxresdefault.jpg' },
+      { t: '1 A.M Study Session — Ambient Radio', p: 'youtube', y: 'Ambient Mix', r: '9.6', free: true, language: 'English', subCategory: 'Live TV', ytId: 'lTRiuFIWV54', poster: 'https://i.ytimg.com/vi/lTRiuFIWV54/maxresdefault.jpg' }
     ]
   },
   Sports: {
-    plats: ['dazn', 'twitch', 'nbc', 'youtube'],
+    plats: ['youtube', 'dazn', 'twitch', 'nbc'],
     items: [
-      { t: 'Formula 1 Monaco GP', p: 'youtube', y: 'Highlights & Onboards', r: '9.1', free: true, ytId: 'jfKfPfyJRdk', poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Cricket Thrillers', p: 'youtube', y: 'Final Overs Highlights', r: '8.9', free: true, ytId: 'jfKfPfyJRdk', poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=800&q=80' },
-      { t: 'Fight Night Classics', p: 'dazn', y: 'Championship Bouts', r: '8.8', poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80' }
+      { t: 'Red Bull Extreme Action & Motorsport', p: 'youtube', y: 'Red Bull Official', r: '9.0', free: true, language: 'English', subCategory: 'Sports', ytId: '4A4bQSm5BFY', poster: 'https://i.ytimg.com/vi/4A4bQSm5BFY/maxresdefault.jpg' },
+      { t: 'Bhaag Milkha Bhaag (Sports Biographical Feature)', p: 'youtube', y: '2h 10m · Hindi', r: '8.7', free: true, language: 'Hindi', subCategory: 'Sports', ytId: 'DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg' },
+      { t: 'Haikyu!! Volleyball Championship Special', p: 'youtube', y: 'Ani-One · Anime Sports', r: '8.8', free: true, language: 'Japanese', subCategory: 'Sports', ytId: 'c-DZ_QlEjMs', poster: 'https://i.ytimg.com/vi/c-DZ_QlEjMs/maxresdefault.jpg' }
     ]
   }
 };
@@ -813,12 +410,43 @@ function getPlatformOfficialUrl(platformKey, title) {
   return `https://www.${p.replace(/[^a-z0-9]/g, '')}.com`;
 }
 
-export default function CoWatchCinemaHub({ onBackToHome }) {
-  const { user, profile } = useAuth();
+export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAuth }) {
+  const { user, profile, guestRemainingSeconds, entitlement } = useAuth();
   const social = useSocial ? useSocial() : null;
   const friends = social?.friends || [];
-  const displayName = profile?.displayName || profile?.display_name || profile?.username || (user?.isGuest ? 'Guest' : (user ? 'Member' : 'Guest'));
-  const displayInitial = (displayName || 'J').charAt(0).toUpperCase();
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
+  const displayName =
+    profile?.displayName ||
+    profile?.display_name ||
+    fullName ||
+    profile?.username ||
+    (user && !user.isGuest ? 'Member' : 'Guest');
+  const displayHandle = profile?.username ? `@${profile.username}` : '';
+  const displayStatus = user && !user.isGuest
+    ? `${entitlement?.tier && entitlement.tier !== 'free' ? entitlement.tier.toUpperCase() : 'Member'}${displayHandle ? ` · ${displayHandle}` : ''}`
+    : `Guest${guestRemainingSeconds != null ? ` · ${Math.floor(guestRemainingSeconds / 60)}:${String(guestRemainingSeconds % 60).padStart(2, '0')}` : ' · Sign Up'}`;
+  const displayInitial = (displayName || 'G').charAt(0).toUpperCase();
+
+  // Live Discovery Catalog State (TVmaze + AniList + YouTube API v3 / oEmbed + Archive.org/R2)
+  const [discoveryData, setDiscoveryData] = useState(null);
+  const [selectedSubCategory, setSelectedSubCategory] = useState('All');
+  const [selectedLanguage, setSelectedLanguage] = useState('All Languages');
+  const [playerLang, setPlayerLang] = useState('en');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/api/v1/cowatch/discovery`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success && Array.isArray(data.items) && data.items.length > 0) {
+          setDiscoveryData(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 1. Hero State
   const [heroIndex, setHeroIndex] = useState(0);
@@ -832,7 +460,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
   const pointerStartXRef = useRef(null);
 
   // 3. Category & Filter State
-  const [activeCategory, setActiveCategory] = useState('Anime');
+  const [activeCategory, setActiveCategory] = useState('Free Movies');
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -842,6 +470,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
 
   // 5. Room & Theater State
   const [isRoomOpen, setIsRoomOpen] = useState(false);
+  const isRoomOpenRef = useRef(false);
   const [roomTitle, setRoomTitle] = useState('Party Room');
   const [roomPlatform, setRoomPlatform] = useState(null);
   const [linkInput, setLinkInput] = useState('');
@@ -850,7 +479,26 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [inviteCode] = useState(() => Math.random().toString(36).slice(2, 8));
+  const [inviteCode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const fromUrl = new URLSearchParams(window.location.search).get('room');
+      if (fromUrl) return fromUrl.replace(/^cowatch-/, '');
+    }
+    return Math.random().toString(36).slice(2, 8);
+  });
+
+  // Real Multi-User WebRTC Camera, Audio & Playback Sync when Watch Room is open
+  const signalingUrl = import.meta.env.VITE_SIGNALING_URL || getSignalingUrl();
+  const activePartyRoomId = isRoomOpen ? `cowatch-${inviteCode}` : null;
+  const {
+    localStream: rtcLocalStream,
+    remoteStreams: rtcRemoteStreams,
+    connected: rtcConnected,
+    chatMessages: rtcChatMessages,
+    sendChatMessage: sendRtcChatMessage,
+    videoSyncPayload,
+    sendVideoSync
+  } = useWebRTC(activePartyRoomId, displayName, signalingUrl, { autoStartMedia: false });
 
   // 6. Chat State & Centered Video Danmaku Toasts
   const [chatMessages, setChatMessages] = useState([]);
@@ -953,9 +601,11 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     }
   }, [chatMessages, isRoomOpen]);
 
-  // Extract YouTube ID helper
+  // Extract YouTube ID helper (supports full YouTube URLs and bare 11-char IDs)
   const getYouTubeId = (url) => {
-    const m = (url || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);
+    const raw = (url || '').trim();
+    if (/^[\w-]{11}$/.test(raw)) return raw;
+    const m = raw.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);
     return m ? m[1] : null;
   };
 
@@ -977,17 +627,18 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
 
   // Open Room
   const openRoom = (title, platform = null, defaultUrl = null, ytId = null, push = true) => {
+    isRoomOpenRef.current = true;
     setSelectedDetailsContent(null);
     setFlashCardTarget(null);
-    if (push) {
-      pushRoute({ tab: 'cinemaHub', category: activeCategory, platform: selectedPlatform, content: title, watchRoom: true });
-    }
     stopAllMedia();
     setRoomTitle(title);
     setRoomPlatform(platform);
     setIsRoomOpen(true);
     document.body.style.overflow = 'hidden';
     resetControlsTimeout();
+    if (push) {
+      pushRoute({ tab: 'cinemaHub', category: activeCategory, platform: selectedPlatform, content: title, watchRoom: true });
+    }
 
     // System message
     setChatMessages((prev) => [
@@ -1024,8 +675,10 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
 
   // Close Room
   const closeRoom = (pushBack = true) => {
+    isRoomOpenRef.current = false;
     stopAllMedia();
     setIsRoomOpen(false);
+    setSelectedDetailsContent(null);
     document.body.style.overflow = '';
     if (cameraStream) {
       cameraStream.getTracks().forEach((t) => t.stop());
@@ -1035,7 +688,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
       document.exitFullscreen().catch(() => {});
     }
     if (pushBack) {
-      navigateBackSafe({ tab: 'cinemaHub', category: activeCategory, platform: selectedPlatform, content: selectedDetailsContent?.title });
+      pushRoute({ tab: 'cinemaHub', category: activeCategory, platform: selectedPlatform });
     }
   };
 
@@ -1050,8 +703,51 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     }
   };
 
+  // Sync incoming remote peer playback events
+  useEffect(() => {
+    if (!isRoomOpen || !videoSyncPayload) return;
+    const { action, url, currentTime } = videoSyncPayload;
+    if (action === 'load' && url) {
+      const yId = getYouTubeId(url);
+      if (yId) {
+        setActiveStreamUrl(null);
+        setActiveYouTubeId(yId);
+      } else {
+        setActiveYouTubeId(null);
+        setActiveStreamUrl(url);
+      }
+    } else if (videoRef.current && typeof currentTime === 'number') {
+      if (Math.abs((videoRef.current.currentTime || 0) - currentTime) > 1.8) {
+        videoRef.current.currentTime = currentTime;
+      }
+      if (action === 'play') videoRef.current.play?.().catch(() => {});
+      if (action === 'pause') videoRef.current.pause?.();
+    }
+  }, [videoSyncPayload, isRoomOpen]);
+
+  // Append real remote WebRTC peer chat messages
+  useEffect(() => {
+    if (!isRoomOpen || !Array.isArray(rtcChatMessages) || rtcChatMessages.length === 0) return;
+    const latest = rtcChatMessages[rtcChatMessages.length - 1];
+    if (!latest || latest.username === displayName) return;
+    setChatMessages((prev) => {
+      if (prev.some((m) => m.id === latest.id)) return prev;
+      return [
+        ...prev,
+        {
+          id: latest.id || Date.now(),
+          sender: latest.username || 'Friend',
+          text: latest.text || latest.message || '',
+          isMe: false,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ];
+    });
+    triggerDanmakuToast(latest.username || 'Friend', latest.text || latest.message || '', false);
+  }, [rtcChatMessages, isRoomOpen, displayName, triggerDanmakuToast]);
+
   // Play URL
-  const playUrl = (url) => {
+  const playUrl = (url, shouldSync = true) => {
     const u = (url || '').trim();
     if (!u) return;
     stopAllMedia();
@@ -1059,12 +755,14 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     const yId = getYouTubeId(u);
     if (yId) {
       setActiveYouTubeId(yId);
+      if (shouldSync) sendVideoSync?.({ action: 'load', url: u, currentTime: 0, isPlaying: true });
       setChatMessages((prev) => [
         ...prev,
         { id: Date.now(), sender: 'sys', text: `${displayName} started YouTube playback`, isSys: true }
       ]);
     } else if (/^https?:\/\/\S+\.(mp4|webm|m3u8)/i.test(u) || u.startsWith('blob:')) {
       setActiveStreamUrl(u);
+      if (shouldSync) sendVideoSync?.({ action: 'load', url: u, currentTime: 0, isPlaying: true });
       setChatMessages((prev) => [
         ...prev,
         { id: Date.now(), sender: 'sys', text: `${displayName} started video stream`, isSys: true }
@@ -1110,7 +808,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     }
   };
 
-  // Send Chat Message & Trigger Centered Danmaku
+  // Send Chat Message & Trigger Centered Danmaku + Sync to Peers
   const handleSendMessage = () => {
     const text = chatInput.trim();
     if (!text) return;
@@ -1126,9 +824,8 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
       }
     ]);
     triggerDanmakuToast(displayName, text, true);
+    sendRtcChatMessage?.(text);
     setChatInput('');
-
-    // Live chat synced to room peers
   };
 
   // Focus Carousel Navigation
@@ -1141,41 +838,116 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
   const selectCategory = (k, push = true) => {
     setActiveCategory(k);
     setSelectedPlatform(null);
+    setSelectedSubCategory('All');
     if (push) {
       pushRoute({ tab: 'cinemaHub', category: k, platform: null });
     }
   };
 
-  // Active Category Items with Search & Platform filtering
+  // Normalize live discovery items merged with local curated catalog
+  const liveDiscoveryByCategory = useMemo(() => {
+    const liveItems = discoveryData?.items || [];
+    const mapped = liveItems.map((it) => ({
+      t: it.title,
+      p: it.providerKey || (it.sourceType === 'YOUTUBE' ? 'youtube' : it.sourceType === 'PUBLIC_DOMAIN' ? 'tubi' : 'crunchyroll'),
+      y: `${it.year ? `${it.year} · ` : ''}${it.runtime || it.language || ''}`.trim(),
+      r: it.rating || '8.3',
+      free: Boolean(it.free),
+      ytId: it.ytId || null,
+      stream: it.streamUrl || null,
+      poster: it.poster,
+      backdrop: it.backdrop || it.poster,
+      desc: it.description,
+      genre: it.genre || it.subCategory || 'Featured',
+      subCategory: it.subCategory || it.genre || 'All',
+      language: it.language || 'English',
+      attribution: it.attribution,
+      category: it.category
+    }));
+    return mapped;
+  }, [discoveryData]);
+
+  // Active Category Items with SubCategory, Language, Search & Platform filtering
   const categoryItems = useMemo(() => {
-    let raw = C[activeCategory]?.items || [];
+    const fallbackRaw = C[activeCategory]?.items || [];
+    let raw = fallbackRaw;
+
+    if (liveDiscoveryByCategory.length > 0) {
+      const catLower = (activeCategory || '').toLowerCase();
+      const matched = liveDiscoveryByCategory.filter((it) => {
+        if (catLower === 'movies') return it.category === 'Free Movies' || it.category === 'Movies';
+        if (catLower === 'youtube') return Boolean(it.ytId) || it.category === 'YouTube';
+        return (it.category || '').toLowerCase() === catLower;
+      });
+      if (matched.length > 0) {
+        const seenTitles = new Set(matched.map((m) => (m.t || '').toLowerCase()));
+        raw = [...matched, ...fallbackRaw.filter((f) => !seenTitles.has((f.t || '').toLowerCase()))];
+      }
+    }
+
     if (selectedPlatform) {
       raw = raw.filter((x) => x.p === selectedPlatform);
     }
+    if (selectedSubCategory && selectedSubCategory !== 'All') {
+      const subLower = selectedSubCategory.toLowerCase();
+      raw = raw.filter(
+        (x) =>
+          (x.subCategory || '').toLowerCase() === subLower ||
+          (x.genre || '').toLowerCase() === subLower
+      );
+    }
+    if (selectedLanguage && selectedLanguage !== 'All Languages') {
+      const langLower = selectedLanguage.toLowerCase();
+      raw = raw.filter((x) => (x.language || 'English').toLowerCase().includes(langLower));
+    }
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase();
-      raw = raw.filter((x) => x.t.toLowerCase().includes(query) || (N[x.p] || '').toLowerCase().includes(query));
+      raw = raw.filter(
+        (x) =>
+          x.t.toLowerCase().includes(query) ||
+          (N[x.p] || '').toLowerCase().includes(query) ||
+          (x.language || '').toLowerCase().includes(query) ||
+          (x.subCategory || '').toLowerCase().includes(query)
+      );
     }
     return raw;
-  }, [activeCategory, selectedPlatform, searchTerm]);
+  }, [activeCategory, liveDiscoveryByCategory, selectedPlatform, selectedSubCategory, selectedLanguage, searchTerm]);
+
+  const activeSubCategories = useMemo(() => {
+    if (activeCategory === 'YouTube') {
+      return discoveryData?.youtubeSubCategories || [
+        'All', 'Free Movies', 'Official Anime', 'Hindi Cinema', 'Telugu Cinema',
+        'Music & Lo-Fi', 'Tech & Dev', 'Documentaries', 'Sports', 'Live TV'
+      ];
+    }
+    return ['All', 'Sci-Fi', 'Horror', 'Thriller', 'Action', 'Comedy', 'Drama', 'Hindi Cinema', 'Telugu Cinema', 'Official Anime'];
+  }, [activeCategory, discoveryData]);
 
   // Handle Card Click
   const handleCardClick = (item, push = true) => {
-    const isFree = item.free || item.p === 'tubi' || item.stream || item.ytId;
-    const isYt = item.p === 'youtube' || item.ytId || (item.stream && item.stream.includes('youtube'));
+    const isFree = item.free || item.p === 'tubi' || Boolean(item.stream) || Boolean(item.ytId);
+    const isYt = item.p === 'youtube' || Boolean(item.ytId) || (item.stream && item.stream.includes('youtube'));
 
     const contentObj = {
       title: item.t,
       year: item.y,
       rating: item.r,
-      genre: activeCategory,
+      language: item.language || 'English',
+      genre: item.subCategory || item.genre || activeCategory,
       poster: item.poster,
+      backdrop: item.backdrop || item.poster,
       providerName: N[item.p] || item.p,
-      sourceType: isFree ? 'PUBLIC_DOMAIN' : isYt ? 'YOUTUBE' : 'EXTERNAL_PROVIDER',
-      playbackMode: isFree ? 'NATIVE_PLAYER' : isYt ? 'YOUTUBE_PLAYER' : 'EXTERNAL_PROVIDER',
-      videoStreamUrl: item.stream || item.ytId,
-      description: item.desc || `${item.t} is available on ${N[item.p] || item.p}. Watch with friends in high definition.`,
-      externalUrl: isFree ? item.stream : isYt ? `https://www.youtube.com/watch?v=${item.ytId}` : getPlatformOfficialUrl(item.p, item.t)
+      sourceType: isYt ? 'YOUTUBE' : isFree ? 'PUBLIC_DOMAIN' : 'EXTERNAL_PROVIDER',
+      playbackMode: isYt ? 'YOUTUBE_PLAYER' : isFree ? 'NATIVE_PLAYER' : 'EXTERNAL_PROVIDER',
+      videoStreamUrl: item.stream || (item.ytId ? `https://www.youtube.com/watch?v=${item.ytId}` : null),
+      trailerYtId: item.trailerYtId || null,
+      trailerUrl: item.trailerYtId ? `https://www.youtube.com/watch?v=${item.trailerYtId}` : (item.trailerUrl || null),
+      description: item.desc || `${item.t}${item.attribution ? ` · ${item.attribution}` : ''}`,
+      externalUrl: isFree
+        ? (item.stream || `https://www.youtube.com/watch?v=${item.ytId}`)
+        : isYt
+          ? `https://www.youtube.com/watch?v=${item.ytId}`
+          : getPlatformOfficialUrl(item.p, item.t)
     };
 
     setSelectedDetailsContent(contentObj);
@@ -1195,6 +967,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     if (isFree) {
       openRoom(content.title, content.providerName?.toLowerCase(), content.videoStreamUrl);
     } else {
+      setSelectedDetailsContent(null);
       setFlashCardTarget({
         title: content.title,
         platform: content.providerName?.toLowerCase() || 'netflix',
@@ -1344,7 +1117,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
       }
 
       // Handle Details Modal
-      if (route.content) {
+      if (route.content && !route.watchRoom) {
         if (!selectedDetailsContent || selectedDetailsContent.title !== route.content) {
           const allItems = Object.values(C).flatMap((cat) => cat.items || []);
           const matched = allItems.find((it) => it.t.toLowerCase() === route.content.toLowerCase());
@@ -1352,16 +1125,16 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
             handleCardClick(matched, false);
           }
         }
-      } else if (selectedDetailsContent && !route.watchRoom) {
+      } else if (selectedDetailsContent) {
         setSelectedDetailsContent(null);
       }
 
       // Handle Watch Room
       if (route.watchRoom) {
-        if (!isRoomOpen) {
+        if (!isRoomOpenRef.current) {
           openRoom(route.content || 'Party Room', null, null, null, false);
         }
-      } else if (isRoomOpen) {
+      } else if (isRoomOpenRef.current) {
         closeRoom(false);
       }
     };
@@ -1370,13 +1143,55 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
     return () => unsubscribe();
   }, [activeCategory, selectedPlatform, selectedDetailsContent, isRoomOpen]);
 
+  // Open watch room automatically when visiting a shared ?watchRoom=1 invite URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('watchRoom') === '1' && !isRoomOpen) {
+      const contentTitle = params.get('content') || 'CoWatch Party Room';
+      openRoom(contentTitle, null, null, null, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const participants = [
     { n: displayName, c: ['#9a2a45', '#2a2a30'], me: true, id: user?.id },
+    ...Object.entries(rtcRemoteStreams || {}).map(([peerId, info], idx) => ({
+      id: peerId,
+      n: info?.username || 'Friend',
+      stream: info?.stream || null,
+      c: COLS[idx % COLS.length] || ['#2e4a78', '#151924'],
+      me: false
+    })),
     ...remotePeers
   ];
 
   const currentHero = H[heroIndex];
   const camTileWidth = [110, 170, 240][camSize];
+
+  const renderParticipantMedia = (p) => {
+    const peerStream = p.me ? (cameraStream || rtcLocalStream) : p.stream;
+    if (peerStream) {
+      return (
+        <video
+          autoPlay
+          muted={p.me}
+          playsInline
+          ref={(el) => {
+            if (el && el.srcObject !== peerStream) el.srcObject = peerStream;
+          }}
+        />
+      );
+    }
+    return (
+      <div
+        className="cw-av"
+        style={{ background: `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})` }}
+      >
+        {p.n[0]}
+      </div>
+    );
+  };
 
   return (
     <div className="cowatch-template-wrapper">
@@ -1511,23 +1326,45 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
         </a>
 
         <div className="cw-sec">LIVE ROOMS</div>
-        <a onClick={() => openRoom('Night of the Living Dead', null, 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4')}>
+        <a onClick={() => openRoom('Night of the Living Dead', 'tubi', 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4')}>
           <i />
           <span>Night of the Living Dead</span>
         </a>
-        <a onClick={() => openRoom('Anime Marathon', 'crunchyroll')}>
+        <a onClick={() => openRoom('Akira Anime Feature', 'youtube', null, 'YvfWrC5prvU')}>
           <i />
-          <span>Anime marathon</span>
+          <span>Akira Anime Live</span>
         </a>
-        <a onClick={() => openRoom('NASA ISS Live', 'youtube', null, '21X5lGlDOfg')}>
+        <a onClick={() => openRoom('Synthwave 24/7 Live', 'youtube', null, '4xDzrJKXOOY')}>
           <i />
-          <span>NASA ISS Live</span>
+          <span>Synthwave 24/7 Live</span>
         </a>
 
-        <div className="cw-usr">
-          <b>{displayInitial}</b>
-          <span>{displayName}</span>
-        </div>
+        <button
+          type="button"
+          className="cw-usr"
+          onClick={() => {
+            if (user && !user.isGuest) {
+              onOpenProfile?.();
+            } else {
+              onOpenAuth?.('signup');
+            }
+          }}
+          title={user && !user.isGuest ? 'Open Profile, Avatar & Account Settings' : 'Sign Up / Log In for unlimited access'}
+        >
+          <div className="cw-usr-av">
+            {profile?.avatarConfig ? (
+              <CogetherAvatarRenderer config={profile.avatarConfig} size={34} />
+            ) : (
+              displayInitial
+            )}
+          </div>
+          <div className="cw-usr-meta">
+            <span className="cw-usr-name">{displayName}</span>
+            <span className={`cw-usr-sub ${user?.isGuest || !user ? 'guest-warn' : ''}`}>
+              {displayStatus}
+            </span>
+          </div>
+        </button>
       </aside>
 
       {/* ── 2. TOP NAV (Fixed Header) ── */}
@@ -1611,7 +1448,8 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                       src={h.poster}
                       alt={h.t}
                       referrerPolicy="no-referrer"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.65 }}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     />
                   )}
                 </div>
@@ -1647,12 +1485,22 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                 key={h.t}
                 className={i === heroIndex ? 'on' : ''}
                 style={{ background: `linear-gradient(135deg, ${h.a}, ${h.b})` }}
+                title={h.t}
                 onClick={() => {
                   setHeroIndex(i);
                   progKeyRef.current += 1;
                 }}
               >
-                0{i + 1}
+                {h.poster && (
+                  <img
+                    src={h.poster}
+                    alt={h.t}
+                    className="cw-strip-thumb"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                )}
+                <span className="cw-strip-idx">0{i + 1}</span>
               </button>
             ))}
           </div>
@@ -1662,6 +1510,26 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
             <i key={progKeyRef.current} className="go" />
           </div>
         </header>
+
+        {/* ── 4-POINT WATCH TOGETHER QUICK GUIDE ── */}
+        <section className="cw-guide-strip" aria-label="How Watch Together works">
+          <div className="cw-guide-step">
+            <strong>1. Instant Free Cinema</strong>
+            Stream public-domain movies, Archive.org classics &amp; verified YouTube films/anime with live cameras in your browser.
+          </div>
+          <div className="cw-guide-step">
+            <strong>2. Option 1 · Own Devices (Synced)</strong>
+            Friends with Netflix, Prime, Hotstar or Crunchyroll open the official title link with the CoGether Extension for HD sync.
+          </div>
+          <div className="cw-guide-step">
+            <strong>3. Option 2 · Share Screen (Host)</strong>
+            Only one person has the stream? Start a watch room and click Share Screen—just like Discord or Zoom.
+          </div>
+          <div className="cw-guide-step">
+            <strong>4. Languages &amp; Live Cams</strong>
+            Filter Telugu, Hindi, Japanese Anime &amp; English below, then switch captions &amp; camera studio mode inside the player.
+          </div>
+        </section>
 
         {/* ── FOCUS CAROUSEL SECTION (#browse) ── */}
         <section className="cw-section" id="browse">
@@ -1728,12 +1596,12 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                       <img
                         src={m.poster}
                         alt={m.t}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.4 }}
+                        referrerPolicy="no-referrer"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.96 }}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                     )}
                   </div>
-                  <div className="cw-pl">{renderLogo(m.p, 14)}</div>
-                  <div className="cw-rt">{m.r} ★</div>
                   <div className="cw-tt">
                     <b>{m.t}</b>
                     <span>{m.y}</span>
@@ -1758,7 +1626,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
           <div className="cw-head">
             <div>
               <h2>Browse by category</h2>
-              <p>Pick a category, then a channel. Filter by streaming platform.</p>
+              <p>Pick a category, subcategory or language. Filter by official platform.</p>
             </div>
           </div>
 
@@ -1796,6 +1664,32 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
             })}
           </div>
 
+          {/* Subcategory & Language Filters */}
+          <div className="cw-filter-strip">
+            {activeSubCategories.map((sub) => (
+              <button
+                key={sub}
+                type="button"
+                className={`cw-filter-pill ${selectedSubCategory === sub ? 'on' : ''}`}
+                onClick={() => setSelectedSubCategory(sub)}
+              >
+                {sub}
+              </button>
+            ))}
+            <select
+              className="cw-lang-select"
+              aria-label="Filter catalog language"
+              value={selectedLanguage}
+              onChange={(e) => setSelectedLanguage(e.target.value)}
+            >
+              {['All Languages', 'English', 'Hindi', 'Telugu', 'Tamil', 'Japanese'].map((lang) => (
+                <option key={lang} value={lang}>
+                  {lang}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Horizontal Card Row */}
           <div className="cw-row" id="row">
             {categoryItems.length > 0 ? (
@@ -1821,24 +1715,21 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                           src={item.poster}
                           alt={title}
                           referrerPolicy="no-referrer"
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }}
-                          onError={(e) => { e.target.style.display = 'none'; }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.96 }}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
                         />
                       )}
                     </div>
-                    <div className="cw-pl">{renderLogo(plat, 14)}</div>
-                    {item.free && <span className="cw-c-free-badge">FREE</span>}
-                    {item.r && <span className="cw-c-rating">★ {item.r}</span>}
                     <div className="cw-tt">
                       <b>{title}</b>
-                      <span>{N[plat] || plat}</span>
+                      <span>{item.language ? `${item.language} · ` : ''}{N[plat] || plat}</span>
                     </div>
                   </div>
                 );
               })
             ) : (
               <p style={{ color: 'var(--grey)', padding: '20px 4vw' }}>
-                No titles matching {searchTerm ? `"${searchTerm}"` : 'this channel'}.
+                No titles matching {searchTerm ? `"${searchTerm}"` : `${selectedLanguage} / ${selectedSubCategory}`}.
               </p>
             )}
           </div>
@@ -1849,7 +1740,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
           <div className="cw-head">
             <div>
               <h2>Popular Free Movies</h2>
-              <p>100% legal public domain & open-source cinema. Stream instantly with zero subscriptions.</p>
+              <p>100% legal public domain &amp; open-source cinema. Stream instantly with zero subscriptions.</p>
             </div>
           </div>
           <div className="cw-row">
@@ -1888,12 +1779,12 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                       <img
                         src={m.poster}
                         alt={m.title}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.65 }}
+                        referrerPolicy="no-referrer"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.96 }}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                     )}
                   </div>
-                  <span className="cw-c-free-badge">FREE</span>
-                  <span className="cw-c-rating">★ {m.rating}</span>
                   <div className="cw-tt">
                     <b>{m.title}</b>
                     <span>{m.year} · {m.genre}</span>
@@ -1908,66 +1799,53 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
         <section className="cw-section" style={{ paddingTop: '20px' }}>
           <div className="cw-head">
             <div>
-              <h2>YouTube & Ambient Streams</h2>
-              <p>Watch synchronized 4K documentaries, lofi chillout beats, and animation.</p>
+              <h2>YouTube Free Cinema &amp; Streams</h2>
+              <p>Full Hindi, Telugu, official Anime, 4K documentaries &amp; 24/7 lofi streams.</p>
             </div>
           </div>
           <div className="cw-row">
-            {PLATFORM_CATALOGS.YOUTUBE.map((m, i) => {
-              const colPair = COLS[(i + 3) % COLS.length];
-              return (
-                <div
-                  key={m.id}
-                  className="cw-c"
-                  style={{ animationDelay: `${i * 60}ms` }}
-                  onClick={() =>
-                    setSelectedDetailsContent({
-                      title: m.title,
-                      year: m.year,
-                      runtime: m.runtime,
-                      genre: m.genre,
-                      rating: m.rating,
-                      quality: m.quality,
-                      poster: m.poster,
-                      backdrop: m.backdrop,
-                      description: m.description,
-                      providerName: 'YouTube',
-                      sourceType: 'YOUTUBE',
-                      playbackMode: 'YOUTUBE_PLAYER',
-                      videoStreamUrl: m.videoStreamUrl,
-                      externalUrl: m.externalUrl
-                    })
-                  }
-                >
+            {(() => {
+              const liveYt = liveDiscoveryByCategory.filter((it) => Boolean(it.ytId) || it.category === 'YouTube');
+              const ytItems = liveYt.length > 0 ? liveYt : (C.YouTube?.items || []);
+              return ytItems.map((item, i) => {
+                const colPair = COLS[(i + 3) % COLS.length];
+                return (
                   <div
-                    className="cw-art"
-                    style={{
-                      background: `radial-gradient(circle at 65% 30%, ${colPair[0]} 0, transparent 55%), radial-gradient(circle at 35% 85%, ${colPair[1]} 0, transparent 60%), linear-gradient(160deg, #241a20, #0a090b)`
-                    }}
+                    key={`${item.t}-${i}`}
+                    className="cw-c"
+                    style={{ animationDelay: `${i * 60}ms` }}
+                    onClick={() => handleCardClick(item)}
                   >
-                    {m.poster && (
-                      <img
-                        src={m.poster}
-                        alt={m.title}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.65 }}
-                      />
-                    )}
+                    <div
+                      className="cw-art"
+                      style={{
+                        background: `radial-gradient(circle at 65% 30%, ${colPair[0]} 0, transparent 55%), radial-gradient(circle at 35% 85%, ${colPair[1]} 0, transparent 60%), linear-gradient(160deg, #241a20, #0a090b)`
+                      }}
+                    >
+                      {item.poster && (
+                        <img
+                          src={item.poster}
+                          alt={item.t}
+                          referrerPolicy="no-referrer"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.96 }}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        />
+                      )}
+                    </div>
+                    <div className="cw-tt">
+                      <b>{item.t}</b>
+                      <span>{item.language ? `${item.language} · ` : ''}{item.y || 'YouTube'}</span>
+                    </div>
                   </div>
-                  <div className="cw-pl">{renderLogo('youtube', 14)}</div>
-                  <span className="cw-c-rating">★ {m.rating}</span>
-                  <div className="cw-tt">
-                    <b>{m.title}</b>
-                    <span>{m.runtime} · YouTube</span>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         </section>
 
         {/* ── FOOTER ── */}
         <footer className="cw-footer">
-          CoWatch · Real public domain cinema, legal YouTube embeds, and subscriber extension sync.
+          CoWatch · Free Public Domain cinema, TVmaze series metadata (CC BY-SA 4.0), AniList anime &amp; official YouTube / subscriber sync.
         </footer>
       </div>
 
@@ -1978,7 +1856,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
           <div className="cw-ch">
             <div>
               <b id="rt2">{roomTitle}</b>
-              <small>● 3 online</small>
+              <small>● {participants.length} online{rtcConnected ? ' · Live Sync' : ''}</small>
             </div>
             <button className="cw-btn" id="iv" onClick={() => setInviteOpen((prev) => !prev)}>
               + Invite
@@ -1988,14 +1866,17 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
           {/* Invite Popup */}
           <div className={`cw-inv ${inviteOpen ? 'on' : ''}`} id="inv">
             <b style={{ font: "300 11px 'Outfit'", letterSpacing: '.3em' }}>INVITE FRIENDS</b>
-            <code>cowatch.app/r/{inviteCode}</code>
+            <code>
+              {typeof window !== 'undefined' ? window.location.origin : 'https://cogether.tech'}/cowatch?watchRoom=1&amp;room={inviteCode}
+            </code>
             <button
               className="cw-btn"
               id="cp"
               style={{ padding: '7px 18px', fontSize: '13px' }}
               onClick={() => {
+                const shareLink = `${typeof window !== 'undefined' ? window.location.origin : 'https://cogether.tech'}/cowatch?watchRoom=1&room=${inviteCode}`;
                 if (navigator.clipboard) {
-                  navigator.clipboard.writeText(`https://cowatch.app/r/${inviteCode}`);
+                  navigator.clipboard.writeText(shareLink);
                 }
                 setInviteCopied(true);
                 setTimeout(() => setInviteCopied(false), 2000);
@@ -2111,6 +1992,20 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
             <button className="cw-btn ghost" id="sh" onClick={handleScreenShare}>
               {isScreenSharing ? 'Stop sharing' : 'Share screen'}
             </button>
+            <select
+              className="cw-lang-select"
+              aria-label="Audio and Caption Language"
+              title="Switch Playback Captions / Language"
+              value={playerLang}
+              onChange={(e) => setPlayerLang(e.target.value)}
+            >
+              <option value="en">Lang: English CC</option>
+              <option value="hi">Lang: Hindi</option>
+              <option value="te">Lang: Telugu</option>
+              <option value="ta">Lang: Tamil</option>
+              <option value="ja">Lang: Japanese</option>
+              <option value="off">Captions Off</option>
+            </select>
             <button
               type="button"
               className="cw-btn ghost"
@@ -2143,6 +2038,9 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
               playsInline
               autoPlay
               src={activeStreamUrl || undefined}
+              onPlay={() => sendVideoSync?.({ action: 'play', currentTime: videoRef.current?.currentTime || 0, isPlaying: true })}
+              onPause={() => sendVideoSync?.({ action: 'pause', currentTime: videoRef.current?.currentTime || 0, isPlaying: false })}
+              onSeeked={() => sendVideoSync?.({ action: 'seek', currentTime: videoRef.current?.currentTime || 0, isPlaying: !videoRef.current?.paused })}
               style={{ display: activeStreamUrl || isScreenSharing ? 'block' : 'none' }}
             />
 
@@ -2151,7 +2049,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
               <iframe
                 id="yt"
                 title="YouTube Video"
-                src={`https://www.youtube.com/embed/${activeYouTubeId}?autoplay=1`}
+                src={`https://www.youtube.com/embed/${activeYouTubeId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${playerLang !== 'off' ? `&cc_load_policy=1&cc_lang_pref=${playerLang}&hl=${playerLang}` : ''}`}
                 allow="autoplay; fullscreen"
                 allowFullScreen
                 style={{ display: 'block' }}
@@ -2163,19 +2061,28 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
               <div className="cw-ph" id="ph">
                 <div>
                   <b>{roomTitle}</b>
-                  {!roomPlatform || roomPlatform === 'youtube' || roomPlatform === 'tubi' ? (
+                  {!roomPlatform || roomPlatform === 'youtube' || roomPlatform === 'tubi' || roomPlatform === 'archive' ? (
                     <>
-                      Paste a YouTube link above or open a video file.
+                      Paste a YouTube or direct .mp4 link above, or open a local video file.
                       <br />
-                      Everyone in the room watches together with real-time audio and video!
+                      Everyone in the room watches together with live WebRTC cameras and synchronized chat.
                     </>
                   ) : (
                     <>
-                      {N[roomPlatform] || roomPlatform} streams are protected via DRM.
+                      {N[roomPlatform] || roomPlatform} enforces browser DRM/EME content protection.
                       <br />
-                      Press <strong>Share screen</strong> and pick the {N[roomPlatform] || roomPlatform} tab.
+                      Option 1: Friends with their own accounts open{' '}
+                      <a
+                        href={getPlatformOfficialUrl(roomPlatform, roomTitle)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: '#fb7185', textDecoration: 'underline' }}
+                      >
+                        {N[roomPlatform] || roomPlatform}
+                      </a>{' '}
+                      with the <strong>CoGether Extension</strong> for HD synced playback.
                       <br />
-                      Or use the <strong>CoGether Extension</strong> to sync across your accounts!
+                      Option 2: Press <strong>Share screen</strong> above to host via standard browser capture.
                     </>
                   )}
                 </div>
@@ -2196,7 +2103,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
             {camVisible && camMode === 'studio' && (
               <CinematicCameraOverlay
                 participants={participants}
-                cameraStream={cameraStream}
+                cameraStream={cameraStream || rtcLocalStream}
                 containerRef={vwRef}
                 areControlsVisible={areControlsVisible}
               />
@@ -2296,24 +2203,8 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                   {camMode === 'group' && (
                     <div className="cw-grp">
                       {participants.map((p) => (
-                        <div key={p.n} className="cw-tile">
-                          {p.me && cameraStream ? (
-                            <video
-                              autoPlay
-                              muted
-                              playsInline
-                              ref={(el) => {
-                                if (el && el.srcObject !== cameraStream) el.srcObject = cameraStream;
-                              }}
-                            />
-                          ) : (
-                            <div
-                              className="cw-av"
-                              style={{ background: `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})` }}
-                            >
-                              {p.n[0]}
-                            </div>
-                          )}
+                        <div key={p.id || p.n} className="cw-tile">
+                          {renderParticipantMedia(p)}
                           <span className="cw-nm">{p.n}</span>
                         </div>
                       ))}
@@ -2328,25 +2219,9 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                       onClick={() => setCamBgIndex((prev) => (prev + 1) % BG.length)}
                     >
                       {participants.map((p, i) => (
-                        <div key={p.n} className="cw-cut" style={{ '--i': i }}>
+                        <div key={p.id || p.n} className="cw-cut" style={{ '--i': i }}>
                           <div className="cw-tile">
-                            {p.me && cameraStream ? (
-                              <video
-                                autoPlay
-                                muted
-                                playsInline
-                                ref={(el) => {
-                                  if (el && el.srcObject !== cameraStream) el.srcObject = cameraStream;
-                                }}
-                              />
-                            ) : (
-                              <div
-                                className="cw-av"
-                                style={{ background: `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})` }}
-                              >
-                                {p.n[0]}
-                              </div>
-                            )}
+                            {renderParticipantMedia(p)}
                             <span className="cw-nm">{p.n}</span>
                           </div>
                         </div>
@@ -2364,7 +2239,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                 const pos = soloPositions[p.n] || { xPercent: 78, yPercent: 20 };
                 return (
                   <div
-                    key={p.n}
+                    key={p.id || p.n}
                     className="cw-solo"
                     style={{
                       width: `${camTileWidth}px`,
@@ -2378,23 +2253,7 @@ export default function CoWatchCinemaHub({ onBackToHome }) {
                   >
                     <div className="cw-solo-drag-handle">::: DRAG</div>
                     <div className="cw-tile">
-                      {p.me && cameraStream ? (
-                        <video
-                          autoPlay
-                          muted
-                          playsInline
-                          ref={(el) => {
-                            if (el && el.srcObject !== cameraStream) el.srcObject = cameraStream;
-                          }}
-                        />
-                      ) : (
-                        <div
-                          className="cw-av"
-                          style={{ background: `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})` }}
-                        >
-                          {p.n[0]}
-                        </div>
-                      )}
+                      {renderParticipantMedia(p)}
                       <span className="cw-nm">{p.n}</span>
                     </div>
                   </div>

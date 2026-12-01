@@ -83,22 +83,30 @@ async function loadStagingSecrets() {
     'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET',
     'TURN_SERVER_URLS', 'TURN_STATIC_SECRET',
     'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
-    'TWILIO_ACCOUNT_SID', 'TWILIO_API_KEY', 'TWILIO_API_SECRET', 'TWILIO_AUTH_TOKEN'
+    'TWILIO_ACCOUNT_SID', 'TWILIO_API_KEY', 'TWILIO_API_SECRET', 'TWILIO_AUTH_TOKEN',
+    'YOUTUBE_API_KEY', 'TMDB_API_KEY', 'TMDB_READ_TOKEN', 'ENABLE_TMDB',
+    'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_BASE_URL'
   ];
   for (const k of optionalKeys) {
     if (appSecret[k] && !process.env[k]) {
       process.env[k] = String(appSecret[k]);
     }
   }
+  if (appSecret.R2_BUCKET && !process.env.R2_BUCKET_NAME) {
+    process.env.R2_BUCKET_NAME = String(appSecret.R2_BUCKET);
+  }
 
   // Optional Cloudflare R2 credentials (e.g. cogether/stage/r2)
-  if (!process.env.R2_ACCOUNT_ID && R2_SECRET_ID) {
+  if (R2_SECRET_ID) {
     try {
       const r2Secret = await getSecret(client, R2_SECRET_ID);
-      for (const rk of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_BASE_URL']) {
+      for (const rk of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME', 'R2_PUBLIC_BASE_URL', 'YOUTUBE_API_KEY']) {
         if (r2Secret[rk] && !process.env[rk]) {
           process.env[rk] = String(r2Secret[rk]);
         }
+      }
+      if (r2Secret.R2_BUCKET && !process.env.R2_BUCKET_NAME) {
+        process.env.R2_BUCKET_NAME = String(r2Secret.R2_BUCKET);
       }
     } catch {
       // Non-fatal: R2 media storage is optional

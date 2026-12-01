@@ -855,20 +855,25 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
         </div>
 
         {/* Bottom User Card */}
-        <div 
-          className="coplay-sidebar-user" 
+        <div
+          className="coplay-sidebar-user"
           onClick={() => {
-            if (isAuthenticated) setActiveView('profile');
-            else setShowAuthModal(true);
+            if (isAuthenticated && !user?.isGuest) {
+              setShowProfileModal(true);
+            } else {
+              setShowAuthModal(true);
+            }
           }}
         >
           <div className="coplay-user-av">
             {(playerState.name || 'G')[0].toUpperCase()}
           </div>
           <div className="coplay-user-info">
-            <span className="coplay-user-name">{isAuthenticated ? playerState.name : 'Guest'}</span>
+            <span className="coplay-user-name">{isAuthenticated && !user?.isGuest ? playerState.name : 'Guest'}</span>
             <span className="coplay-user-sub">
-              {isAuthenticated && !user?.isGuest ? `Level ${1 + Math.floor(playerState.xp / 200)} Member` : 'Tap to Sign In'}
+              {isAuthenticated && !user?.isGuest
+                ? `@${profile?.username || 'member'} · Profile`
+                : 'Guest Preview · Sign Up'}
             </span>
           </div>
           {isAuthenticated && !user?.isGuest ? (

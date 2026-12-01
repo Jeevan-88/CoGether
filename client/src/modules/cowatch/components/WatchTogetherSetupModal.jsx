@@ -316,6 +316,21 @@ export default function WatchTogetherSetupModal({
                       <span>Download Extension (.zip)</span>
                     </a>
                     <button
+                      type="button"
+                      className="wt-btn wt-btn-secondary"
+                      onClick={() => {
+                        const platKey = Object.keys(PLATFORM_CONFIGS).find(
+                          (k) => PLATFORM_CONFIGS[k]?.name?.toLowerCase() === (currentPlatform || '').toLowerCase()
+                        );
+                        const targetUrl = platKey && PLATFORM_CONFIGS[platKey]?.officialUrl
+                          ? PLATFORM_CONFIGS[platKey].officialUrl
+                          : `https://www.${(currentPlatform || 'streaming').toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+                        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                    >
+                      Open {currentPlatform} ↗
+                    </button>
+                    <button
                       className="wt-btn wt-btn-primary"
                       onClick={() => {
                         onClose();
@@ -340,7 +355,7 @@ export default function WatchTogetherSetupModal({
                   </div>
                   <h3 className="wt-outcome-title">Screen Sharing Stream Ready</h3>
                   <p className="wt-outcome-desc">
-                    Since not everyone has a <strong>{currentPlatform}</strong> subscription, the account holder can stream their browser tab into the party room so all {friendCount + 1} members can watch live together.
+                    Since not everyone has a <strong>{currentPlatform}</strong> subscription, the account holder can share their browser tab (check "Share tab audio") so all {friendCount + 1} members can watch live together. Note: some DRM platforms enforce browser capture protection (EME) which may black out video; if that happens, use Option 1 (Own Devices) or watch Free Cinema.
                   </p>
 
                   <div className="wt-feature-list">

@@ -17,35 +17,35 @@ import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
 import { curatedCategoryData } from './curatedData.js';
 import HologramModelCanvas from './components/HologramModelCanvas.jsx';
+import { CoShopCircularShowroom } from './components/CoShopCircularShowroom.jsx';
 import './CoShopHub.css';
 
-const BASE_CURATION_CATEGORIES = [
-  { id: 'pet-supplies', name: 'Pet supplies' },
-  { id: 'beauty', name: 'Beauty' },
-  { id: 'women', name: 'Women' },
-  { id: 'men', name: 'Men' },
-  { id: 'home', name: 'Home' },
-  { id: 'fitness', name: 'Fitness & nutrition' },
-  { id: 'baby-toddler', name: 'Baby & toddler' },
-  { id: 'sporting', name: 'Sporting goods' },
-  { id: 'food-drinks', name: 'Food & drinks' },
-  { id: 'toys-games', name: 'Toys & games' }
-];
-
-const INFINITE_CURATION_LIST = [
-  ...BASE_CURATION_CATEGORIES.map(c => ({ ...c, loopUid: `s1-${c.id}` })),
-  ...BASE_CURATION_CATEGORIES.map(c => ({ ...c, loopUid: `s2-${c.id}` })),
-  ...BASE_CURATION_CATEGORIES.map(c => ({ ...c, loopUid: `s3-${c.id}` }))
-];
+const PILL_TO_SHOWROOM_CATEGORY = {
+  'holiday sale': 'beauty',
+  gifts: 'home',
+  beauty: 'beauty',
+  women: 'women',
+  men: 'men',
+  electronics: 'electronics',
+  family: 'baby-toddler',
+  sports: 'sporting',
+  fitness: 'fitness',
+  'food-drinks': 'food-drinks',
+  home: 'home',
+  'pet-supplies': 'pet-supplies',
+  'toys-games': 'toys-games'
+};
 
 export default function CoShopHub({
   initialUser,
   initialRoomId,
   initialUsername,
   onBackToHome,
-  onSelectService
+  onSelectService,
+  onOpenProfile,
+  onOpenAuth
 }) {
-  const { profile, user, logout } = useAuth();
+  const { profile, user, logout, guestRemainingSeconds } = useAuth();
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   // Navigation & View Mode: 'discovery' | 'product' | 'cart' | 'room'
   const [activeView, setActiveView] = useState(() => {
@@ -53,20 +53,21 @@ export default function CoShopHub({
     return params.get('view') || (initialRoomId ? 'room' : 'discovery');
   });
   const [activeRoomId, setActiveRoomId] = useState(initialRoomId || null);
-  const currentUsername = initialUsername || profile?.displayName || profile?.username || initialUser?.name || 'Shopper_' + Math.floor(100 + Math.random() * 900);
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
+  const currentUsername =
+    initialUsername ||
+    profile?.displayName ||
+    profile?.display_name ||
+    fullName ||
+    profile?.username ||
+    initialUser?.name ||
+    (user?.isGuest ? 'Guest' : user ? 'Member' : 'Guest');
 
   // Active viewing product for PDP
   const [viewingProduct, setViewingProduct] = useState(LSKD_LEGGINGS_PRODUCT);
   const [latestCartThumbnail, setLatestCartThumbnail] = useState('');
   const [cartCount, setCartCount] = useState(0);
   const [isCartBouncing, setIsCartBouncing] = useState(false);
-
-  // Marquee drag-to-scroll & infinite loop refs
-  const marqueeRef = useRef(null);
-  const isDraggingMarqueeRef = useRef(false);
-  const marqueeStartXRef = useRef(0);
-  const marqueeStartScrollLeftRef = useRef(0);
-  const [isMarqueeDragging, setIsMarqueeDragging] = useState(false);
 
   // Search & Catalog State
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,67 +87,57 @@ export default function CoShopHub({
   const [sortBy, setSortBy] = useState('relevance');
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
 
-  // Hero Banner Slide State (0 = Korean Beauty Edit, 1 = CoShop Social Platform)
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [slideProgress, setSlideProgress] = useState(0);
-
   // Right Navigation Active State ('home' | 'categories' | 'cart' | 'deals' | 'bag' | 'wishlist')
   const [activeNav, setActiveNav] = useState('home');
-  const [activeCuratedCategory, setActiveCuratedCategory] = useState('men');
+  const [activeCuratedCategory, setActiveCuratedCategory] = useState('beauty');
+  const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
 
-  // Marquee scroll wrap handler for infinite loop
-  const handleMarqueeScroll = () => {
-    const wrap = marqueeRef.current;
-    if (!wrap) return;
-    const oneSetWidth = wrap.scrollWidth / 3;
-    if (oneSetWidth <= 0) return;
-
-    if (wrap.scrollLeft >= oneSetWidth * 2 - 20) {
-      wrap.scrollLeft -= oneSetWidth;
-    } else if (wrap.scrollLeft <= 20) {
-      wrap.scrollLeft += oneSetWidth;
-    }
-  };
-
-  const handleMarqueeMouseDown = (e) => {
-    const wrap = marqueeRef.current;
-    if (!wrap) return;
-    isDraggingMarqueeRef.current = true;
-    setIsMarqueeDragging(true);
-    marqueeStartXRef.current = e.pageX - wrap.offsetLeft;
-    marqueeStartScrollLeftRef.current = wrap.scrollLeft;
-  };
-
-  const handleMarqueeMouseMove = (e) => {
-    if (!isDraggingMarqueeRef.current) return;
-    e.preventDefault();
-    const wrap = marqueeRef.current;
-    if (!wrap) return;
-    const x = e.pageX - wrap.offsetLeft;
-    const walk = (x - marqueeStartXRef.current) * 1.6;
-    wrap.scrollLeft = marqueeStartScrollLeftRef.current - walk;
-  };
-
-  const handleMarqueeMouseUp = () => {
-    isDraggingMarqueeRef.current = false;
-    setIsMarqueeDragging(false);
-  };
-
-  const handleMarqueeMouseLeave = () => {
-    isDraggingMarqueeRef.current = false;
-    setIsMarqueeDragging(false);
-  };
-
-  // Center initial marquee in middle copy
   useEffect(() => {
-    const wrap = marqueeRef.current;
-    if (wrap) {
-      wrap.scrollLeft = wrap.scrollWidth / 3;
-    }
+    const onScroll = () => {
+      setShowBottomSearchPill(window.scrollY > 170);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Helper to open any curated/showroom product in the detailed PDP view
+  const openProductDetailPage = (prod) => {
+    const parsedPrice = typeof prod.price === 'number'
+      ? prod.price
+      : parseInt(String(prod.price || '').replace(/[^0-9]/g, ''), 10) || 59;
+    const parsedOrig = prod.originalPrice
+      ? (typeof prod.originalPrice === 'number'
+          ? prod.originalPrice
+          : parseInt(String(prod.originalPrice).replace(/[^0-9]/g, ''), 10) || 95)
+      : 95;
+    setViewingProduct({
+      id: prod.id,
+      title: prod.title || prod.name,
+      brand: prod.brand || 'CoShop Studio',
+      brandRating: '4.8 ★ (303.1K)',
+      reviewsCount: `${prod.reviews || '2.2K'} ratings`,
+      price: parsedPrice,
+      currency: '$',
+      originalPrice: parsedOrig,
+      discount: prod.discount || 31,
+      colour: 'Black',
+      sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
+      images: [
+        prod.image || prod.thumbnail || '/coshop/products/lskd_legging_main.png',
+        '/coshop/products/lskd_thumb_1.png',
+        '/coshop/products/lskd_thumb_2.png',
+        '/coshop/products/lskd_thumb_3.png'
+      ],
+      description: prod.description || prod.title || prod.name,
+      retailerName: prod.retailerName || prod.store || prod.brand || 'CoShop',
+      affiliateUrl: prod.affiliateUrl || null
+    });
+    setActiveView('product');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Cart & Wishlist State
-  // Default to 2 items so the cart indicator matches Screenshot 2's '2' badge immediately!
   const [cartItems, setCartItems] = useState([]);
   const [wishlist, setWishlist] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -156,26 +147,6 @@ export default function CoShopHub({
   // Modals
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
-
-  // Auto-advance banner carousel with smooth progress animation
-  useEffect(() => {
-    let startTime = Date.now();
-    const duration = 7000; // 7 seconds per slide
-
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      setSlideProgress(progress);
-
-      if (progress >= 1) {
-        startTime = Date.now();
-        setCurrentSlide(prev => (prev === 0 ? 1 : 0));
-        setSlideProgress(0);
-      }
-    }, 50);
-
-    return () => clearInterval(interval);
-  }, [currentSlide]);
 
   // Fetch Products & Dynamic Facets
   useEffect(() => {
@@ -266,8 +237,12 @@ export default function CoShopHub({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Handle category selection
+  // Handle category selection (syncs top pills with 3D circular showroom)
   const handleSelectCategory = (catId) => {
+    const mappedShowroom = PILL_TO_SHOWROOM_CATEGORY[String(catId || '').toLowerCase()];
+    if (mappedShowroom) {
+      setActiveCuratedCategory(mappedShowroom);
+    }
     if (selectedCategory.toLowerCase() === catId.toLowerCase()) {
       setSelectedCategory('all');
     } else {
@@ -728,12 +703,20 @@ export default function CoShopHub({
               color: '#ffffff'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
-                  {(currentUsername || 'U')[0].toUpperCase()}
+                <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, overflow: 'hidden', flexShrink: 0 }}>
+                  {profile?.avatarConfig ? (
+                    <CogetherAvatarRenderer avatarConfig={profile.avatarConfig} size={36} showBackdrop={false} />
+                  ) : (
+                    (currentUsername || 'G')[0].toUpperCase()
+                  )}
                 </div>
                 <div style={{ overflow: 'hidden' }}>
                   <div style={{ fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentUsername}</div>
-                  <div style={{ fontSize: '11px', color: '#9ca3af', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.email || 'Commerce Member'}</div>
+                  <div style={{ fontSize: '11px', color: '#9ca3af', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user && !user.isGuest
+                      ? `@${profile?.username || 'member'} · ${user?.status || 'Verified'}`
+                      : `Guest Preview${guestRemainingSeconds != null ? ` · ${Math.floor(guestRemainingSeconds / 60)}:${String(guestRemainingSeconds % 60).padStart(2, '0')}` : ''}`}
+                  </div>
                 </div>
               </div>
               <div style={{ height: '1px', background: 'rgba(255,255,255,0.1)', margin: '4px 0' }} />
@@ -741,8 +724,19 @@ export default function CoShopHub({
                 <>
                   <button
                     type="button"
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      if (onOpenProfile) onOpenProfile();
+                      else window.location.href = '/dashboard';
+                    }}
+                    style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    Profile, Avatar &amp; Delete Account
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => { window.location.href = '/dashboard'; }}
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#d1d5db', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
                   >
                     Account Dashboard
                   </button>
@@ -761,14 +755,22 @@ export default function CoShopHub({
                 <>
                   <button
                     type="button"
-                    onClick={() => { window.location.href = '/login'; }}
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      if (onOpenAuth) onOpenAuth('signin');
+                      else window.location.href = '/login';
+                    }}
                     style={{ background: '#10b981', border: 'none', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Log In
                   </button>
                   <button
                     type="button"
-                    onClick={() => { window.location.href = '/signup'; }}
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      if (onOpenAuth) onOpenAuth('signup');
+                      else window.location.href = '/signup';
+                    }}
                     style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                   >
                     Sign Up
@@ -798,6 +800,35 @@ export default function CoShopHub({
           </div>
         </div>
       </aside>
+
+      {/* ── 2B. FULL-WIDTH 3D CIRCULAR SHOWROOM & CATEGORY SCROLLER ── */}
+      {activeView === 'discovery' && (
+        <CoShopCircularShowroom
+          activeCategory={activeCuratedCategory}
+          onSelectCategory={(catId) => setActiveCuratedCategory(catId)}
+          onExploreCategory={(room) => {
+            setActiveCuratedCategory(room.id);
+            document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          onViewProduct={openProductDetailPage}
+          onAddToCart={(prod) => {
+            const numericPrice = typeof prod.price === 'number'
+              ? prod.price
+              : parseInt(String(prod.price || '').replace(/[^0-9]/g, ''), 10) || 59;
+            handleAddToCart({
+              ...prod,
+              title: prod.title || prod.name,
+              price: numericPrice,
+              retailerName: prod.store || prod.retailer || prod.brand
+            });
+            setCartCount((c) => c + 1);
+            setLatestCartThumbnail(prod.image || '/coshop/products/lskd_thumb_1.png');
+            setIsCartBouncing(true);
+            setTimeout(() => setIsCartBouncing(false), 650);
+          }}
+          liveProducts={products}
+        />
+      )}
 
       {/* ── 3. MAIN CONTENT CONTAINER ── */}
       <main className="coshop-content-viewport" data-id="content-wrapper-root">
@@ -862,110 +893,6 @@ export default function CoShopHub({
           />
         ) : (
           <>
-            {/* ── HERO BANNER: The Korean Beauty Edit (Preserve My Image) ── */}
-            <section className="coshop-hero-section" data-testid="banner-carousel-section" aria-label="Curated Spotlights">
-          {/* Slide 0: The Korean Beauty Edit (Exact Match to Screenshot 2) */}
-          <div className={`coshop-hero-slide ${currentSlide === 0 ? 'active' : 'inactive'}`}>
-            <img
-              src="/coshop/images/k-beauty-category-card.webp"
-              alt="The Korean Beauty Edit"
-              className="coshop-hero-bg-img"
-            />
-            {/* Smooth dark gradient overlay toward lower-left for strong readability */}
-            <div className="coshop-hero-gradient-overlay"></div>
-
-            <div className="coshop-hero-content-box">
-              <h1 className="coshop-hero-heading">
-                The Korean Beauty Edit
-              </h1>
-              <p className="coshop-hero-subtext">
-                If you know, you glow. Discover CoShop cult favorites from serums to SPF.
-              </p>
-              <div className="coshop-hero-cta-wrapper">
-                <button
-                  type="button"
-                  onClick={() => handleSelectCategory('Beauty')}
-                  className="coshop-hero-cta-button"
-                >
-                  Explore Korean beauty
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Slide 1: CoShop Universal Social Shopping Platform (Preserve Branding from Screenshot 1) */}
-          <div className={`coshop-hero-slide ${currentSlide === 1 ? 'active' : 'inactive'}`}>
-            <img
-              src="/coshop/images/unauth.Banner.R06.desktop.poster.webp"
-              alt="CoShop Social Shopping"
-              className="coshop-hero-bg-img"
-            />
-            <div className="coshop-hero-gradient-overlay green-shade"></div>
-
-            <div className="coshop-hero-content-box">
-              <span className="coshop-hero-social-tag">
-                <Users size={12} /> Social Shopping
-              </span>
-              <h2 className="coshop-hero-heading">
-                CoShop is all about you
-              </h2>
-              <p className="coshop-hero-subtext">
-                All your favorite stores. Real-time order tracking. Live video calls to shop together with friends.
-              </p>
-              <div className="coshop-hero-cta-wrapper">
-                <button
-                  type="button"
-                  onClick={handleStartSharedRoom}
-                  className="coshop-hero-cta-button party-cta"
-                >
-                  <Users size={15} />
-                  <span>Start Shopping Party</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAiModalOpen(true)}
-                  className="coshop-hero-cta-button assistant-cta"
-                >
-                  <Sparkles size={15} />
-                  <span>AI Assistant</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Small Carousel Indicators on the Lower-Right */}
-          <div className="coshop-hero-carousel-indicators" data-testid="banner-carousel-controls">
-            <button
-              type="button"
-              aria-label="Go to The Korean Beauty Edit"
-              onClick={() => { setCurrentSlide(0); setSlideProgress(0); }}
-              className={`coshop-indicator-track ${currentSlide === 0 ? 'active' : ''}`}
-            >
-              {currentSlide === 0 && (
-                <span
-                  className="coshop-indicator-progress"
-                  data-testid="banner-autoplay-progress"
-                  style={{ width: `${slideProgress * 100}%` }}
-                />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label="Go to CoShop Social Shopping"
-              onClick={() => { setCurrentSlide(1); setSlideProgress(0); }}
-              className={`coshop-indicator-track ${currentSlide === 1 ? 'active' : ''}`}
-            >
-              {currentSlide === 1 && (
-                <span
-                  className="coshop-indicator-progress"
-                  data-testid="banner-autoplay-progress"
-                  style={{ width: `${slideProgress * 100}%` }}
-                />
-              )}
-            </button>
-          </div>
-        </section>
-
         {/* ── 4. SHOPPING CONTENT (REPLICATE SCREENSHOT 2) ── */}
 
         {/* Section 4A: Continue Browsing (Horizontal Product Row from Screenshot 2) */}
@@ -1056,10 +983,9 @@ export default function CoShopHub({
                 style={{ backgroundColor: cat.color }}
                 onClick={() => {
                   setActiveCuratedCategory(cat.id);
-                  document.querySelector('.coshop-curation-strip-section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
                 onMouseEnter={(e) => {
-                  setActiveCuratedCategory(cat.id);
                   const card = e.currentTarget;
                   card.setAttribute('data-playing', 'true');
                   const vid = card.querySelector('video');
@@ -1109,63 +1035,24 @@ export default function CoShopHub({
           </div>
         </section>
 
-        {/* ── 4C. GIANT CURATION SWITCHER STRIP (INFINITE LOOP & DRAG-TO-SCROLL) ── */}
-        <section className="coshop-curation-strip-section" data-testid="curation-strip-section">
-          <div
-            ref={marqueeRef}
-            className={`coshop-curation-marquee-wrap ${isMarqueeDragging ? 'is-dragging' : ''}`}
-            onScroll={handleMarqueeScroll}
-            onMouseDown={handleMarqueeMouseDown}
-            onMouseMove={handleMarqueeMouseMove}
-            onMouseUp={handleMarqueeMouseUp}
-            onMouseLeave={handleMarqueeMouseLeave}
-          >
-            <div className="coshop-curation-words-track">
-              {INFINITE_CURATION_LIST.map((cat) => {
-                const isSelected = activeCuratedCategory === cat.id;
-                const catData = curatedCategoryData[cat.id] || curatedCategoryData['men'];
-                return (
-                  <button
-                    key={cat.loopUid}
-                    type="button"
-                    className={`coshop-curation-word-btn ${isSelected ? 'active' : ''}`}
-                    onClick={() => setActiveCuratedCategory(cat.id)}
-                    onMouseEnter={() => setActiveCuratedCategory(cat.id)}
-                  >
-                    <span className="coshop-curation-word-text">{cat.name}</span>
-                    {isSelected && (
-                      <div className="coshop-curation-3d-center-anchor">
-                        {cat.id === 'men' ? (
-                          <div style={{ width: '220px', height: '220px', position: 'relative' }}>
-                            <HologramModelCanvas interactive={true} />
-                          </div>
-                        ) : catData.video ? (
-                          <video
-                            className="coshop-curation-floating-3d-video"
-                            autoPlay
-                            muted
-                            playsInline
-                            loop
-                            preload="auto"
-                          >
-                            <source src={catData.video} type="video/webm" />
-                          </video>
-                        ) : (
-                          <img
-                            src={catData.curation3D}
-                            alt={catData.name}
-                            className="coshop-curation-floating-3d-img"
-                          />
-                        )}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+        {/* ── 4C. CURATED PRODUCTS CAROUSEL FOR ACTIVE SHOWROOM CATEGORY ── */}
+        <section id="coshop-curated-products" className="coshop-curation-strip-section">
+          <div className="coshop-section-title-wrap coshop-curated-header-row">
+            <h2 className="coshop-categories-heading">
+              <span>{(curatedCategoryData[activeCuratedCategory] || curatedCategoryData['beauty']).name} Curated</span>
+              <ChevronRight size={20} className="coshop-heading-arrow" />
+            </h2>
+            <button
+              type="button"
+              className="coshop-curated-room-jump"
+              onClick={() => document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <span>Switch 3D Room</span>
+              <ArrowRight size={14} />
+            </button>
           </div>
 
-          {/* ── 4D. RELATED PRODUCTS CAROUSEL FOR ACTIVE CATEGORY (EXACT REPLICA OF SCREENSHOT 5) ── */}
+          {/* ── 4D. RELATED PRODUCTS CAROUSEL FOR ACTIVE CATEGORY ── */}
           <div className="coshop-category-products-carousel-wrap">
             <div className="coshop-category-products-track">
               {((curatedCategoryData[activeCuratedCategory] || curatedCategoryData['men']).products || []).map((prod) => (
@@ -1313,8 +1200,8 @@ export default function CoShopHub({
 
       </main>
 
-      {/* ── TRANSLUCENT FLOATING BOTTOM SEARCH BAR (SCREENSHOTS 1, 2, 3, 5) ── */}
-      <div className="coshop-translucent-search-pill-wrap" data-testid="translucent-bottom-search-pill">
+      {/* ── TRANSLUCENT FLOATING BOTTOM SEARCH BAR (REVEALED AFTER SCROLLING PAST HEADER) ── */}
+      <div className={`coshop-translucent-search-pill-wrap ${showBottomSearchPill ? 'is-visible' : ''}`} data-testid="translucent-bottom-search-pill">
         <form onSubmit={handleSearchSubmit} className="coshop-translucent-search-form">
           <input
             type="text"

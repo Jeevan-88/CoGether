@@ -8,7 +8,7 @@ import './ProfileModal.css';
 import './AuthModal.css';
 
 export default function ProfileModal({ onClose }) {
-  const { user, profile, preferences, updateProfile, updatePreferences, logout, deleteAccount } = useAuth();
+  const { user, profile, preferences, entitlement, updateProfile, updatePreferences, logout, deleteAccount } = useAuth();
 
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'avatar' | 'card'
   const [firstName, setFirstName] = useState(profile?.firstName || profile?.first_name || '');
@@ -125,16 +125,18 @@ export default function ProfileModal({ onClose }) {
         <div className="auth-header" style={{ marginBottom: '14px' }}>
           <div className="id-card-top-tag">
             <Shield size={12} />
-            <span>CoGether Member Profile</span>
+            <span>
+              CoGether Member Profile · {(entitlement?.tier || 'free').toUpperCase()} · {user?.status === 'active' || user?.emailVerified ? 'Verified' : 'Member'}
+            </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '8px' }}>
             <div style={{ width: '52px', height: '52px', borderRadius: '14px', overflow: 'hidden', flexShrink: 0, border: '1px solid rgba(255,255,255,0.16)' }}>
               <CogetherAvatarRenderer config={avatarConfig} size={52} animated={false} />
             </div>
             <div>
-              <h2 style={{ margin: 0 }}>{displayName || 'CoGether Member'}</h2>
+              <h2 style={{ margin: 0 }}>{displayName || [firstName, lastName].filter(Boolean).join(' ') || 'CoGether Member'}</h2>
               <p style={{ fontFamily: 'monospace', fontSize: '12px', color: '#94a3b8', margin: '2px 0 0' }}>
-                @{username || 'member'} · {user?.email}
+                @{username || 'member'} · {user?.email || 'Account'}
               </p>
             </div>
           </div>

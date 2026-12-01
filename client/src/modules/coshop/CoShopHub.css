@@ -825,11 +825,19 @@
   position: fixed;
   bottom: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 24px);
   z-index: 1000;
   width: 100%;
   max-width: 520px;
   padding: 0 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.coshop-translucent-search-pill-wrap.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
   pointer-events: auto;
 }
 
@@ -2154,6 +2162,810 @@
   font-weight: 700;
   color: var(--color-ink-black);
   margin: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   FULL-WIDTH 3D CIRCULAR SHOWROOM & HORIZONTAL CATEGORY SCROLLER
+   ══════════════════════════════════════════════════════════════════════ */
+
+.coshop-showroom-fullbleed {
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  margin-bottom: 10px;
+}
+
+.coshop-showroom-viewport {
+  width: 100%;
+  height: clamp(410px, 54vh, 550px);
+  position: relative;
+  overflow: hidden;
+  background: #eceef2;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.coshop-showroom-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.coshop-doorway-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 252, 245, 0.85), rgba(244, 246, 250, 0.92));
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+.coshop-doorway-veil.is-walking {
+  opacity: 0.72;
+}
+
+.coshop-showroom-top-controls {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coshop-showroom-focus-back-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.coshop-showroom-focus-back-btn:hover {
+  transform: translateY(-1px);
+  background: #ffffff;
+}
+
+.coshop-showroom-reset-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.coshop-showroom-reset-btn:hover {
+  background: #ffffff;
+  transform: rotate(-22deg) scale(1.06);
+}
+
+.coshop-showroom-hover-float {
+  position: absolute;
+  bottom: 18px;
+  right: 20px;
+  z-index: 12;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.coshop-showroom-inspector {
+  position: absolute;
+  top: 20px;
+  right: 28px;
+  width: min(350px, calc(100% - 40px));
+  z-index: 25;
+  background: rgba(15, 18, 25, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  padding: 16px;
+  color: #ffffff;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  animation: coshopInspectorIn 0.25s var(--ease-spring);
+}
+
+@keyframes coshopInspectorIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.coshop-inspector-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.coshop-inspector-brand {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #a3e635;
+}
+
+.coshop-inspector-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 2px 0 0 0;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.coshop-inspector-close {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.coshop-inspector-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.coshop-inspector-products {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  max-height: 270px;
+  overflow-y: auto;
+}
+
+.coshop-inspector-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.coshop-inspector-item-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.coshop-inspector-item-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.coshop-inspector-store {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.04em;
+}
+
+.coshop-inspector-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coshop-inspector-price {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #a3e635;
+}
+
+.coshop-inspector-item-btns {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.coshop-inspector-mini-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.coshop-inspector-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.06);
+}
+
+.coshop-inspector-mini-btn.primary {
+  background: #84ae29;
+  border-color: #84ae29;
+  color: #ffffff;
+}
+
+/* Horizontal Giant Typography Scroller Full Width Left-to-Right */
+.coshop-showroom-scroller-wrap {
+  width: 100%;
+  background: var(--color-canvas-bg);
+  padding: 16px 0 8px 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.coshop-showroom-scroller-cue {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 6px;
+  padding: 0 16px;
+}
+
+.coshop-showroom-scroller-bar {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.coshop-showroom-scroller-track {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(28px, 4vw, 62px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 6px clamp(52px, 6vw, 110px) 16px;
+  cursor: grab;
+  user-select: none;
+  scroll-behavior: smooth;
+}
+
+.coshop-showroom-scroller-track::-webkit-scrollbar {
+  display: none;
+}
+
+.coshop-showroom-word-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 2px 10px 2px;
+  margin: 0;
+  font-family: var(--font-gt);
+  font-size: clamp(30px, 4.3vw, 58px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  color: #cbd5e1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  position: relative;
+  cursor: pointer;
+  transition: color 0.25s ease, transform 0.25s var(--ease-spring);
+}
+
+.coshop-showroom-word-btn:hover {
+  color: #64748b;
+  transform: translateY(-2px);
+}
+
+.coshop-showroom-word-btn.active {
+  color: #0f172a;
+}
+
+.coshop-showroom-word-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--room-accent, var(--color-brand-green));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+.coshop-showroom-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-54%);
+  z-index: 8;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  color: #111111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.coshop-showroom-nav-arrow:hover {
+  transform: translateY(-54%) scale(1.08);
+  background: #ffffff;
+}
+
+.coshop-showroom-nav-arrow.left {
+  left: 16px;
+}
+
+.coshop-showroom-nav-arrow.right {
+  right: 16px;
+}
+
+.coshop-curated-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.coshop-curated-room-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: #111111;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.coshop-curated-room-jump:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Below-Canvas Segregated Compartment Switcher, Affiliate Action & Suggestions Dock */
+.coshop-compartment-dock {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 14px clamp(16px, 4vw, 48px) 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.coshop-compartment-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.coshop-compartment-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.coshop-comp-pill {
+  flex-shrink: 0;
+  padding: 7px 15px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.coshop-comp-pill:hover {
+  border-color: rgba(15, 23, 42, 0.35);
+  color: #0f172a;
+}
+
+.coshop-comp-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.coshop-compartment-showcase-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.2fr) minmax(300px, 1.4fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.coshop-hero-affiliate-card {
+  display: flex;
+  gap: 18px;
+  padding: 16px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+}
+
+.coshop-hero-affiliate-thumb-wrap {
+  position: relative;
+  width: 138px;
+  height: 138px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f1f5f9;
+  flex-shrink: 0;
+}
+
+.coshop-hero-affiliate-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coshop-hero-discount-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.coshop-hero-affiliate-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coshop-hero-meta-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coshop-hero-compartment-tag {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.coshop-hero-brand {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.coshop-hero-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.coshop-hero-product-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.coshop-hero-product-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.coshop-hero-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.coshop-hero-price {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.coshop-hero-orig {
+  font-size: 12.5px;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.coshop-hero-retailer {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.coshop-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.coshop-btn-affiliate-buy {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: none;
+  background: #84ae29;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(132, 174, 41, 0.28);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.coshop-btn-affiliate-buy:hover {
+  background: #739a21;
+  transform: translateY(-1px);
+}
+
+.coshop-btn-secondary-dock {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.coshop-btn-secondary-dock:hover {
+  background: #f8fafc;
+}
+
+.coshop-suggestions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.coshop-suggestions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.coshop-suggestions-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.coshop-suggestions-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.coshop-suggestion-mini-card {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  align-items: center;
+}
+
+.coshop-suggestion-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #f1f5f9;
+  flex-shrink: 0;
+}
+
+.coshop-suggestion-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.coshop-suggestion-brand {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.coshop-suggestion-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.coshop-suggestion-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.coshop-suggestion-price {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.coshop-suggestion-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.coshop-sug-pdp-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.coshop-sug-buy-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.coshop-sug-buy-btn:hover {
+  background: #84ae29;
+}
+
+@media (max-width: 1024px) {
+  .coshop-compartment-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .coshop-hero-affiliate-card {
+    flex-direction: column;
+  }
+
+  .coshop-hero-affiliate-thumb-wrap {
+    width: 100%;
+    height: 180px;
+  }
+
+  .coshop-showroom-nav-arrow.left {
+    left: 8px;
+  }
+
+  .coshop-showroom-nav-arrow.right {
+    right: 8px;
+  }
 }
 
 .coshop-drawer-empty p {

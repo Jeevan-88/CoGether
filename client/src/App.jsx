@@ -340,6 +340,12 @@ function MainApp() {
         return (
           <CoShopHub
             onBackToHome={handleLeaveRoom}
+            onSelectService={handleSelectCogetherService}
+            onOpenProfile={() => setShowProfile(true)}
+            onOpenAuth={(mode = 'signup') => {
+              setAuthModalMode(mode);
+              setShowAuth(true);
+            }}
             initialUser={user}
             initialRoomId={activeRoom.roomId}
             initialUsername={activeRoom.username}
@@ -351,6 +357,12 @@ function MainApp() {
         return (
           <CoWatchCinemaHub
             onBackToHome={handleLeaveRoom}
+            onSelectService={handleSelectCogetherService}
+            onOpenProfile={() => setShowProfile(true)}
+            onOpenAuth={(mode = 'signup') => {
+              setAuthModalMode(mode);
+              setShowAuth(true);
+            }}
             initialUser={user}
             initialRoomId={activeRoom.roomId}
             initialUsername={activeRoom.username}
@@ -362,6 +374,12 @@ function MainApp() {
         return (
           <CoPlayGamesHub
             onBackToHome={handleLeaveRoom}
+            onSelectService={handleSelectCogetherService}
+            onOpenProfile={() => setShowProfile(true)}
+            onOpenAuth={(mode = 'signup') => {
+              setAuthModalMode(mode);
+              setShowAuth(true);
+            }}
             initialUser={user}
           />
         );
@@ -395,6 +413,11 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenAuth={(mode = 'signup') => {
+            setAuthModalMode(mode);
+            setShowAuth(true);
+          }}
           initialUser={user}
         />
       );
@@ -409,6 +432,11 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenAuth={(mode = 'signup') => {
+            setAuthModalMode(mode);
+            setShowAuth(true);
+          }}
           initialUser={user}
         />
       );
@@ -423,6 +451,11 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenAuth={(mode = 'signup') => {
+            setAuthModalMode(mode);
+            setShowAuth(true);
+          }}
           initialUser={user}
         />
       );
@@ -437,6 +470,11 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenAuth={(mode = 'signup') => {
+            setAuthModalMode(mode);
+            setShowAuth(true);
+          }}
         />
       );
     }
@@ -529,6 +567,112 @@ function MainApp() {
       )}
 
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
+
+      {isGuestExpired && (!user || user.isGuest) && !showAuth && !['/login', '/signup', '/verify-email', '/reset-password', '/forgot-password', '/privacy', '/terms', '/admin', '/admin/coshop'].includes(currentPath) && (
+        <div
+          className="modal-overlay fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guest-expired-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9998,
+            background: 'rgba(6, 7, 11, 0.86)',
+            backdropFilter: 'blur(14px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            style={{
+              maxWidth: '430px',
+              width: '100%',
+              background: 'linear-gradient(160deg, #171923 0%, #0d0f16 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              borderRadius: '22px',
+              padding: '28px',
+              textAlign: 'center',
+              color: '#f8fafc',
+              boxShadow: '0 28px 60px rgba(0, 0, 0, 0.7)'
+            }}
+          >
+            <div style={{ fontSize: '11px', letterSpacing: '0.18em', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', marginBottom: '10px' }}>
+              5-Minute Guest Preview Ended
+            </div>
+            <h2 id="guest-expired-title" style={{ margin: '0 0 10px', fontSize: '22px', fontWeight: 800 }}>
+              Sign Up to Keep Using CoGether
+            </h2>
+            <p style={{ margin: '0 0 22px', fontSize: '14px', lineHeight: 1.55, color: '#cbd5e1' }}>
+              Your 5-minute guest preview across CoWatch, CoPlay, CoShop &amp; CoStudy has reached its time limit. Create one free account (with your custom avatar &amp; profile) or log in to continue.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalMode('signup');
+                  setShowAuth(true);
+                  handleNavigate('/signup');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '12px 16px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: '#e11d48',
+                  color: '#ffffff',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Create Free Account (Sign Up) →
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalMode('signin');
+                  setShowAuth(true);
+                  handleNavigate('/login');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '11px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  color: '#f8fafc',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Log In to Existing Account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveRoom(null);
+                  setActiveTab('home');
+                  handleNavigate('/');
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#94a3b8',
+                  fontSize: '12px',
+                  marginTop: '4px',
+                  cursor: 'pointer'
+                }}
+              >
+                Return to Home Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showPricing && (
         <PricingModal

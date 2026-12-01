@@ -25,7 +25,7 @@ class R2Service {
     this.accountId = process.env.R2_ACCOUNT_ID || '';
     this.accessKeyId = process.env.R2_ACCESS_KEY_ID || '';
     this.secretAccessKey = process.env.R2_SECRET_ACCESS_KEY || '';
-    this.bucketName = process.env.R2_BUCKET_NAME || '';
+    this.bucketName = process.env.R2_BUCKET_NAME || process.env.R2_BUCKET || '';
     this.publicBaseUrl = process.env.R2_PUBLIC_BASE_URL || '';
 
     this.s3Client = null;
@@ -91,9 +91,6 @@ class R2Service {
       accountIdSet: Boolean(this.accountId),
       bucketNameSet: Boolean(this.bucketName),
       publicBaseUrlSet: Boolean(this.publicBaseUrl),
-      publicBaseUrl: this.publicBaseUrl || null,
-      bucketName: this.bucketName || null,
-      endpoint: this.accountId ? `https://${this.accountId}.r2.cloudflarestorage.com` : null,
       prefixes: R2_PREFIXES,
       dualSourceSupport: true
     };
@@ -115,14 +112,16 @@ class R2Service {
         return {
           status: 'CONNECTED',
           ready: true,
-          message: `Successfully connected to Cloudflare R2 bucket: ${this.bucketName}. Bucket exists and credentials are valid.`,
+          message: 'Cloudflare R2 object storage connected and ready.',
           ...configStatus
         };
       } catch (err) {
+        if (logger) {
+          logger.warn('Cloudflare R2 HeadBucket check failed', { code: err?.name || 'R2CheckError' });
+        }
         return {
           status: 'CREDENTIAL_CHECK_FAILED',
           ready: false,
-          error: err.message,
           message: 'R2 credentials or bucket name provided could not reach bucket.',
           ...configStatus
         };

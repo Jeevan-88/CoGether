@@ -28,6 +28,7 @@ const { interviewService } = require('../services/costudy/interviewService');
 const { friendService, messagingService } = require('../services/social');
 const { privateRoomService } = require('../services/coplay/privateRoomService');
 const { r2Service } = require('./services/r2Service');
+const { discoveryService } = require('./services/cowatch/discoveryService');
 let movieCatalogData = [];
 try {
   movieCatalogData = require('./data/movieCatalog.json');
@@ -246,7 +247,49 @@ app.get(['/api/v1/cowatch/r2/health', '/api/cowatch/r2/health'], async (req, res
     const health = await r2Service.checkHealth();
     res.json({ success: true, ...health });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    logger.error('Failed to check R2 health', { error: err.message });
+    res.status(500).json({
+      success: false,
+      error: process.env.NODE_ENV === 'development' ? err.message : 'R2 health check failed'
+    });
+  }
+});
+
+// Unified CoWatch Live Discovery API (TVmaze + AniList + Internet Archive/R2 + YouTube API v3 / oEmbed)
+app.get(['/api/v1/cowatch/discovery', '/api/cowatch/discovery'], async (req, res) => {
+  try {
+    const { category, subCategory, language, q } = req.query;
+    const payload = await discoveryService.getDiscoveryPayload({
+      category,
+      subCategory,
+      language,
+      q
+    });
+    res.json(payload);
+  } catch (err) {
+    logger.error('Failed to serve CoWatch discovery catalog', { error: err.message });
+    res.status(500).json({ success: false, error: 'Failed to load discovery catalog' });
+  }
+});
+
+app.get(['/api/v1/cowatch/validate-apis', '/api/cowatch/validate-apis'], async (req, res) => {
+  try {
+    // Allow forced cache bypass only in explicit local development to protect external API quotas
+    const forceRefresh = process.env.NODE_ENV === 'development' && req.query.refresh === 'true';
+    await discoveryService.refreshIfStale(forceRefresh);
+    const payload = await discoveryService.getDiscoveryPayload({});
+    res.json({
+      success: true,
+      sources: payload.sources,
+      totalItems: payload.total,
+      categories: payload.categories
+    });
+  } catch (err) {
+    logger.error('Failed to validate CoWatch discovery APIs', { error: err.message });
+    res.status(500).json({
+      success: false,
+      error: process.env.NODE_ENV === 'development' ? err.message : 'API validation check failed'
+    });
   }
 });
 
