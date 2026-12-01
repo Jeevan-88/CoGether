@@ -1,0 +1,34 @@
+---
+# Playbook 3: Explicit operator rollback to an earlier verified release ID
+- name: Rollback CoGether Application Release
+  hosts: app
+  serial: 1
+  gather_facts: false
+  vars_files:
+    - ../group_vars/app.yml
+  vars:
+    rollback_release_id: "{{ target_release_id | default('viva-release-8d60d84') }}"
+  tasks:
+    - name: Verify rollback target release exists
+      ansible.builtin.stat:
+        path: "{{ cogether_releases_dir }}/{{ rollback_release_id }}"
+      register: rollback_dir
+
+    - name: Abort rollback if requested release artifact is absent
+      ansible.builtin.fail:
+        msg: "Cannot rollback: {{ cogether_releases_dir }}/{{ rollback_release_id }} does not exist."
+      when: not rollback_dir.stat.exists
+
+    - name: Repoint current symlink back to verified release
+      ansible.builtin.file:
+        src: "{{ cogether_releases_dir }}/{{ rollback_release_id }}"
+        dest: "{{ cogether_current_link }}"
+        state: link
+        force: true
+
+    - name: Re-verify liveness endpoint after rollback
+      ansible.builtin.uri:
+        url: "{{ cogether_health_live_url }}"
+        method: GET
+        status_code: 200
+      when: cogether_verify_live_http | bool

@@ -1,0 +1,11 @@
+<%- | String $env_name, Integer $api_port, String $runtime_root | -%>
+# MANAGED BY PUPPET (cogether_baseline::cogether-policy.conf)
+# Local manual edits or permission changes will be reverted automatically on next Puppet run.
+PROJECT=CoGether
+ENVIRONMENT=<%= $env_name %>
+API_PORT=<%= $api_port %>
+RUNTIME_ROOT=<%= $runtime_root %>
+REQUIRED_HEALTH_ENDPOINT=/health/ready
+ENFORCEMENT_MODE=masterless_local_apply
+BASELINE_FILE_MODE=0640
+ALLOW_ROOT_SSH_PASSWORD_AUTH=false

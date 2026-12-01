@@ -1,0 +1,99 @@
+---
+# Role: cogether_app - Controlled release deployment, template rendering, health gate & automatic rollback
+
+- name: Inspect previous current release symlink before deploying
+  ansible.builtin.stat:
+    path: "{{ cogether_current_link }}"
+  register: previous_release_stat
+
+- name: Record previous release path when present
+  ansible.builtin.set_fact:
+    cogether_previous_target: "{{ previous_release_stat.stat.lnk_source | default('') }}"
+
+- name: Deploy new CoGether release and validate live health gates
+  block:
+    - name: Create versioned release directory
+      ansible.builtin.file:
+        path: "{{ cogether_releases_dir }}/{{ cogether_release_id }}"
+        state: directory
+        mode: "0750"
+
+    - name: Render release metadata manifest
+      ansible.builtin.copy:
+        dest: "{{ cogether_releases_dir }}/{{ cogether_release_id }}/release.json"
+        mode: "0640"
+        content: |
+          {
+            "project": "{{ cogether_project_name }}",
+            "environment": "{{ cogether_env }}",
+            "releaseId": "{{ cogether_release_id }}",
+            "managedBy": "Ansible"
+          }
+      when: not ansible_check_mode
+
+    - name: Render sanitized runtime config template with strict permissions (secrets masked in logs)
+      ansible.builtin.template:
+        src: cogether-runtime.env.j2
+        dest: "{{ cogether_shared_dir }}/runtime.env"
+        mode: "0600"
+      no_log: true
+      when: not ansible_check_mode
+      notify: Reload CoGether runtime marker
+
+    - name: Activate release symlink atomically
+      ansible.builtin.file:
+        src: "{{ cogether_releases_dir }}/{{ cogether_release_id }}"
+        dest: "{{ cogether_current_link }}"
+        state: link
+        force: true
+      when: not ansible_check_mode
+      notify: Reload CoGether runtime marker
+
+    - name: Flush handlers before running post-deploy health gate
+      ansible.builtin.meta: flush_handlers
+
+    - name: Controlled failure injection gate (only when cogether_simulate_bad_release=true)
+      ansible.builtin.fail:
+        msg: "Simulated release verification failure triggered for rollback gate demonstration."
+      when: cogether_simulate_bad_release | bool
+
+    - name: Verify CoGether HTTP liveness endpoint (/health/live)
+      ansible.builtin.uri:
+        url: "{{ cogether_health_live_url }}"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: live_check
+      retries: 3
+      delay: 2
+      until: live_check.status == 200
+      when: (cogether_verify_live_http | bool) and (not ansible_check_mode)
+
+    - name: Verify CoGether HTTP readiness endpoint (/health/ready -> PostgreSQL & Redis)
+      ansible.builtin.uri:
+        url: "{{ cogether_health_ready_url }}"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: ready_check
+      retries: 3
+      delay: 2
+      until: ready_check.status == 200 and (ready_check.json.status == 'ready')
+      when: (cogether_verify_live_http | bool) and (not ansible_check_mode)
+
+  rescue:
+    - name: Log deployment gate failure and initiate safe rollback
+      ansible.builtin.debug:
+        msg: "Health gate failed for release {{ cogether_release_id }}. Rolling back to previous known-good release."
+
+    - name: Restore previous known-good release symlink when available
+      ansible.builtin.file:
+        src: "{{ cogether_previous_target }}"
+        dest: "{{ cogether_current_link }}"
+        state: link
+        force: true
+      when: cogether_previous_target | length > 0
+
+    - name: Fail playbook cleanly rather than reporting false deployment success
+      ansible.builtin.fail:
+        msg: "Deployment halted at health/verification gate; rollback preserved prior stable state."

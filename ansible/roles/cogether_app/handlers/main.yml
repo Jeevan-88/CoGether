@@ -1,0 +1,8 @@
+---
+# Handlers only fire when configuration or release symlink actually changes (idempotent orchestration)
+
+- name: Reload CoGether runtime marker
+  ansible.builtin.copy:
+    dest: "{{ cogether_runtime_root }}/shared/last_reload.state"
+    content: "reloaded_release={{ cogether_release_id }}\nenv={{ cogether_env }}\n"
+    mode: "0640"

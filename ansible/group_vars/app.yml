@@ -1,0 +1,19 @@
+---
+# Shared non-secret runtime settings for [cogether_app]
+# Sensitive credentials (JWT_SECRET, DB passwords, R2 keys) must use Ansible Vault or AWS Secrets Manager.
+cogether_project_name: "CoGether"
+cogether_env: "staging-viva"
+cogether_api_port: 3001
+cogether_runtime_root: "/tmp/cogether-viva"
+cogether_releases_dir: "{{ cogether_runtime_root }}/releases"
+cogether_shared_dir: "{{ cogether_runtime_root }}/shared"
+cogether_logs_dir: "{{ cogether_runtime_root }}/logs"
+cogether_current_link: "{{ cogether_runtime_root }}/current"
+cogether_release_id: "viva-release-8d60d84"
+cogether_health_live_url: "http://127.0.0.1:{{ cogether_api_port }}/health/live"
+cogether_health_ready_url: "http://127.0.0.1:{{ cogether_api_port }}/health/ready"
+cogether_verify_live_http: true
+cogether_simulate_bad_release: false
+cogether_required_cli_tools:
+  - curl
+  - python3

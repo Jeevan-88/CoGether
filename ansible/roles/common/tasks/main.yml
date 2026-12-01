@@ -1,0 +1,29 @@
+---
+# Role: common - Idempotent operating-system prerequisite & directory baseline
+# Note: Baseline host compliance file (/tmp/cogether-viva/config/cogether-policy.conf) is owned by Puppet
+# to maintain strict tool separation and avoid configuration ownership conflicts.
+
+- name: Verify required runtime CLI prerequisites exist
+  ansible.builtin.command: "which {{ item }}"
+  loop: "{{ cogether_required_cli_tools }}"
+  changed_when: false
+
+- name: Ensure CoGether deployment directory hierarchy exists with strict permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - "{{ cogether_runtime_root }}"
+    - "{{ cogether_releases_dir }}"
+    - "{{ cogether_shared_dir }}"
+    - "{{ cogether_logs_dir }}"
+
+- name: Record host bootstrap readiness marker idempotently
+  ansible.builtin.copy:
+    dest: "{{ cogether_runtime_root }}/.bootstrap_ready"
+    content: |
+      project={{ cogether_project_name }}
+      environment={{ cogether_env }}
+      managed_by=ansible-common-role
+    mode: "0640"

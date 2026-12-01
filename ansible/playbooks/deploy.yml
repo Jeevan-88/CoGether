@@ -1,0 +1,11 @@
+---
+# Playbook 2: Serial release deployment with template rendering, handlers & HTTP readiness gates
+- name: Deploy CoGether Application Release Safely
+  hosts: app
+  serial: 1
+  gather_facts: true
+  vars_files:
+    - ../group_vars/app.yml
+  roles:
+    - common
+    - cogether_app

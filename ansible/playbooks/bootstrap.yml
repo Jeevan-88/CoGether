@@ -1,0 +1,9 @@
+---
+# Playbook 1: Bootstrap target host directories and verify OS runtime dependencies
+- name: Bootstrap CoGether Staging Host
+  hosts: app
+  gather_facts: true
+  vars_files:
+    - ../group_vars/app.yml
+  roles:
+    - common

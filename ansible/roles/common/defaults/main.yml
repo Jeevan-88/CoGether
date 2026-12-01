@@ -1,0 +1,4 @@
+---
+cogether_required_cli_tools:
+  - curl
+  - python3
