@@ -18,7 +18,8 @@ const {
   createSession,
   validateAndRotateSession,
   revokeSession,
-  revokeAllUserSessions
+  revokeAllUserSessions,
+  validateGuestSession
 } = require('../../packages/auth');
 const { profileService } = require('../../services/identity/profileService');
 const {
@@ -268,10 +269,15 @@ async function requireAuth(req, res, next) {
 
     req.user = {
       id: decoded.userId || decoded.sub || decoded.id,
+      sub: decoded.sub || decoded.userId || decoded.id,
       email: decoded.email || null,
+      displayName: decoded.displayName || null,
+      tier: decoded.tier || 'FREE',
       role: decoded.role || 'USER',
       isVerified: Boolean(decoded.isVerified),
-      isGuest: Boolean(decoded.isGuest)
+      isGuest: Boolean(decoded.isGuest),
+      guestExpiresAt: decoded.guestExpiresAt || null,
+      permissions: Array.isArray(decoded.permissions) ? decoded.permissions : undefined
     };
     return next();
   } catch {
@@ -940,6 +946,34 @@ router.post('/reset-password', async (req, res) => {
 // ── 7. AUTHENTICATED USER PROFILE & ONBOARDING ────────────────────────────
 router.get('/me', requireAuth, async (req, res) => {
   try {
+    // Guest tokens use gst_* identifiers rather than identity.users UUID rows
+    if (req.user.isGuest || String(req.user.id || '').startsWith('gst_')) {
+      const guestCheck = await validateGuestSession(req.user.id);
+      if (!guestCheck.valid && guestCheck.error === 'GUEST_SESSION_EXPIRED') {
+        return res.status(401).json({
+          success: false,
+          error: 'GUEST_SESSION_EXPIRED',
+          message: 'Your 5-minute guest session has ended. Please register or log in to continue.'
+        });
+      }
+      return res.json({
+        success: true,
+        user: {
+          id: req.user.id,
+          sub: req.user.sub || req.user.id,
+          displayName: guestCheck.valid ? guestCheck.displayName : (req.user.displayName || 'Guest'),
+          isGuest: true,
+          tier: req.user.tier || 'FREE',
+          guestExpiresAt: guestCheck.expiresAt || req.user.guestExpiresAt || null,
+          permissions: req.user.permissions || []
+        },
+        claims: req.user,
+        profile: null,
+        entitlement: { tier: req.user.tier || 'FREE', planCode: 'free' },
+        onboardingCompleted: false
+      });
+    }
+
     const userRes = await db.query(`SELECT * FROM identity.users WHERE id = $1 LIMIT 1`, [req.user.id]);
     if (userRes.rows.length === 0) {
       return res.status(404).json({
