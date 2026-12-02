@@ -222,32 +222,31 @@
 
 ## 6. How to Set Up & Show Everything Live in 1–2 Minutes (Terminal + Nagios Browser UI)
 
-### Before Walking Into the Viva (1-Time WSL Install — Enter Ubuntu `sudo` Password Once)
+### Step 0 — Go Inside Your Project Folder in WSL First!
 
 ```bash
-wsl -e bash -c "sudo apt-get update && sudo apt-get install -y ansible puppet-agent nagios4 monitoring-plugins apache2-utils"
+cd "/mnt/c/Users/Jeevan Yadav/.gemini/antigravity/scratch/video-call-app"
 ```
 
-Then wire Nagios 4 Web UI cleanly once:
+*(Note: All tools — `ansible`, `puppet-agent`, `nagios4`, `monitoring-plugins`, `apache2-utils`, and `terraform.exe` — are already installed on your machine.)*
+
+### Start CoGether Server First (PowerShell Tab 1)
+```powershell
+$env:NODE_ENV="development"; $env:PORT="3001"; node server/server.js
+```
+
+### Enable Nagios 4 Web UI Once (WSL Tab 2, inside `video-call-app`)
 ```bash
-# First start CoGether server in PowerShell Tab 1 so Nagios shows green right away!
-# Then in WSL Tab 2:
+cd "/mnt/c/Users/Jeevan Yadav/.gemini/antigravity/scratch/video-call-app"
 sudo bash nagios/setup_nagios_webui.sh
 ```
 Open **`http://localhost/nagios4`** in Chrome on Windows (User: `nagiosadmin`, Password: `cogether123`) and click **Services** in the left menu!
 
 ---
 
-### Live Demo Steps During Viva (Open Two Terminal Tabs)
-
-**Terminal 1 (PowerShell — CoGether App + PostgreSQL + Redis):**
-```powershell
-$env:NODE_ENV="development"; $env:PORT="3001"; node server/server.js
-```
-
-**Terminal 2 (WSL Bash inside repo folder — Run Step by Step in Front of Sir):**
+### Live Demo Steps During Viva (Tab 2: WSL Bash inside `video-call-app`)
 ```bash
-# Setup variables once
+cd "/mnt/c/Users/Jeevan Yadav/.gemini/antigravity/scratch/video-call-app"
 WIN_GW=$(ip route show default | awk '/via/ {print $3}')
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 
@@ -257,24 +256,27 @@ terraform.exe -chdir=infra/terraform/environments/viva_local apply -auto-approve
 terraform.exe -chdir=infra/terraform/environments/viva_local output
 
 # 2. ANSIBLE: syntax check -> dry-run diff -> deploy -> 2nd idempotent run (changed=0) -> rollback test
-~/.venvs/cogether-devops/bin/ansible-playbook --syntax-check ansible/playbooks/deploy.yml
-~/.venvs/cogether-devops/bin/ansible-playbook -i ansible/inventory/staging_terraform.ini ansible/playbooks/deploy.yml \
+ansible-playbook --syntax-check ansible/playbooks/bootstrap.yml ansible/playbooks/deploy.yml ansible/playbooks/rollback.yml
+ansible-playbook -i ansible/inventory/staging_terraform.ini ansible/playbooks/deploy.yml \
   -e "cogether_health_live_url=http://${WIN_GW}:3001/health/live" \
   -e "cogether_health_ready_url=http://${WIN_GW}:3001/health/ready"
 # Run same command again -> show Sir: changed=0!
 # Show rollback on bad release:
-~/.venvs/cogether-devops/bin/ansible-playbook -i ansible/inventory/staging_terraform.ini ansible/playbooks/deploy.yml \
+ansible-playbook -i ansible/inventory/staging_terraform.ini ansible/playbooks/deploy.yml \
   -e "cogether_release_id=bad-release cogether_simulate_bad_release=true" || true
 readlink -f /tmp/cogether-viva/current
 
 # 3. PUPPET: enforce baseline -> break permission -> watch Puppet auto-fix it back to 0640
 puppet parser validate puppet/environments/production/manifests/site.pp
-puppet apply --modulepath=puppet/environments/production/modules puppet/environments/production/manifests/site.pp
+puppet apply --modulepath=puppet/environments/production/modules --detailed-exitcodes puppet/environments/production/manifests/site.pp || true
 chmod 0777 /tmp/cogether-viva/policy/cogether-policy.conf
-puppet apply --modulepath=puppet/environments/production/modules puppet/environments/production/manifests/site.pp
+puppet apply --modulepath=puppet/environments/production/modules --detailed-exitcodes puppet/environments/production/manifests/site.pp || true
 
 # 4. NAGIOS: show Web UI at http://localhost/nagios4 (Services), plus live CLI OK -> CRITICAL -> OK
 (cd nagios && nagios4 -v nagios.cfg)
+/usr/lib/nagios/plugins/check_http -H "$WIN_GW" -p 3001 -u /health/ready -s '"status":"ready"'
+/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+/usr/lib/nagios/plugins/check_http -H www.cogether.tech -S --sni -C 30,14
 bash nagios/plugins/check_cogether_health.sh -H "$WIN_GW" -p 3001 -m ready
 # Stop Terminal 1 server (Ctrl+C), run again -> CRITICAL (exit 2) -> Refresh Nagios UI -> Red CRITICAL!
 # Restart Terminal 1 server -> run again -> OK (exit 0) -> Refresh Nagios UI -> Green OK!
