@@ -1,0 +1,5 @@
+# Force LF line endings on Linux scripts, Puppet manifests, and Nagios configs across Windows checkouts
+*.sh text eol=lf
+*.pp text eol=lf
+*.epp text eol=lf
+*.cfg text eol=lf

@@ -17,7 +17,7 @@ fi
 echo "Configuring CoGether Nagios Web UI checks targeting ${TARGET_IP}:${API_PORT}..."
 
 install -d -m 0755 /usr/local/lib/cogether
-cp "${REPO_ROOT}/nagios/plugins/check_cogether_health.sh" /usr/local/lib/cogether/check_cogether_health.sh
+sed 's/\r$//' "${REPO_ROOT}/nagios/plugins/check_cogether_health.sh" > /usr/local/lib/cogether/check_cogether_health.sh
 chmod 0755 /usr/local/lib/cogether/check_cogether_health.sh
 
 install -d -m 0755 -o nagios -g nagios /tmp/cogether-nagios-viva

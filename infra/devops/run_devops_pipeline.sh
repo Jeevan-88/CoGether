@@ -18,8 +18,11 @@ else
   echo "ERROR: terraform binary not found"
   exit 1
 fi
-"$TF_BIN" -chdir="$REPO_ROOT/infra/terraform/environments/viva_local" fmt -check
-"$TF_BIN" -chdir="$REPO_ROOT/infra/terraform/environments/viva_local" validate
+(
+  cd "$REPO_ROOT/infra/terraform/environments/viva_local"
+  "$TF_BIN" fmt -check
+  "$TF_BIN" validate
+)
 
 echo "=== [3/6] Ansible Syntax Check & Deployment ==="
 ANSIBLE_BIN=""

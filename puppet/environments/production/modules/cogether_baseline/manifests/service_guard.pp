@@ -7,17 +7,19 @@ class cogether_baseline::service_guard (
 ) {
   $guard_script = "${runtime_root}/policy/verify-runtime.sh"
 
+  $guard_content = regsubst(@("GUARD_EOF"), "\r\n", "\n", 'G')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    grep -q '^REQUIRED_HEALTH_ENDPOINT=/health/ready$' "${policy_file}"
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsS --max-time 3 "http://127.0.0.1:${api_port}/health/live" >/dev/null 2>&1 || echo "INFO: Policy valid (API port ${api_port} offline during static check)"
+    fi
+    | GUARD_EOF
+
   file { $guard_script:
     ensure  => file,
     mode    => $script_mode,
-    content => @("GUARD_EOF")
-      #!/usr/bin/env bash
-      set -euo pipefail
-      grep -q '^REQUIRED_HEALTH_ENDPOINT=/health/ready$' "${policy_file}"
-      if command -v curl >/dev/null 2>&1; then
-        curl -fsS --max-time 3 "http://127.0.0.1:${api_port}/health/live" >/dev/null 2>&1 || echo "INFO: Policy valid (API port ${api_port} offline during static check)"
-      fi
-      | GUARD_EOF
+    content => $guard_content,
   }
 
   # Subscribe ensures validation runs ONLY when Puppet modifies policy_file or guard_script (idempotent)

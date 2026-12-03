@@ -284,5 +284,5 @@ bash nagios/plugins/check_cogether_health.sh -H "$WIN_GW" -p 3001 -m ready
 
 ### After the Viva Is Finished (Go Back Cleanly to Original Repo State)
 ```bash
-git checkout main
+git checkout -f main
 ```
