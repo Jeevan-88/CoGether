@@ -118,6 +118,26 @@ class ProfileService {
     return Object.keys(clean).length > 0 ? clean : null;
   }
 
+  sanitizeSignature(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.strokes)) return null;
+    const strokes = [];
+    let total = 0;
+    for (const stroke of raw.strokes.slice(0, 60)) {
+      if (!Array.isArray(stroke)) continue;
+      const pts = [];
+      for (const pt of stroke.slice(0, 400)) {
+        if (!pt || typeof pt !== 'object') continue;
+        const x = Number(pt.x), y = Number(pt.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        pts.push({ x: Math.round(Math.max(0, Math.min(1, x)) * 10000) / 10000, y: Math.round(Math.max(0, Math.min(1, y)) * 10000) / 10000 });
+        if (++total > 4000) break;
+      }
+      if (pts.length) strokes.push(pts);
+      if (total > 4000) break;
+    }
+    return strokes.length ? { strokes, v: 1 } : null;
+  }
+
   async getProfile(userId, client = db) {
     return this.getProfileByUserId(userId, client);
   }
@@ -130,7 +150,8 @@ class ProfileService {
       lastName: row.last_name || null,
       displayName: row.display_name,
       avatarUrl: row.avatar_url || null,
-      avatarConfig: row.avatar_config || null
+      avatarConfig: row.avatar_config || null,
+      signature: row.signature || null
     };
   }
 
@@ -224,7 +245,7 @@ class ProfileService {
       `INSERT INTO identity.profiles 
        (user_id, username, username_normalized, display_name, first_name, last_name, avatar_url, avatar_config, bio, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-       RETURNING user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, created_at, updated_at`,
+       RETURNING user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, signature, created_at, updated_at`,
       [
         userId,
         valid.cleanUsername,
@@ -248,7 +269,7 @@ class ProfileService {
 
   async getProfileByUserId(userId, client = db) {
     const res = await client.query(
-      `SELECT user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, created_at, updated_at 
+      `SELECT user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, signature, created_at, updated_at 
        FROM identity.profiles 
        WHERE user_id = $1`,
       [userId]
@@ -259,7 +280,7 @@ class ProfileService {
   async getProfileByUsername(username, client = db) {
     const normalized = this.normalizeUsername(username);
     const res = await client.query(
-      `SELECT user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, created_at, updated_at 
+      `SELECT user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, signature, created_at, updated_at 
        FROM identity.profiles 
        WHERE username_normalized = $1`,
       [normalized]
@@ -276,15 +297,8 @@ class ProfileService {
     let newUsername = current.username;
     let newNormalized = current.username.toLowerCase();
 
-    if (updates.username !== undefined && String(updates.username).trim().replace(/^@+/, '') !== current.username) {
-      const valid = this.validateUsername(updates.username);
-      if (!valid.valid) throw new Error(valid.error);
-
-      const available = await this.isUsernameAvailable(valid.normalized, userId, client);
-      if (!available) throw new Error('USERNAME_ALREADY_TAKEN');
-
-      newUsername = valid.cleanUsername;
-      newNormalized = valid.normalized;
+    if (updates.username !== undefined && String(updates.username).trim().replace(/^@+/, '').toLowerCase() !== current.username.toLowerCase()) {
+      throw new Error('USERNAME_IMMUTABLE');
     }
 
     const firstName = updates.firstName !== undefined
@@ -312,6 +326,10 @@ class ProfileService {
       ? this.sanitizeAvatarConfig(updates.avatarConfig)
       : current.avatar_config;
 
+    const signature = updates.signature !== undefined
+      ? this.sanitizeSignature(updates.signature)
+      : (current.signature || null);
+
     const bio = updates.bio !== undefined
       ? sanitizeDisplayText(updates.bio, 500)
       : current.bio;
@@ -326,9 +344,10 @@ class ProfileService {
            avatar_url = $6,
            avatar_config = $7,
            bio = $8,
+           signature = $9,
            updated_at = NOW()
-       WHERE user_id = $9
-       RETURNING user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, created_at, updated_at`,
+       WHERE user_id = $10
+       RETURNING user_id, username, display_name, first_name, last_name, avatar_url, avatar_config, bio, signature, created_at, updated_at`,
       [
         newUsername,
         newNormalized,
@@ -338,6 +357,7 @@ class ProfileService {
         avatarUrl,
         avatarConfig ? JSON.stringify(avatarConfig) : null,
         bio,
+        signature ? JSON.stringify(signature) : null,
         userId
       ]
     ).catch((err) => {

@@ -1948,7 +1948,7 @@ class UserService {
       `SELECT u.id, u.status, u.name, u.email, u.is_verified, u.onboarding_completed,
               (u.password_hash IS NOT NULL) AS has_password,
               u.created_at, u.last_login_at, u.mfa_enabled,
-              p.username, p.display_name, p.first_name, p.last_name, p.avatar_url, p.avatar_config, p.bio,
+              p.username, p.display_name, p.first_name, p.last_name, p.avatar_url, p.avatar_config, p.bio, p.signature,
               pref.primary_interest, pref.interests, pref.timezone, pref.language,
               e.tier as entitlement_tier
        FROM identity.users u
@@ -1999,7 +1999,8 @@ class UserService {
         avatar_url: row.avatar_url,
         avatarConfig: row.avatar_config || null,
         avatar_config: row.avatar_config || null,
-        bio: row.bio
+        bio: row.bio,
+        signature: row.signature || null
       },
       preferences: {
         primaryInterest: row.primary_interest,

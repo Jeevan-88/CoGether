@@ -101,6 +101,48 @@ function sampleZTrajectory(u) {
   return { x, y, angleRad, angleDeg, segIndex, localT };
 }
 
+
+function SignaturePad({ strokes, editable, onChange }) {
+  const ref = useRef(null);
+  const drawing = useRef(null);
+  const draw = useCallback(() => {
+    const canvas = ref.current; if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const all = drawing.current ? [...strokes, drawing.current] : strokes;
+    for (const pass of [{ dy: 1.1, style: 'rgba(255,255,255,0.85)', w: 2.6 }, { dy: 0, style: 'rgba(38,44,58,0.92)', w: 2.2 }]) {
+      ctx.strokeStyle = pass.style; ctx.lineWidth = pass.w;
+      for (const stroke of all) {
+        if (!stroke.length) continue;
+        ctx.beginPath();
+        stroke.forEach((pt, i) => { const x = pt.x * rect.width, y = pt.y * rect.height + pass.dy; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        if (stroke.length === 1) ctx.lineTo(stroke[0].x * rect.width + 0.1, stroke[0].y * rect.height + pass.dy);
+        ctx.stroke();
+      }
+    }
+  }, [strokes]);
+  useEffect(() => { draw(); }, [draw]);
+  const point = (e) => { const r = ref.current.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) }; };
+  return (
+    <div className="titanium-signature" data-testid="member-card-signature">
+      <span className="titanium-signature-label">{strokes.length ? 'SIGNATURE' : (editable ? 'SIGN HERE — CARVE YOUR SIGNATURE' : 'SIGNATURE')}</span>
+      <canvas
+        ref={ref}
+        className="titanium-signature-canvas"
+        style={{ touchAction: editable ? 'none' : 'auto', cursor: editable ? 'crosshair' : 'default' }}
+        onPointerDown={editable ? (e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drawing.current = [point(e)]; draw(); } : undefined}
+        onPointerMove={editable ? (e) => { if (!drawing.current) return; drawing.current.push(point(e)); draw(); } : undefined}
+        onPointerUp={editable ? () => { if (!drawing.current) return; const s = drawing.current; drawing.current = null; onChange?.([...strokes, s]); } : undefined}
+        onPointerCancel={editable ? () => { drawing.current = null; draw(); } : undefined}
+      />
+    </div>
+  );
+}
+
 export default function CogetherMemberCard({
   user,
   profile,
@@ -108,7 +150,12 @@ export default function CogetherMemberCard({
   mode = 'cinematic', // 'cinematic' (Step 7 full-black Z transformation + 4 services) | 'profile' (ProfileModal inspection)
   onSelectService,
   onEnterCogether,
-  onEditProfile
+  onEditProfile,
+  onAvatarClick,
+  signatureStrokes,
+  onSignatureChange,
+  signatureEditable = false,
+  hideActions = false
 }) {
   const cardRef = useRef(null);
   const avatarSvgRef = useRef(null);
@@ -618,6 +665,7 @@ export default function CogetherMemberCard({
   }, [mode, runCinematicSequence]);
 
   const handleCardPointerMove = (e) => {
+    if (signatureEditable) return;
     if (mode === 'cinematic' && scene !== 'reveal' && !showCardOverlayInServices) return;
     const el = cardRef.current;
     if (!el) return;
@@ -799,7 +847,10 @@ export default function CogetherMemberCard({
 
         {/* Card Main Body: Custom SVG Avatar + Engraved Identity Metadata */}
         <div className="titanium-card-body">
-          <div className="titanium-avatar-frame silver-avatar-recess">
+          <div
+            className="titanium-avatar-frame silver-avatar-recess"
+            {...(onAvatarClick ? { role: 'button', tabIndex: 0, title: 'Edit avatar', 'data-testid': 'member-card-avatar', onClick: onAvatarClick, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAvatarClick(); } }, style: { cursor: 'pointer' } } : {})}
+          >
             <CogetherAvatarRenderer
               config={avatarConfig || profile?.avatarConfig || profile?.avatar_config}
               size={112}
@@ -827,6 +878,10 @@ export default function CogetherMemberCard({
           </div>
         </div>
 
+        {(signatureStrokes !== undefined || signatureEditable) && (
+          <SignaturePad strokes={signatureStrokes || []} editable={signatureEditable} onChange={onSignatureChange} />
+        )}
+
         {/* Card Bottom Metallic Micro-Bar (No rainbow circular indicator) */}
         <div className="titanium-card-footer">
           <span className="titanium-footer-label">PRECISION BRUSHED TITANIUM · COGETHER PASS</span>
@@ -846,7 +901,7 @@ export default function CogetherMemberCard({
       <div className="flow-member-card-stage is-profile-card-view" data-testid="member-card-stage">
         {renderMetallicSilverCard({}, true)}
 
-        <div className="flow-member-actions-group">
+        {!hideActions && (<div className="flow-member-actions-group">
           <div className="flow-member-secondary-actions">
             {onEditProfile && (
               <button
@@ -879,7 +934,7 @@ export default function CogetherMemberCard({
               <span>{downloading ? 'Saving...' : 'Save Image'}</span>
             </button>
           </div>
-        </div>
+        </div>)}
       </div>
     );
   }
