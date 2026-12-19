@@ -18,7 +18,7 @@ function connectToRoom(roomCode) {
   }
 
   activeRoomCode = roomCode;
-  const wsUrl = `ws://localhost:3001/api/v1/cowatch/extension-sync?room=${roomCode}`;
+  const wsUrl = `ws://localhost:3001/api/v1/cowatch/extension-sync?room=${encodeURIComponent(roomCode)}`;
   
   try {
     ws = new WebSocket(wsUrl);
@@ -56,14 +56,17 @@ function connectToRoom(roomCode) {
     };
 
     ws.onerror = (err) => {
-      console.warn('[CoGether Sync] WebSocket error, operating in local companion mode', err);
-      isConnected = true; // graceful fallback for local companion sync
-      broadcastToPopup({ status: 'connected_local', room: roomCode });
+      // Report the truth: sync is NOT connected. The server endpoint for
+      // extension sync does not exist yet, so this will fail until it ships.
+      console.warn('[CoGether Sync] WebSocket error; sync not connected', err);
+      isConnected = false;
+      broadcastToPopup({ status: 'disconnected', room: roomCode });
+      notifyActiveTab({ action: 'SYNC_STATUS', connected: false });
     };
   } catch (err) {
-    console.warn('[CoGether Sync] Connection exception', err);
-    isConnected = true;
-    broadcastToPopup({ status: 'connected_local', room: roomCode });
+    console.warn('[CoGether Sync] Connection exception; sync not connected', err);
+    isConnected = false;
+    broadcastToPopup({ status: 'disconnected', room: roomCode });
   }
 }
 

@@ -90,6 +90,9 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
   const handleDeleteAccount = async () => {
     setIsDeleting(true);
     try {
+      const password = window.prompt('Enter your password to permanently delete your account (leave blank and type DELETE next if you sign in with Google):');
+      const confirmation = password ? undefined : window.prompt('Type DELETE to confirm permanent account deletion:');
+      if (!password && confirmation !== 'DELETE') { setIsDeleting(false); setShowDeleteConfirm(false); return; }
       const token = localStorage.getItem('cogether_access_token');
       const res = await fetch(`${API_URL}/api/v1/auth/account`, {
         method: 'DELETE',
@@ -97,8 +100,10 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
-        credentials: 'include'
+        credentials: 'include',
+        body: JSON.stringify({ password: password || undefined, confirmation: confirmation || undefined })
       });
+      if (!res.ok) throw new Error('Password confirmation failed');
       localStorage.removeItem('cogether_access_token');
       localStorage.removeItem('cogether_refresh_token');
       sessionStorage.clear();

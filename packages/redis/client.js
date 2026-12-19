@@ -291,6 +291,36 @@ class RedisClient {
     const now = Date.now();
     const windowStart = now - windowSeconds * 1000;
 
+    // Real Redis sliding window (sorted set) when connected, so limits are
+    // shared across instances instead of per-process memory.
+    if (!this.isSimulated && this.client && this.isConnected) {
+      try {
+        const redisKey = `ratelimit:${key}`;
+        const member = `${now}-${Math.random().toString(36).slice(2, 10)}`;
+        const lua = `
+          redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])
+          local count = redis.call('ZCARD', KEYS[1])
+          if count >= tonumber(ARGV[3]) then
+            local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+            return {0, count, oldest[2] or ARGV[2]}
+          end
+          redis.call('ZADD', KEYS[1], ARGV[2], ARGV[4])
+          redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[5]) * 1000)
+          return {1, count + 1, ARGV[2]}
+        `;
+        const [allowed, count, oldest] = await this.client.eval(
+          lua, 1, redisKey, windowStart, now, limit, member, windowSeconds
+        );
+        return {
+          allowed: allowed === 1,
+          remaining: Math.max(0, limit - count),
+          resetTime: Math.ceil((Number(oldest) + windowSeconds * 1000) / 1000)
+        };
+      } catch (err) {
+        logger.warn('Redis rate limit failed; falling back to in-memory limiter', { error: err.message });
+      }
+    }
+
     let timestamps = this._memRateLimits.get(key) || [];
     timestamps = timestamps.filter((t) => t > windowStart);
 

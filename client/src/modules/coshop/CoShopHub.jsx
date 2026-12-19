@@ -16,7 +16,8 @@ import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
 import { curatedCategoryData } from './curatedData.js';
-import HologramModelCanvas from './components/HologramModelCanvas.jsx';
+import CategoryArt3D from './components/CategoryArt3D.jsx';
+import { AFFILIATE_DISCLOSURE } from './affiliate.js';
 import { CoShopCircularShowroom } from './components/CoShopCircularShowroom.jsx';
 import './CoShopHub.css';
 
@@ -274,57 +275,16 @@ export default function CoShopHub({
     );
   }
 
-  // Exact 7 Categories + 1 Grid Icon (Green-Complementing Holiday Sale & Gifts Badges)
+  // 7 category pills with original CoShop 3D-style SVG artwork
+  // (CategoryArt3D) in a changed palette — same size/placement as before.
   const categoriesList = [
-    {
-      id: 'Holiday Sale',
-      label: 'Holiday Sale',
-      color: '#8A1526',
-      poster: '/coshop/categories/holiday-sale-poster.svg',
-      isSpecial: true
-    },
-    {
-      id: 'Gifts',
-      label: 'Gifts',
-      color: '#739F20',
-      poster: '/coshop/categories/gifts-poster.svg',
-      isSpecial: true
-    },
-    {
-      id: 'Beauty',
-      label: 'Beauty',
-      color: '#F86780',
-      poster: '/coshop/categories/beauty-poster.png',
-      video: '/coshop/videos/beauty-pill.webm'
-    },
-    {
-      id: 'Women',
-      label: 'Women',
-      color: '#C81E38',
-      poster: '/coshop/categories/women-poster.png',
-      video: '/coshop/videos/women-pill.webm'
-    },
-    {
-      id: 'Men',
-      label: 'Men',
-      color: '#2B263F',
-      poster: '/coshop/categories/men-poster.png',
-      video: '/coshop/videos/men-pill.webm'
-    },
-    {
-      id: 'Family',
-      label: 'Baby & toddler',
-      color: '#C57E42',
-      poster: '/coshop/categories/baby-toddler-poster.png',
-      video: '/coshop/videos/baby-toddler-pill.webm'
-    },
-    {
-      id: 'Sports',
-      label: 'Sporting goods',
-      color: '#E04A26',
-      poster: '/coshop/categories/sporting-goods-poster.png',
-      video: '/coshop/videos/sporting-pill.webm'
-    }
+    { id: 'Holiday Sale', label: 'Holiday Sale', color: '#0f766e', art: 'holiday-sale', isSpecial: true },
+    { id: 'Gifts', label: 'Gifts', color: '#6d28d9', art: 'gifts', isSpecial: true },
+    { id: 'Beauty', label: 'Beauty', color: '#d97706', art: 'beauty' },
+    { id: 'Women', label: 'Women', color: '#be185d', art: 'women' },
+    { id: 'Men', label: 'Men', color: '#1e40af', art: 'men' },
+    { id: 'Family', label: 'Baby & toddler', color: '#0284c7', art: 'baby-toddler' },
+    { id: 'Sports', label: 'Sporting goods', color: '#15803d', art: 'sporting' }
   ];
 
   const quickSearches = [
@@ -477,49 +437,14 @@ export default function CoShopHub({
                     className={`coshop-category-item-btn coshop-plain-pill ${isSelected ? 'active' : ''}`}
                     data-carousel-index={idx}
                     data-hover-ready="true"
-                    onMouseEnter={(e) => {
-                      const vid = e.currentTarget.querySelector('video');
-                      if (vid) {
-                        vid.currentTime = 0;
-                        vid.play().catch(() => {});
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      const vid = e.currentTarget.querySelector('video');
-                      if (vid) {
-                        vid.pause();
-                        vid.currentTime = 0;
-                      }
-                    }}
                   >
                     <div className="coshop-pill-media-wrap">
                       <div className={`coshop-pill-circle ${cat.isSpecial ? 'is-special' : ''}`} style={{ backgroundColor: cat.color }}>
-                        <div className={`coshop-pill-rest-crop ${cat.isSpecial ? 'is-special' : ''}`}>
-                          {cat.poster && (
-                            <img
-                              src={cat.poster}
-                              alt=""
-                              className={`coshop-pill-rest-img ${cat.isSpecial ? 'is-special' : ''}`}
-                            />
-                          )}
+                        <div className="coshop-pill-rest-crop">
+                          <CategoryArt3D id={cat.art} className="coshop-pill-rest-art" />
                         </div>
                       </div>
-                      {cat.id === 'Men' ? (
-                        <div className="coshop-pill-artwork-video" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <HologramModelCanvas interactive={false} />
-                        </div>
-                      ) : cat.video ? (
-                        <video
-                          data-testid="category-pill-video"
-                          className="coshop-pill-artwork-video"
-                          muted
-                          playsInline
-                          loop
-                          preload="auto"
-                        >
-                          <source src={cat.video} type="video/webm" />
-                        </video>
-                      ) : null}
+                      <CategoryArt3D id={cat.art} className="coshop-pill-pop-art" />
                     </div>
                     <span className="coshop-cat-label">{cat.label}</span>
                   </button>
@@ -556,6 +481,7 @@ export default function CoShopHub({
               );
             })}
           </div>
+          <p className="coshop-affiliate-disclosure" role="note">{AFFILIATE_DISCLOSURE}</p>
 
         </div>
       </header>
@@ -964,16 +890,16 @@ export default function CoShopHub({
 
           <div className="coshop-categories-grid">
             {[
-              { id: 'beauty', name: 'Beauty', color: '#f86780', image: '/coshop/category-grid/beauty-first.webp' },
-              { id: 'women', name: 'Women', color: '#d40126', image: '/coshop/category-grid/women-first.webp' },
-              { id: 'men', name: 'Men', color: '#412236', image: '/coshop/category-grid/men-first.webp' },
-              { id: 'home', name: 'Home', color: '#4c4a50', image: '/coshop/category-grid/home-first.webp' },
-              { id: 'fitness', name: 'Fitness & nutrition', color: '#404040', image: '/coshop/category-grid/fitness-first.webp' },
-              { id: 'baby-toddler', name: 'Baby & toddler', color: '#dc8152', image: '/coshop/category-grid/baby-toddler-first.webp' },
-              { id: 'sporting', name: 'Sporting goods', color: '#f96045', image: '/coshop/category-grid/sporting-first.webp' },
-              { id: 'food-drinks', name: 'Food & drinks', color: '#005ac9', image: '/coshop/category-grid/food-drinks-first.webp' },
-              { id: 'toys-games', name: 'Toys & games', color: '#df3b34', image: '/coshop/category-grid/toys-games-first.webp' },
-              { id: 'pet-supplies', name: 'Pet supplies', color: '#7eabcc', image: '/coshop/category-grid/pet-supplies-first.webp' }
+              { id: 'beauty', name: 'Beauty', color: '#d97706' },
+              { id: 'women', name: 'Women', color: '#be185d' },
+              { id: 'men', name: 'Men', color: '#1e40af' },
+              { id: 'home', name: 'Home', color: '#c2410c' },
+              { id: 'fitness', name: 'Fitness & nutrition', color: '#334155' },
+              { id: 'baby-toddler', name: 'Baby & toddler', color: '#0284c7' },
+              { id: 'sporting', name: 'Sporting goods', color: '#15803d' },
+              { id: 'food-drinks', name: 'Food & drinks', color: '#a16207' },
+              { id: 'toys-games', name: 'Toys & games', color: '#7e22ce' },
+              { id: 'pet-supplies', name: 'Pet supplies', color: '#0f766e' }
             ].map((cat) => (
               <div
                 key={cat.id}
@@ -985,49 +911,11 @@ export default function CoShopHub({
                   setActiveCuratedCategory(cat.id);
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
-                onMouseEnter={(e) => {
-                  const card = e.currentTarget;
-                  card.setAttribute('data-playing', 'true');
-                  const vid = card.querySelector('video');
-                  if (vid) {
-                    vid.currentTime = 0;
-                    vid.play().catch(() => {});
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  const card = e.currentTarget;
-                  const vid = card.querySelector('video');
-                  if (vid) {
-                    vid.pause();
-                    vid.currentTime = 0;
-                  }
-                  card.removeAttribute('data-playing');
-                }}
               >
                 <span className="coshop-cat-grid-label">{cat.name}</span>
                 <div className="coshop-cat-art-clip">
                   <div className="coshop-cat-art-inner">
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="coshop-cat-art-poster"
-                      loading="lazy"
-                    />
-                    {cat.id === 'men' ? (
-                      <div className="coshop-cat-art-video" style={{ width: '100%', height: '100%' }}>
-                        <HologramModelCanvas interactive={true} />
-                      </div>
-                    ) : (
-                      <video
-                        className="coshop-cat-art-video"
-                        muted
-                        playsInline
-                        loop
-                        preload="auto"
-                      >
-                        <source src={`/coshop/videos/${cat.id}-hover.webm`} type="video/webm" />
-                      </video>
-                    )}
+                    <CategoryArt3D id={cat.id} title={cat.name} className="coshop-cat-art-svg" />
                   </div>
                 </div>
               </div>
@@ -1091,6 +979,7 @@ export default function CoShopHub({
                   <div className="coshop-ref-prod-info">
                     <span className="coshop-ref-prod-brand">{prod.brand}</span>
                     <h3 className="coshop-ref-prod-title" title={prod.title}>{prod.title}</h3>
+                    <p className="coshop-ref-prod-desc">{prod.description || `${prod.brand} pick in ${(curatedCategoryData[activeCuratedCategory] || {}).name || 'CoShop'} — price & availability confirmed on the retailer site.`}</p>
                     <div className="coshop-ref-prod-rating">
                       <div className="coshop-ref-stars">
                         {[...Array(5)].map((_, i) => (
@@ -1261,7 +1150,7 @@ export default function CoShopHub({
         selectedBrand={selectedBrand}
         onSelectBrand={setSelectedBrand}
         priceRange={priceRange}
-        onChangePriceRange={setPriceRange}
+        onChangePriceRange={(min, max) => setPriceRange({ min, max })}
         minRating={minRating}
         onChangeRating={setMinRating}
         onResetFilters={handleResetFilters}

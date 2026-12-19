@@ -272,6 +272,11 @@ const SECTIONS = [
 
 const TOP_SLIDE_IDS = ['skydash', 'mythlings', '2048', 'ttt', 'drift', 'orbit', 'hex'];
 
+// Playable = explicitly ok AND (real embedded URL or built-in in-room game).
+// Placeholder catalog entries (no ok / no launchUrl) must never open a room.
+const BUILTIN_GAME_IDS = new Set(['ttt']);
+const isPlayableGame = (g) => Boolean(g && g.ok && (g.launchUrl || BUILTIN_GAME_IDS.has(g.id)));
+
 const getModeLabel = (g) => (g.p === 1 ? 'Single-Player' : g.p === 2 ? '2-Player' : g.p === 3 ? '3-Player' : 'Multiplayer');
 
 const getCategoryLabel = (g) => {
@@ -313,7 +318,10 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
   const [activeView, setActiveView] = useState(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
-      if (p.get('game')) return 'play';
+      const g = MASTER_GAMES.find((m) => m.id === p.get('game'));
+      // Deep links to placeholder/unknown games land on the catalog,
+      // not a broken room (or silently a different game).
+      if (isPlayableGame(g)) return 'play';
     }
     return 'home';
   });
@@ -712,13 +720,18 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
 
   // Filtered games for showcase rows
   const filteredCatalog = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const tokens = searchQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
     return MASTER_GAMES.filter((g) => {
       const matchCat = activeCategory === 'all' || g.c.includes(activeCategory);
-      const matchQ = !q || g.n.toLowerCase().includes(q) || g.d.toLowerCase().includes(q);
-      return matchCat && matchQ;
+      if (!matchCat) return false;
+      if (!tokens.length) return true;
+      const haystack = [g.n, g.d, g.id, g.s, ...(g.c || []),
+        ...CATS.filter(([k]) => (g.c || []).includes(k)).map(([, label]) => label),
+      ].join(' ').toLowerCase();
+      return tokens.every((t) => haystack.includes(t));
     });
   }, [activeCategory, searchQuery]);
+  const isSearching = searchQuery.trim().length > 0;
 
   const activeGame = useMemo(() => {
     return MASTER_GAMES.find((g) => g.id === selectedGameId) || MASTER_GAMES[0];
@@ -754,6 +767,13 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
   };
 
   const launchGamePlay = (gameId, mode = 1) => {
+    const game = MASTER_GAMES.find((g) => g.id === gameId);
+    if (!isPlayableGame(game)) {
+      // Placeholder / not-yet-available game: show details instead of
+      // opening a room around a broken iframe.
+      openGameDetail(gameId);
+      return;
+    }
     setSelectedGameId(gameId);
     setArenaMode(mode);
     setActiveView('play');
@@ -1032,7 +1052,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
               </p>
             </section>
 
-            {/* 2. Horizontal 3D Interactive Carousel / Deck */}
+            {/* 2. Horizontal 3D Interactive Carousel / Deck (hidden while
+                searching: it is unfiltered and made search look broken) */}
+            {!isSearching && (
             <section className="coplay-deck-section">
               <div className="coplay-deck-header">
                 <div className="coplay-deck-heading-group">
@@ -1206,7 +1228,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
               </div>
             </section>
 
+            )}
             {/* 3. Trending Now 3D Carousel Stage */}
+            {!isSearching && (
             <section className="coplay-trending-section">
               <div className="coplay-row-header" style={{ padding: 0 }}>
                 <h2 className="coplay-row-title">Trending now</h2>
@@ -1254,8 +1278,18 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
               </div>
             </section>
 
+            )}
             {/* 4. Categorized Game Showcase Rows */}
             <section className="coplay-showcase-section">
+              {filteredCatalog.length === 0 && (
+                <div className="coplay-row-group" style={{ textAlign: 'center', padding: '32px 16px' }}>
+                  <b>No games match “{searchQuery.trim()}”</b>
+                  <p style={{ opacity: 0.75 }}>Try a different name, or clear the search.</p>
+                  <button type="button" className="btn-coplay-yellow" onClick={() => { setSearchQuery(''); setActiveCategory('all'); }}>
+                    Clear search
+                  </button>
+                </div>
+              )}
               {SECTIONS.map(([sId, title, desc]) => {
                 const list = filteredCatalog.filter((g) => g.s === sId);
                 if (!list.length) return null;

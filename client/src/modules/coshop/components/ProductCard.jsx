@@ -24,8 +24,12 @@ export default function ProductCard({
     images = [],
     retailerName,
     retailerId,
+    description,
     offers = []
   } = product;
+  const safePrice = Number.isFinite(Number(price)) ? Number(price) : null;
+  const safeOriginal = Number.isFinite(Number(originalPrice)) ? Number(originalPrice) : null;
+  const safeRating = Number.isFinite(Number(rating)) ? Number(rating) : null;
 
   const storeCount = offers.length;
   // Swatches: up to 3 thumbnails
@@ -42,7 +46,8 @@ export default function ProductCard({
           loading="lazy"
           onError={(e) => {
             e.target.onerror = null;
-            e.target.src = 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=800&auto=format&fit=crop&q=80';
+            // Original inline placeholder — no external hotlinks.
+            e.target.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="158" font-family="sans-serif" font-size="26" font-weight="700" fill="#ffffff" text-anchor="middle">CoShop</text></svg>');
           }}
         />
 
@@ -106,13 +111,14 @@ export default function ProductCard({
           <span className="shop-brand-name">{brand}</span>
           <div className="shop-rating-row">
             <Star size={10} fill="#000000" color="#000000" />
-            <span className="shop-rating-val">{rating.toFixed(1)}</span>
+            <span className="shop-rating-val">{safeRating != null ? safeRating.toFixed(1) : '—'}</span>
             {reviewCount > 0 && <span className="shop-review-count">({reviewCount})</span>}
           </div>
         </div>
 
         {/* Title */}
         <h3 className="shop-card-title" title={title}>{title}</h3>
+        {description && <p className="shop-card-desc">{description}</p>}
 
         {/* Multi-Store Comparison Pill */}
         {storeCount > 1 ? (
@@ -122,16 +128,16 @@ export default function ProductCard({
           </div>
         ) : (
           <div className="shop-store-single-pill">
-            <span>Verified Partner Offer</span>
+            <span>{retailerName ? `Sold by ${retailerName}` : 'Retailer offer'} · affiliate link</span>
           </div>
         )}
 
         {/* Price & Action Row */}
         <div className="shop-price-row">
           <div className="shop-price-group">
-            <span className="shop-current-price">₹{price.toLocaleString('en-IN')}</span>
-            {originalPrice > price && (
-              <span className="shop-original-price">₹{originalPrice.toLocaleString('en-IN')}</span>
+            <span className="shop-current-price">{safePrice != null ? `₹${safePrice.toLocaleString('en-IN')}` : 'Check price'}</span>
+            {safeOriginal != null && safePrice != null && safeOriginal > safePrice && (
+              <span className="shop-original-price">₹{safeOriginal.toLocaleString('en-IN')}</span>
             )}
           </div>
 

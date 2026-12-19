@@ -38,8 +38,23 @@ async function runPhase2BTests() {
   // ── [1/6] ICE Configuration Endpoint ──────────────────────────────────────
   console.log('── [1/6] Dynamic WebRTC ICE Server Discovery ──');
 
-  await check('GET /api/v1/webrtc/ice-servers returns compliant STUN configuration', async () => {
-    const res = await fetch(`${SERVER_URL}/api/v1/webrtc/ice-servers`);
+  await check('GET /api/v1/webrtc/ice-servers requires auth and returns compliant STUN configuration', async () => {
+    // TURN credentials must never be issued unauthenticated (Phase 1 fix).
+    const unauthRes = await fetch(`${SERVER_URL}/api/v1/webrtc/ice-servers`);
+    assert.strictEqual(unauthRes.status, 401, 'Unauthenticated ICE request must be rejected');
+
+    const authRes = await fetch(`${SERVER_URL}/api/v1/auth/guest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'ICE Probe' })
+    });
+    const authData = await authRes.json();
+    const token = authData.accessToken || authData.token || authData.access_token;
+    assert.ok(token, 'Guest auth should issue a token for ICE probe');
+
+    const res = await fetch(`${SERVER_URL}/api/v1/webrtc/ice-servers`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.ok(Array.isArray(data.iceServers), 'Expected iceServers array');

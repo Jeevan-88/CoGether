@@ -3,7 +3,15 @@
  * GPU-accelerated Live Camera Merge Compositor for CoGether.
  * Composites multiple real-time body cutouts onto a single shared environment with
  * contact shadows, auto-framing, common baseline alignment, and smooth transitions.
+ *
+ * Wave 1 (Together Overlay): canonical seats + mirror-BOTH feeds +
+ * bounds-based crop / person-height normalisation / eye-line alignment via
+ * togetherLayout.js, so leaning toward your partner moves you toward them
+ * on BOTH screens. Falls back to the legacy full-frame baseline placement
+ * when segmentation bounds are missing or implausible.
  */
+
+import { assignSeats, orientationFor, computePlacement } from './togetherLayout.js';
 
 export class MergeCompositor {
   constructor(canvas, options = {}) {
@@ -41,7 +49,7 @@ export class MergeCompositor {
   /**
    * Register or update a participant layer
    */
-  updateParticipant(id, { video, maskCanvas, isLocal = false, name = 'Player', bounds = null, cameraEnabled = true }) {
+  updateParticipant(id, { video, maskCanvas, isLocal = false, name = 'Player', bounds = null, cameraEnabled = true, seatKey = null }) {
     let p = this.participants.get(id);
 
     if (!p) {
@@ -56,6 +64,12 @@ export class MergeCompositor {
         name,
         bounds,
         cameraEnabled,
+        // Stable cross-screen identity (username) for canonical seating;
+        // the local id is literally 'local' on every screen, so it cannot
+        // be used to agree who sits left/right.
+        seatKey: seatKey || name || id,
+        seat: 'center',
+        currentDest: null,
         // Positioning & animation states
         currentX: 0.5,
         targetX: 0.5,
@@ -76,6 +90,7 @@ export class MergeCompositor {
       p.isLocal = isLocal;
       p.bounds = bounds || p.bounds;
       p.cameraEnabled = cameraEnabled;
+      if (seatKey || name) p.seatKey = seatKey || name;
       p.targetOpacity = cameraEnabled ? 1.0 : 0.0;
     }
   }
@@ -100,7 +115,7 @@ export class MergeCompositor {
    */
   calculateSlotPositions(activeCount) {
     if (activeCount <= 1) return [0.5];
-    if (activeCount === 2) return [0.32, 0.68];
+    if (activeCount === 2) return [0.36, 0.64];
     if (activeCount === 3) return [0.22, 0.50, 0.78];
     if (activeCount === 4) return [0.15, 0.38, 0.62, 0.85];
 
@@ -161,6 +176,13 @@ export class MergeCompositor {
     const count = activeList.length;
     if (count === 0) return;
 
+    // Canonical order: identical on both screens (stable seatKey sort),
+    // never "me first" — otherwise each person sees themselves on the
+    // left and toward-partner gestures move the wrong way.
+    activeList.sort((a, b) => String(a.seatKey).localeCompare(String(b.seatKey)) || String(a.id).localeCompare(String(b.id)));
+    const seats = assignSeats(activeList.map((p) => p.seatKey));
+    activeList.forEach((p) => { p.seat = seats[p.seatKey] || 'center'; });
+
     // 3. Compute target positions
     const targetSlots = this.calculateSlotPositions(count);
 
@@ -184,7 +206,7 @@ export class MergeCompositor {
     // 4. Render Contact Shadows beneath each participant
     if (this.options.enableShadows) {
       activeList.forEach((p) => {
-        const cx = p.currentX * w;
+        const cx = p.currentDest ? p.currentDest.x + p.currentDest.width / 2 : p.currentX * w;
         const shadowY = h * 0.88;
         const shadowRx = (w / (count + 1)) * 0.45 * p.currentScale;
         const shadowRy = shadowRx * 0.22;
@@ -219,32 +241,83 @@ export class MergeCompositor {
       const cCtx = p.cutoutCtx;
       cCtx.clearRect(0, 0, vidW, vidH);
 
-      // Step A: Draw video frame into cutout buffer (mirrored if local)
+      // Mirror BOTH feeds (not just local): with canonical seats this is
+      // what makes leaning/kissing toward the partner land on both screens.
+      const mirrorX = orientationFor(p.seat).mirrorX;
+
+      // Step A: Draw video frame into cutout buffer (mirrored)
       cCtx.save();
-      if (p.isLocal) {
+      if (mirrorX) {
         cCtx.translate(vidW, 0);
         cCtx.scale(-1, 1);
       }
       cCtx.drawImage(v, 0, 0, vidW, vidH);
       cCtx.restore();
 
-      // Step B: Clip with refined alpha mask
+      // Step B: Clip with refined alpha mask (same mirroring)
       cCtx.save();
       cCtx.globalCompositeOperation = 'destination-in';
-      if (p.isLocal) {
+      if (mirrorX) {
         cCtx.translate(vidW, 0);
         cCtx.scale(-1, 1);
       }
       cCtx.drawImage(mask, 0, 0, vidW, vidH);
       cCtx.restore();
 
-      // Step C: Draw Cutout onto Main Scene Canvas
-      // Calculate drawing dimensions relative to scene height
-      const targetRenderHeight = h * 0.86 * p.currentScale;
-      const targetRenderWidth = (vidW / vidH) * targetRenderHeight;
+      // Step C: Place the cutout.
+      // Preferred: bounds-based crop + person-height normalisation +
+      // eye-line alignment (togetherLayout). Bounds arrive in mask-canvas
+      // coordinates; scale them into video space, and mirror them to
+      // match the mirrored cutout buffer above.
+      let placement = null;
+      const b = p.bounds;
+      if (b && b.detected && mask.width > 0 && mask.height > 0) {
+        const sx = vidW / mask.width;
+        const sy = vidH / mask.height;
+        const bw = (b.maxX - b.minX) * sx;
+        const bh = (b.maxY - b.minY) * sy;
+        // Plausibility gate: reject degenerate/full-frame bounds so a bad
+        // mask degrades to the legacy placement instead of a giant person.
+        if (bh > vidH * 0.12 && bh < vidH * 0.99 && bw > vidW * 0.04 && bw < vidW * 0.99) {
+          const bounds = mirrorX
+            ? { minX: vidW - b.maxX * sx, maxX: vidW - b.minX * sx, minY: b.minY * sy, maxY: b.maxY * sy }
+            : { minX: b.minX * sx, maxX: b.maxX * sx, minY: b.minY * sy, maxY: b.maxY * sy };
+          placement = computePlacement({
+            bounds, videoWidth: vidW, videoHeight: vidH,
+            stage: { width: w, height: h }, seat: p.seat,
+            opts: count > 2 ? { seatCenterRatio: p.currentX, targetPersonHeightRatio: 0.68 } : {},
+          });
+          // Cap width so a wide/close person cannot swallow the stage;
+          // shrink around the seat centre + eye line.
+          const maxW = w * (count > 2 ? 0.42 : 0.62);
+          if (placement.dest.width > maxW) {
+            const f = maxW / placement.dest.width;
+            placement.dest.x = placement.seatCenterX - (placement.seatCenterX - placement.dest.x) * f;
+            placement.dest.y = placement.eyeLineY - (placement.eyeLineY - placement.dest.y) * f;
+            placement.dest.width *= f;
+            placement.dest.height *= f;
+          }
+        }
+      }
 
-      const drawX = p.currentX * w - targetRenderWidth / 2;
-      const drawY = h * this.baselineYRatio - targetRenderHeight * 0.88;
+      let drawX, drawY, targetRenderWidth, targetRenderHeight;
+      if (placement) {
+        // Slow lerp (design tau ~400ms) so framing settles without
+        // cancelling the lean itself.
+        if (!p.currentDest) p.currentDest = { ...placement.dest };
+        for (const k of ['x', 'y', 'width', 'height']) {
+          p.currentDest[k] += (placement.dest[k] - p.currentDest[k]) * 0.08;
+        }
+        ({ x: drawX, y: drawY, width: targetRenderWidth, height: targetRenderHeight } = p.currentDest);
+      } else {
+        // Fallback: legacy full-frame baseline placement (still mirrored,
+        // still canonically seated).
+        p.currentDest = null;
+        targetRenderHeight = h * 0.86 * p.currentScale;
+        targetRenderWidth = (vidW / vidH) * targetRenderHeight;
+        drawX = p.currentX * w - targetRenderWidth / 2;
+        drawY = h * this.baselineYRatio - targetRenderHeight * 0.88;
+      }
 
       ctx.save();
       ctx.globalAlpha = Math.min(1.0, Math.max(0.0, p.opacity));
@@ -255,13 +328,18 @@ export class MergeCompositor {
         ctx.shadowBlur = 8;
       }
 
-      ctx.drawImage(p.cutoutCanvas, drawX, drawY, targetRenderWidth, targetRenderHeight);
+      if (placement) {
+        const c = placement.crop;
+        ctx.drawImage(p.cutoutCanvas, c.x, c.y, c.width, c.height, drawX, drawY, targetRenderWidth, targetRenderHeight);
+      } else {
+        ctx.drawImage(p.cutoutCanvas, drawX, drawY, targetRenderWidth, targetRenderHeight);
+      }
       ctx.restore();
 
       // Step D: Subtle Player Name Tag (Unobtrusive Barlow Typography)
       ctx.save();
       ctx.globalAlpha = p.opacity;
-      const tagX = p.currentX * w;
+      const tagX = p.currentDest ? p.currentDest.x + p.currentDest.width / 2 : p.currentX * w;
       const tagY = h * 0.93;
 
       ctx.fillStyle = 'rgba(14, 14, 19, 0.85)';

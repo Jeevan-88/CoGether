@@ -94,7 +94,10 @@ export default function ContentDetailsModal({
               {content.sourceType === 'YOUTUBE' && (
                 <span><strong>Official YouTube Embed:</strong> Broadcasted under YouTube Terms of Service via iframe embed API.</span>
               )}
-              {!isFreeOrYouTube && (
+              {content.sourceType === 'LICENSED' && (
+                <span><strong>Licensed title:</strong> CoWatch has no licensed free source for this title yet, so it cannot play in-room. Watch together using your own provider account, the CoGether Extension, or screen share.</span>
+              )}
+              {!isFreeOrYouTube && content.sourceType !== 'LICENSED' && (
                 <span><strong>DRM Protected Content:</strong> Requires active subscriber credentials on {content.providerName || 'the official provider'}.</span>
               )}
             </div>
@@ -132,6 +135,7 @@ export default function ContentDetailsModal({
                         providerName: 'YouTube',
                         sourceType: 'YOUTUBE',
                         playbackMode: 'YOUTUBE_PLAYER',
+                        playableInRoom: true,
                         videoStreamUrl: content.trailerUrl
                       })
                     }

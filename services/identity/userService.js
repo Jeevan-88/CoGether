@@ -1242,8 +1242,11 @@ class UserService {
       `UPDATE identity.users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
       [newHash, userId]
     );
+    // A password change must invalidate existing refresh sessions, or a
+    // stolen session survives the change indefinitely via rotation.
+    await revokeAllUserSessions(userId).catch(() => {});
 
-    return { success: true, message: 'Password updated successfully.' };
+    return { success: true, message: 'Password updated successfully. Please sign in again.' };
   }
 
   /**
@@ -1265,6 +1268,20 @@ class UserService {
   async enrollMfa(userId) {
     if (!userId) {
       return { success: false, error: 'UNAUTHORIZED' };
+    }
+    // Re-enrollment while MFA is enabled would overwrite the confirmed
+    // secret and delete recovery codes before confirmation (takeover /
+    // lockout with a stolen access token). Disable first (requires
+    // password or current code), then enroll again.
+    const existing = await db.query(
+      'SELECT mfa_enabled FROM identity.users WHERE id = $1 LIMIT 1', [userId]
+    );
+    if (existing.rows[0]?.mfa_enabled) {
+      return {
+        success: false,
+        error: 'MFA_ALREADY_ENABLED',
+        message: 'MFA is already enabled. Disable it with your password or current code before enrolling again.'
+      };
     }
 
     const emailRes = await db.query(
@@ -1513,6 +1530,9 @@ class UserService {
     }
 
     const { sub: googleSub, email: googleEmail, email_verified, name, picture } = verified.claims;
+    if (!email_verified) {
+      return { success: false, error: 'GOOGLE_EMAIL_NOT_VERIFIED' };
+    }
     const normalizedEmail = normalizeEmail(googleEmail);
 
     const client = await db.pool.connect();
@@ -1608,6 +1628,25 @@ class UserService {
       }
 
       await client.query('COMMIT');
+
+      // Google sign-in must not bypass MFA: accounts with MFA enabled get
+      // a challenge ticket, not a session, exactly like password login.
+      const mfaCheck = await db.query(
+        'SELECT mfa_enabled FROM identity.users WHERE id = $1 LIMIT 1', [userId]
+      );
+      if (mfaCheck.rows[0]?.mfa_enabled) {
+        const mfaTicket = signToken(
+          { sub: userId, email: normalizedEmail, type: 'mfa_challenge', emailVerified: true },
+          { expiresInSeconds: 300 }
+        );
+        return {
+          success: true,
+          mfaRequired: true,
+          mfaTicket,
+          isNewUser,
+          message: 'Two-factor authentication code required.'
+        };
+      }
 
       // Issue persistent session & access JWT
       const session = await createSession(userId, metadata);

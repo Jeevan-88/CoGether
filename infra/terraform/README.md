@@ -1,5 +1,7 @@
 # CoGether Infrastructure as Code (Terraform)
 
+> ⚠️ **AWS is not authorized for CoGether** (no AWS credits may be used). AWS deploy workflows are manual-confirmation-only and the Terraform/AWS docs below are retained as reference. Use a non-AWS stack (see Phase 1/2 audit reports).
+
 This directory contains production-ready Terraform definitions for provisioning CoGether infrastructure on AWS.
 
 ## Architecture

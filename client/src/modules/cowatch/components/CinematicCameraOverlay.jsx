@@ -137,7 +137,7 @@ export default function CinematicCameraOverlay({
 
     try {
       const segmenter = new SelfieSegmentation({
-        locateFile: (file) => `/mediapipe/selfie_segmentation/${file}`
+        locateFile: (file) => `/models/selfie_segmentation/${file}`
       });
 
       segmenter.setOptions({

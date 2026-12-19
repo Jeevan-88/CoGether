@@ -1,4 +1,5 @@
 import { MOVIE_CATALOG } from './movieCatalog.js';
+import { resolvePlayback, matchesSearch, normalizeTitle } from './cowatchPlayback.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useSocial } from '../../core/SocialContext.jsx';
@@ -49,7 +50,9 @@ const N = {
   paramountplus: 'Paramount+',
   bilibili: 'Bilibili',
   nbc: 'NBC',
-  primevideo: 'Prime Video'
+  primevideo: 'Prime Video',
+  archive: 'Archive.org',
+  licensed: 'Licensed'
 };
 
 const renderLogo = (k, size = 18) => {
@@ -72,8 +75,6 @@ const H = [
     x: 65,
     y: 30,
     poster: '/assets/cinema/aot_hero.jpg',
-    stream: 'https://www.youtube.com/watch?v=AHT772bRkMY',
-    ytId: 'AHT772bRkMY',
     platform: 'youtube',
     tag: 'Featured Anime Stream',
     synopsis: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth. Watch the complete feature-length anime movie directly.'
@@ -102,8 +103,6 @@ const H = [
     x: 75,
     y: 25,
     poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
-    stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU',
-    ytId: 'YvfWrC5prvU',
     platform: 'youtube',
     tag: 'Legendary Masterpiece',
     synopsis: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.'
@@ -126,10 +125,10 @@ const H = [
 
 // ── FOCUS CAROUSEL DATA (Verified Original Posters — High-Res & Crisp) ──
 const T = [
-  { t: 'Attack on Titan Part 1: Guren no Yumiya', y: '2014 · 1h 59m', r: '9.1', p: 'youtube', free: true, ytId: 'AHT772bRkMY', stream: 'https://www.youtube.com/watch?v=AHT772bRkMY', a: '#8a1e2b', b: '#2a1518', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg', desc: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to join the Scout Regiment to exterminate every Titan on Earth.' },
+  { t: 'Attack on Titan Part 1: Guren no Yumiya', y: '2014 · 1h 59m', r: '9.1', p: 'youtube', a: '#8a1e2b', b: '#2a1518', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg', desc: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to join the Scout Regiment to exterminate every Titan on Earth.' },
   { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', y: '2013 · 2h 10m', r: '8.7', p: 'youtube', free: true, language: 'Hindi', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', a: '#c97d28', b: '#2f1b40', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Biographical sports drama starring Farhan Akhtar — watch full Hindi movie free inside CoWatch.' },
   { t: 'Aditya 369 (4K Telugu Full Movie)', y: '1991 · 2h 17m', r: '8.8', p: 'youtube', free: true, language: 'Telugu', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', a: '#3d6fa0', b: '#1e2540', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Iconic Telugu time-travel sci-fi classic restored in 4K.' },
-  { t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'youtube', free: true, ytId: 'YvfWrC5prvU', stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU', a: '#c5222f', b: '#2d1630', poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg', desc: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.' },
+  { t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'youtube', a: '#c5222f', b: '#2d1630', poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg', desc: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.' },
   { t: 'Your Name.', y: '2016 · 1h 47m', r: '8.9', p: 'crunchyroll', trailerYtId: 'xU47nhruN-Q', a: '#e0536c', b: '#2f1525', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png', desc: 'Two strangers find themselves linked across time and distance. Watch official trailer or launch Crunchyroll Watch Together.' },
   { t: 'House on Haunted Hill', y: '1959 · 1h 15m', r: '8.1', p: 'tubi', free: true, stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', a: '#8d8a92', b: '#5a1228', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked in a haunted mansion.' },
   { t: 'His Girl Friday', y: '1940 · 1h 32m', r: '8.5', p: 'tubi', free: true, stream: 'https://archive.org/download/his_girl_friday/his_girl_friday.mp4', a: '#9a2a45', b: '#4a4a50', poster: '/assets/posters/his_girl_friday.jpg', desc: 'Howard Hawks classic comedy starring Cary Grant and Rosalind Russell.' },
@@ -217,8 +216,6 @@ const C = {
         free: true,
         language: 'Japanese',
         subCategory: 'Official Anime',
-        ytId: 'AHT772bRkMY',
-        stream: 'https://www.youtube.com/watch?v=AHT772bRkMY',
         poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg',
         desc: 'When the Colossal Titan shatters Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth.'
       },
@@ -230,8 +227,6 @@ const C = {
         free: true,
         language: 'Japanese',
         subCategory: 'Official Anime',
-        ytId: 'YvfWrC5prvU',
-        stream: 'https://www.youtube.com/watch?v=YvfWrC5prvU',
         poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
         desc: 'A secret military project endangers Neo-Tokyo in Katsuhiro Otomo cyberpunk landmark.'
       },
@@ -243,8 +238,6 @@ const C = {
         free: true,
         language: 'Hindi',
         subCategory: 'Official Anime',
-        ytId: 'qv9z4rp375U',
-        stream: 'https://www.youtube.com/watch?v=qv9z4rp375U',
         poster: 'https://i.ytimg.com/vi/qv9z4rp375U/hqdefault.jpg',
         desc: 'Prince Rama embarks on a sacred quest across ancient India in this Indo-Japanese anime epic.'
       },
@@ -532,6 +525,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   // Media Refs
   const videoRef = useRef(null);
+  const ytIframeRef = useRef(null);
+  const suppressSyncUntilRef = useRef(0); // ignore echoes of remote-applied play/pause/seek
+  const pendingSeekRef = useRef(null); // { currentTime, isPlaying } applied once player is ready
+  const announcedSourceRef = useRef(null); // source URL already announced to this room
   const screenStreamRef = useRef(null);
 
   // Fullscreen change listener
@@ -609,6 +606,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     return m ? m[1] : null;
   };
 
+  const emitSync = (payload) => {
+    if (Date.now() < suppressSyncUntilRef.current) return;
+    sendVideoSync?.(payload);
+  };
+
   // Stop all media
   const stopAllMedia = () => {
     if (videoRef.current) {
@@ -654,22 +656,21 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     // Optional camera
     initCamera();
 
-    // Stream playback
-    if (ytId) {
-      playUrl(`https://www.youtube.com/watch?v=${ytId}`);
-    } else if (defaultUrl) {
-      playUrl(defaultUrl);
-    } else {
-      const match = (MOVIE_CATALOG || []).find((m) => m.title.toLowerCase() === (title || '').toLowerCase());
-      if (match && match.mediaUrl) {
-        playUrl(match.mediaUrl);
-      } else if (title.includes('Attack on Titan')) {
-        playUrl('https://www.youtube.com/watch?v=AHT772bRkMY');
-      } else if (title === 'Night of the Living Dead') {
-        playUrl('https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4');
-      } else if (platform === 'youtube') {
-        playUrl('https://www.youtube.com/watch?v=AHT772bRkMY');
-      }
+    // Stream playback, rights-gated: a licensed catalog title never plays a
+    // stray upload, and a verified public-domain title always plays its
+    // canonical catalog URL. No source -> empty stage, never a wrong video.
+    announcedSourceRef.current = null;
+    const playback = resolvePlayback({ t: title, stream: defaultUrl, ytId });
+    if (playback.status === 'licensed') {
+      setChatMessages((prev) => [
+        ...prev,
+        { id: Date.now(), sender: 'sys', text: `${title} is a licensed title with no free in-room source yet. Use your own provider account, screen share, or paste a link you have rights to share.`, isSys: true }
+      ]);
+    } else if (playback.playableInRoom && playback.streamUrl) {
+      playUrl(playback.streamUrl);
+    } else if (ytId || defaultUrl) {
+      // Caller-supplied link for a non-catalog title (paste-link/trailer/live).
+      playUrl(ytId ? `https://www.youtube.com/watch?v=${ytId}` : defaultUrl);
     }
   };
 
@@ -703,11 +704,34 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     }
   };
 
-  // Sync incoming remote peer playback events
+  // Sync incoming remote peer playback events (native MP4 + YouTube embed)
   useEffect(() => {
     if (!isRoomOpen || !videoSyncPayload) return;
-    const { action, url, currentTime } = videoSyncPayload;
+    const { action, url, currentTime, isPlaying } = videoSyncPayload;
+    const ytCommand = (func, args = []) => {
+      ytIframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        'https://www.youtube.com'
+      );
+    };
+    const applyPosition = () => {
+      suppressSyncUntilRef.current = Date.now() + 900;
+      if (typeof currentTime !== 'number' || !Number.isFinite(currentTime)) return;
+      if (activeYouTubeId) {
+        ytCommand('seekTo', [currentTime, true]);
+        if (action === 'play' || (action === 'seek' && isPlaying)) ytCommand('playVideo');
+        if (action === 'pause' || (action === 'seek' && isPlaying === false)) ytCommand('pauseVideo');
+      } else if (videoRef.current) {
+        if (Math.abs((videoRef.current.currentTime || 0) - currentTime) > 1.8) {
+          videoRef.current.currentTime = currentTime;
+        }
+        if (action === 'play' || (action === 'seek' && isPlaying)) videoRef.current.play?.().catch(() => {});
+        if (action === 'pause' || (action === 'seek' && isPlaying === false)) videoRef.current.pause?.();
+      }
+    };
     if (action === 'load' && url) {
+      // Remember position: the new player may not be ready to seek yet.
+      pendingSeekRef.current = { currentTime: currentTime || 0, isPlaying: isPlaying !== false };
       const yId = getYouTubeId(url);
       if (yId) {
         setActiveStreamUrl(null);
@@ -716,14 +740,28 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         setActiveYouTubeId(null);
         setActiveStreamUrl(url);
       }
-    } else if (videoRef.current && typeof currentTime === 'number') {
-      if (Math.abs((videoRef.current.currentTime || 0) - currentTime) > 1.8) {
-        videoRef.current.currentTime = currentTime;
-      }
-      if (action === 'play') videoRef.current.play?.().catch(() => {});
-      if (action === 'pause') videoRef.current.pause?.();
+    } else if (action === 'play' || action === 'pause' || action === 'seek') {
+      applyPosition();
     }
-  }, [videoSyncPayload, isRoomOpen]);
+  }, [videoSyncPayload, isRoomOpen, activeYouTubeId]);
+
+  // The host's initial 'load' can fire before the socket joins the room;
+  // re-announce the current source once the peer connection is live so
+  // friends who join see the same video instead of an empty stage.
+  useEffect(() => {
+    if (!isRoomOpen || !rtcConnected) return;
+    const source = activeYouTubeId
+      ? `https://www.youtube.com/watch?v=${activeYouTubeId}`
+      : activeStreamUrl;
+    if (!source || announcedSourceRef.current === source) return;
+    announcedSourceRef.current = source;
+    sendVideoSync?.({
+      action: 'load',
+      url: source,
+      currentTime: videoRef.current?.currentTime || 0,
+      isPlaying: videoRef.current ? !videoRef.current.paused : true
+    });
+  }, [isRoomOpen, rtcConnected, activeStreamUrl, activeYouTubeId]);
 
   // Append real remote WebRTC peer chat messages
   useEffect(() => {
@@ -755,14 +793,14 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     const yId = getYouTubeId(u);
     if (yId) {
       setActiveYouTubeId(yId);
-      if (shouldSync) sendVideoSync?.({ action: 'load', url: u, currentTime: 0, isPlaying: true });
+      if (shouldSync) emitSync({ action: 'load', url: u, currentTime: 0, isPlaying: true });
       setChatMessages((prev) => [
         ...prev,
         { id: Date.now(), sender: 'sys', text: `${displayName} started YouTube playback`, isSys: true }
       ]);
     } else if (/^https?:\/\/\S+\.(mp4|webm|m3u8)/i.test(u) || u.startsWith('blob:')) {
       setActiveStreamUrl(u);
-      if (shouldSync) sendVideoSync?.({ action: 'load', url: u, currentTime: 0, isPlaying: true });
+      if (shouldSync) emitSync({ action: 'load', url: u, currentTime: 0, isPlaying: true });
       setChatMessages((prev) => [
         ...prev,
         { id: Date.now(), sender: 'sys', text: `${displayName} started video stream`, isSys: true }
@@ -847,7 +885,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   // Normalize live discovery items merged with local curated catalog
   const liveDiscoveryByCategory = useMemo(() => {
     const liveItems = discoveryData?.items || [];
-    const mapped = liveItems.map((it) => ({
+    const mapped = liveItems.filter((it) => it && it.title).map((it) => ({
       t: it.title,
       p: it.providerKey || (it.sourceType === 'YOUTUBE' ? 'youtube' : it.sourceType === 'PUBLIC_DOMAIN' ? 'tubi' : 'crunchyroll'),
       y: `${it.year ? `${it.year} · ` : ''}${it.runtime || it.language || ''}`.trim(),
@@ -867,48 +905,68 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     return mapped;
   }, [discoveryData]);
 
-  // Active Category Items with SubCategory, Language, Search & Platform filtering
+  // Active Category Items with SubCategory, Language, Search & Platform filtering.
+  // Typing a name searches ALL categories plus the canonical 40-title catalog
+  // (so every movie is findable by name), case/diacritic-insensitive, partial
+  // and multi-word; other filters still apply.
   const categoryItems = useMemo(() => {
-    const fallbackRaw = C[activeCategory]?.items || [];
-    let raw = fallbackRaw;
-
-    if (liveDiscoveryByCategory.length > 0) {
-      const catLower = (activeCategory || '').toLowerCase();
-      const matched = liveDiscoveryByCategory.filter((it) => {
-        if (catLower === 'movies') return it.category === 'Free Movies' || it.category === 'Movies';
-        if (catLower === 'youtube') return Boolean(it.ytId) || it.category === 'YouTube';
-        return (it.category || '').toLowerCase() === catLower;
+    const searching = Boolean(searchTerm.trim());
+    let raw;
+    if (searching) {
+      const catalogItems = (MOVIE_CATALOG || []).map((m) => ({
+        t: m.title,
+        p: m.playableStatus === 'verified_playable' ? 'archive' : 'licensed',
+        y: `${m.year || ''} · ${m.runtime || ''}`.trim(),
+        r: '',
+        free: m.playableStatus === 'verified_playable',
+        language: m.language || 'English',
+        subCategory: (m.genres || [])[2] || 'All',
+        stream: m.mediaUrl || null,
+        poster: m.posterUrl,
+        desc: m.synopsis
+      }));
+      const pool = [
+        ...Object.values(C).flatMap((cat) => cat.items || []),
+        ...liveDiscoveryByCategory,
+        ...catalogItems
+      ];
+      const seen = new Set();
+      raw = pool.filter((item) => {
+        const key = normalizeTitle(item.t);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return matchesSearch(item, searchTerm, N[item.p] || '');
       });
-      if (matched.length > 0) {
-        const seenTitles = new Set(matched.map((m) => (m.t || '').toLowerCase()));
-        raw = [...matched, ...fallbackRaw.filter((f) => !seenTitles.has((f.t || '').toLowerCase()))];
+    } else {
+      const fallbackRaw = C[activeCategory]?.items || [];
+      raw = fallbackRaw;
+      if (liveDiscoveryByCategory.length > 0) {
+        const catLower = (activeCategory || '').toLowerCase();
+        const matched = liveDiscoveryByCategory.filter((it) => {
+          if (catLower === 'movies') return it.category === 'Free Movies' || it.category === 'Movies';
+          if (catLower === 'youtube') return Boolean(it.ytId) || it.category === 'YouTube';
+          return (it.category || '').toLowerCase() === catLower;
+        });
+        if (matched.length > 0) {
+          const seenTitles = new Set(matched.map((m) => (m.t || '').toLowerCase()));
+          raw = [...matched, ...fallbackRaw.filter((f) => !seenTitles.has((f.t || '').toLowerCase()))];
+        }
+      }
+      if (selectedSubCategory && selectedSubCategory !== 'All') {
+        const subLower = selectedSubCategory.toLowerCase();
+        raw = raw.filter(
+          (x) =>
+            (x.subCategory || '').toLowerCase() === subLower ||
+            (x.genre || '').toLowerCase() === subLower
+        );
       }
     }
-
     if (selectedPlatform) {
       raw = raw.filter((x) => x.p === selectedPlatform);
-    }
-    if (selectedSubCategory && selectedSubCategory !== 'All') {
-      const subLower = selectedSubCategory.toLowerCase();
-      raw = raw.filter(
-        (x) =>
-          (x.subCategory || '').toLowerCase() === subLower ||
-          (x.genre || '').toLowerCase() === subLower
-      );
     }
     if (selectedLanguage && selectedLanguage !== 'All Languages') {
       const langLower = selectedLanguage.toLowerCase();
       raw = raw.filter((x) => (x.language || 'English').toLowerCase().includes(langLower));
-    }
-    if (searchTerm.trim()) {
-      const query = searchTerm.toLowerCase();
-      raw = raw.filter(
-        (x) =>
-          x.t.toLowerCase().includes(query) ||
-          (N[x.p] || '').toLowerCase().includes(query) ||
-          (x.language || '').toLowerCase().includes(query) ||
-          (x.subCategory || '').toLowerCase().includes(query)
-      );
     }
     return raw;
   }, [activeCategory, liveDiscoveryByCategory, selectedPlatform, selectedSubCategory, selectedLanguage, searchTerm]);
@@ -925,8 +983,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   // Handle Card Click
   const handleCardClick = (item, push = true) => {
-    const isFree = item.free || item.p === 'tubi' || Boolean(item.stream) || Boolean(item.ytId);
-    const isYt = item.p === 'youtube' || Boolean(item.ytId) || (item.stream && item.stream.includes('youtube'));
+    const playback = resolvePlayback(item);
+    const isLicensed = playback.status === 'licensed';
 
     const contentObj = {
       title: item.t,
@@ -936,18 +994,29 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       genre: item.subCategory || item.genre || activeCategory,
       poster: item.poster,
       backdrop: item.backdrop || item.poster,
-      providerName: N[item.p] || item.p,
-      sourceType: isYt ? 'YOUTUBE' : isFree ? 'PUBLIC_DOMAIN' : 'EXTERNAL_PROVIDER',
-      playbackMode: isYt ? 'YOUTUBE_PLAYER' : isFree ? 'NATIVE_PLAYER' : 'EXTERNAL_PROVIDER',
-      videoStreamUrl: item.stream || (item.ytId ? `https://www.youtube.com/watch?v=${item.ytId}` : null),
+      providerName: isLicensed ? 'Licensed title' : N[item.p] || item.p,
+      sourceType: isLicensed
+        ? 'LICENSED'
+        : playback.status === 'verified'
+          ? 'PUBLIC_DOMAIN'
+          : playback.status === 'youtube'
+            ? 'YOUTUBE'
+            : 'EXTERNAL_PROVIDER',
+      playbackMode: playback.playableInRoom
+        ? playback.status === 'youtube'
+          ? 'YOUTUBE_PLAYER'
+          : 'NATIVE_PLAYER'
+        : 'EXTERNAL_PROVIDER',
+      playableInRoom: playback.playableInRoom,
+      rightsLabel: playback.label,
+      // Licensed titles expose no in-room stream, whatever the row carried.
+      videoStreamUrl: playback.playableInRoom ? playback.streamUrl : null,
       trailerYtId: item.trailerYtId || null,
       trailerUrl: item.trailerYtId ? `https://www.youtube.com/watch?v=${item.trailerYtId}` : (item.trailerUrl || null),
       description: item.desc || `${item.t}${item.attribution ? ` · ${item.attribution}` : ''}`,
-      externalUrl: isFree
-        ? (item.stream || `https://www.youtube.com/watch?v=${item.ytId}`)
-        : isYt
-          ? `https://www.youtube.com/watch?v=${item.ytId}`
-          : getPlatformOfficialUrl(item.p, item.t)
+      externalUrl: playback.playableInRoom
+        ? playback.streamUrl
+        : getPlatformOfficialUrl(item.p === 'licensed' ? 'youtube' : item.p, item.t)
     };
 
     setSelectedDetailsContent(contentObj);
@@ -959,10 +1028,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   // Handle Card Play / Watch Together Trigger
   const handleWatchTogetherAction = (content) => {
     const isFree =
-      content.sourceType === 'PUBLIC_DOMAIN' ||
-      content.sourceType === 'OPEN_LICENSE' ||
-      content.playbackMode === 'NATIVE_PLAYER' ||
-      content.sourceType === 'YOUTUBE';
+      content.playableInRoom !== false &&
+      content.sourceType !== 'LICENSED' &&
+      (content.sourceType === 'PUBLIC_DOMAIN' ||
+        content.sourceType === 'OPEN_LICENSE' ||
+        content.playbackMode === 'NATIVE_PLAYER' ||
+        content.sourceType === 'YOUTUBE');
 
     if (isFree) {
       openRoom(content.title, content.providerName?.toLowerCase(), content.videoStreamUrl);
@@ -1330,9 +1401,9 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <i />
           <span>Night of the Living Dead</span>
         </a>
-        <a onClick={() => openRoom('Akira Anime Feature', 'youtube', null, 'YvfWrC5prvU')}>
+        <a onClick={() => handleCardClick({ t: 'Akira', p: 'youtube', y: '1988 · 2h 04m', language: 'Japanese', subCategory: 'Official Anime', desc: 'Licensed anime feature — no free in-room source yet. Watch with your own provider account or screen share.' })}>
           <i />
-          <span>Akira Anime Live</span>
+          <span>Akira (licensed)</span>
         </a>
         <a onClick={() => openRoom('Synthwave 24/7 Live', 'youtube', null, '4xDzrJKXOOY')}>
           <i />
@@ -1435,6 +1506,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         >
           {H.map((h, i) => {
             const isOn = i === heroIndex;
+            const heroPlayback = resolvePlayback(h);
+            const heroClick = () =>
+              heroPlayback.playableInRoom
+                ? openRoom(h.t, h.platform || (h.ytId ? 'youtube' : null), heroPlayback.streamUrl, heroPlayback.ytId)
+                : handleCardClick({ ...h, p: h.platform || 'youtube', language: 'Japanese', subCategory: 'Official Anime', desc: h.synopsis });
             return (
               <div key={h.t} className={`cw-slide ${isOn ? 'on' : ''}`}>
                 <div
@@ -1454,22 +1530,16 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                   )}
                 </div>
                 <div className="cw-cap">
-                  <span className="cw-tag">● {h.tag || "Free Stream"}</span>
+                  <span className="cw-tag">● {heroPlayback.playableInRoom ? h.tag || "Free Stream" : heroPlayback.label}</span>
                   <h1>{h.t}</h1>
                   <div className="cw-meta">
                     {h.m} <b>★★★★★</b>
                   </div>
                   <div className="cw-acts">
-                    <button
-                      className="cw-btn"
-                      onClick={() => openRoom(h.t, h.platform || (h.ytId ? 'youtube' : null), h.stream, h.ytId)}
-                    >
-                      ▶ Watch free
+                    <button className="cw-btn" onClick={heroClick}>
+                      {heroPlayback.playableInRoom ? '▶ Watch free' : 'Licensed — details'}
                     </button>
-                    <button
-                      className="cw-btn ghost"
-                      onClick={() => openRoom(h.t, h.platform || (h.ytId ? 'youtube' : null), h.stream, h.ytId)}
-                    >
+                    <button className="cw-btn ghost" onClick={heroClick}>
                       Watch together
                     </button>
                   </div>
@@ -1722,7 +1792,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                     </div>
                     <div className="cw-tt">
                       <b>{title}</b>
-                      <span>{item.language ? `${item.language} · ` : ''}{N[plat] || plat}</span>
+                      <span>{item.language ? `${item.language} · ` : ''}{N[plat] || plat} · {resolvePlayback(item).label}</span>
                     </div>
                   </div>
                 );
@@ -1834,7 +1904,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                     </div>
                     <div className="cw-tt">
                       <b>{item.t}</b>
-                      <span>{item.language ? `${item.language} · ` : ''}{item.y || 'YouTube'}</span>
+                      <span>{item.language ? `${item.language} · ` : ''}{item.y || 'YouTube'} · {resolvePlayback(item).label}</span>
                     </div>
                   </div>
                 );
@@ -2038,15 +2108,41 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
               playsInline
               autoPlay
               src={activeStreamUrl || undefined}
-              onPlay={() => sendVideoSync?.({ action: 'play', currentTime: videoRef.current?.currentTime || 0, isPlaying: true })}
-              onPause={() => sendVideoSync?.({ action: 'pause', currentTime: videoRef.current?.currentTime || 0, isPlaying: false })}
-              onSeeked={() => sendVideoSync?.({ action: 'seek', currentTime: videoRef.current?.currentTime || 0, isPlaying: !videoRef.current?.paused })}
+              onLoadedMetadata={() => {
+                const pending = pendingSeekRef.current;
+                if (pending && videoRef.current) {
+                  pendingSeekRef.current = null;
+                  suppressSyncUntilRef.current = Date.now() + 900;
+                  if (pending.currentTime > 1.8) videoRef.current.currentTime = pending.currentTime;
+                  if (pending.isPlaying) videoRef.current.play?.().catch(() => {});
+                  else videoRef.current.pause?.();
+                }
+              }}
+              onPlay={() => emitSync({ action: 'play', currentTime: videoRef.current?.currentTime || 0, isPlaying: true })}
+              onPause={() => emitSync({ action: 'pause', currentTime: videoRef.current?.currentTime || 0, isPlaying: false })}
+              onSeeked={() => emitSync({ action: 'seek', currentTime: videoRef.current?.currentTime || 0, isPlaying: !videoRef.current?.paused })}
               style={{ display: activeStreamUrl || isScreenSharing ? 'block' : 'none' }}
             />
 
             {/* YouTube Player */}
             {activeYouTubeId && (
               <iframe
+                ref={ytIframeRef}
+                onLoad={() => {
+                  const pending = pendingSeekRef.current;
+                  if (!pending) return;
+                  pendingSeekRef.current = null;
+                  const cmd = (func, args = []) =>
+                    ytIframeRef.current?.contentWindow?.postMessage(
+                      JSON.stringify({ event: 'command', func, args }),
+                      'https://www.youtube.com'
+                    );
+                  // Give the embed a moment to initialise its API listener.
+                  setTimeout(() => {
+                    if (pending.currentTime > 1.8) cmd('seekTo', [pending.currentTime, true]);
+                    cmd(pending.isPlaying ? 'playVideo' : 'pauseVideo');
+                  }, 600);
+                }}
                 id="yt"
                 title="YouTube Video"
                 src={`https://www.youtube.com/embed/${activeYouTubeId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${playerLang !== 'off' ? `&cc_load_policy=1&cc_lang_pref=${playerLang}&hl=${playerLang}` : ''}`}
@@ -2272,6 +2368,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             navigateBackSafe({ tab: 'cinemaHub', category: activeCategory, platform: selectedPlatform });
           }}
         onPlayDirect={(c) => {
+          if (c.playableInRoom === false || c.sourceType === 'LICENSED') {
+            handleWatchTogetherAction(c);
+            return;
+          }
           openRoom(c.title, c.providerName?.toLowerCase(), c.videoStreamUrl);
         }}
         onWatchTogether={(c) => {

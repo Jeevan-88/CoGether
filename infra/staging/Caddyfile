@@ -1,0 +1,29 @@
+# CoGether staging API ingress. Caddy provisions Let's Encrypt HTTPS
+# automatically once DNS for {$API_DOMAIN} points at the instance.
+# WebSocket upgrade (Socket.IO) is proxied transparently.
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Staging must never be indexed.
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	reverse_proxy server:3001 {
+		# Long-lived Socket.IO/WebRTC signaling connections.
+		flush_interval -1
+		transport http {
+			read_timeout 0
+			write_timeout 0
+		}
+	}
+
+	# Bounded access logs (disk/cost guard).
+	log {
+		output file /data/access.log {
+			roll_size 10mb
+			roll_keep 3
+		}
+	}
+}

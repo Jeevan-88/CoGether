@@ -168,7 +168,13 @@ export default function MergedCameraStage({
   useEffect(() => {
     if (status !== 'ready') return;
 
+    let segmentationRunning = false;
     const runSegmentation = async () => {
+      // Skip ticks while the previous pass is still inferring; queuing
+      // stale frames only adds latency (segmenter queue is the backstop).
+      if (segmentationRunning) return;
+      segmentationRunning = true;
+      try {
       if (!isTabVisibleRef.current) return;
       const segmenter = segmenterRef.current;
       const compositor = compositorRef.current;
@@ -189,6 +195,9 @@ export default function MergedCameraStage({
                 maskCanvas: smoothedMask,
                 isLocal: true,
                 name: currentUsername,
+                // Canonical seat identity: same username the partner sees
+                // for us, so both screens agree who sits left/right.
+                seatKey: currentUsername,
                 bounds: rawResult.bounds,
                 cameraEnabled: true
               });
@@ -217,6 +226,7 @@ export default function MergedCameraStage({
                   maskCanvas: smoothedMask,
                   isLocal: false,
                   name: peer.username || 'Friend',
+                  seatKey: peer.username || id,
                   bounds: rawResult.bounds,
                   cameraEnabled: true
                 });
@@ -228,6 +238,9 @@ export default function MergedCameraStage({
         } else {
           compositor.removeParticipant(id);
         }
+      }
+      } finally {
+        segmentationRunning = false;
       }
     };
 
@@ -255,6 +268,30 @@ export default function MergedCameraStage({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
+  }, []);
+
+  // 8b. Size the compositor canvas to the panel x devicePixelRatio
+  // (capped 1280x720) instead of fixed 640x360 upscaled = soft people.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      if (!cw || !ch) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = Math.min(dpr, 1280 / cw, 720 / ch);
+      const w = Math.max(320, Math.round(cw * scale));
+      const h = Math.max(180, Math.round(ch * scale));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(canvas);
+    return () => ro.disconnect();
   }, []);
 
   // 9. Custom Background File Upload Handler

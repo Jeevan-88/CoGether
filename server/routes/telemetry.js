@@ -29,7 +29,7 @@ function sanitizePayload(obj, depth = 0) {
 }
 
 function getClientIp(req) {
-  return String(req.headers['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
+  return String(req.ip || 'unknown');
 }
 
 router.post('/analytics', async (req, res) => {

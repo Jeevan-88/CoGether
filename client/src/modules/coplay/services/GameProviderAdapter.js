@@ -100,11 +100,14 @@ export class CoGetherOpenSourceProvider extends GameProviderAdapter {
       iframe.title = this.game.title;
       iframe.className = 'game-embedded-viewport-frame';
 
-      // Necessary sandbox permissions for local first-party games
-      // First-party games loaded from /games/ run on same origin to allow ES modules and GLB assets.
-      if (this.game.isThirdPartyExternal || (this.game.launchUrl && this.game.launchUrl.startsWith('http'))) {
-        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-      }
+      // Always sandbox. External games get scripts only (opaque origin):
+      // allow-scripts + allow-same-origin together would let them escape.
+      // First-party /games/ titles keep same-origin (ES modules, GLB assets,
+      // score postMessage) but are still sandboxed against navigation/popups.
+      const isExternal = this.game.isThirdPartyExternal || (this.game.launchUrl && /^https?:\/\//i.test(this.game.launchUrl));
+      iframe.setAttribute('sandbox', isExternal
+        ? 'allow-scripts allow-fullscreen'
+        : 'allow-scripts allow-same-origin allow-fullscreen');
       iframe.setAttribute('allow', 'fullscreen; gamepad; accelerometer; gyroscope');
       iframe.setAttribute('allowFullScreen', 'true');
       iframe.setAttribute('tabindex', '0');

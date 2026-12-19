@@ -196,6 +196,16 @@ class GameRepository {
   async syncCatalogFromFeed(feedUrl = 'https://gamemonetize.com/feed.php?format=0') {
     await this.seedAuthoritativeGames();
 
+    // In simulated/local mode there is no PostgreSQL table to persist an
+    // external feed into. Serve the verified local catalog instead of
+    // depending on a third-party feed at startup or returning an empty list.
+    if (db.isSimulated) {
+      this._fallbackCache = VERIFIED_LOCAL_GAMES;
+      this._lastFetchTime = Date.now();
+      logger.info('Simulated database mode: using verified local game catalog');
+      return VERIFIED_LOCAL_GAMES;
+    }
+
     logger.info('Fetching live game catalog from feed for PostgreSQL persistence...');
     try {
       const res = await fetch(feedUrl);
@@ -263,6 +273,61 @@ class GameRepository {
     }
   }
 
+  _getFallbackGames({ category, search, limit = 100, offset = 0, verifiedOnly = false } = {}) {
+    const lim = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
+    const off = Math.max(parseInt(offset, 10) || 0, 0);
+    const isVerifiedOnly = verifiedOnly === true || verifiedOnly === 'true';
+    let games = VERIFIED_LOCAL_GAMES.map((game) => ({
+      ...game,
+      thumbnail: game.thumb_url,
+      thumb: game.thumb_url,
+      url: game.game_url,
+      isMultiplayer: game.is_multiplayer,
+      gameMode: game.game_mode,
+      launchType: game.launch_type,
+      licenseStatus: game.license_status,
+      distributionStatus: game.distribution_status,
+      maxPlayers: game.max_players,
+      sourceRepository: game.source_repository,
+      providerGameId: game.provider_game_id,
+      launchUrl: game.launch_url,
+      fullscreenSupported: game.fullscreen_supported,
+      cameraSupported: game.camera_supported,
+      supportsChallenge: game.supports_challenge,
+      supportsLocalMultiplayer: game.supports_local_multiplayer,
+      supportsOnlineMultiplayer: game.supports_online_multiplayer,
+      supportsScoreTelemetry: game.supports_score_telemetry
+    }));
+
+    if (isVerifiedOnly) {
+      games = games.filter((game) => game.licenseStatus === 'LICENSE_VERIFIED');
+    }
+    if (category && category !== 'all') {
+      if (category === 'multiplayer' || category === '2-player') {
+        games = games.filter((game) => game.isMultiplayer || game.supportsLocalMultiplayer || game.supportsOnlineMultiplayer);
+      } else if (category === 'solo') {
+        games = games.filter((game) => !game.isMultiplayer);
+      } else {
+        const needle = String(category).toLowerCase();
+        games = games.filter((game) => String(game.category).toLowerCase().includes(needle));
+      }
+    }
+    if (search) {
+      const needle = String(search).toLowerCase();
+      games = games.filter((game) =>
+        game.title.toLowerCase().includes(needle) ||
+        String(game.instructions || '').toLowerCase().includes(needle)
+      );
+    }
+
+    return {
+      total: games.length,
+      limit: lim,
+      offset: off,
+      games: games.slice(off, off + lim)
+    };
+  }
+
   /**
    * Retrieves paginated, filtered game list from PostgreSQL.
    * Prioritizes LICENSE_VERIFIED games at the top of results.
@@ -272,6 +337,11 @@ class GameRepository {
     const off = Math.max(parseInt(offset, 10) || 0, 0);
 
     const isVerifiedOnly = verifiedOnly === true || verifiedOnly === 'true';
+
+    if (db.isSimulated) {
+      return this._getFallbackGames({ category, search, limit, offset, verifiedOnly });
+    }
+
     const cacheKey = `coplay:games:cat_${category || 'all'}:q_${search || 'none'}:v_${isVerifiedOnly}:l_${lim}:o_${off}`;
 
     // 1. Check Redis Cache
@@ -370,12 +440,7 @@ class GameRepository {
       return result;
     } catch (err) {
       logger.warn('PostgreSQL game query failed', { error: err.message });
-      return {
-        total: VERIFIED_LOCAL_GAMES.length,
-        limit: lim,
-        offset: off,
-        games: VERIFIED_LOCAL_GAMES
-      };
+      return this._getFallbackGames({ category, search, limit, offset, verifiedOnly });
     }
   }
 

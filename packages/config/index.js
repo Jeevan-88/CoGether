@@ -23,6 +23,8 @@ function loadConfig(env = process.env) {
       throw new Error('FATAL: JWT_SECRET environment variable is required in production/staging');
     }
     jwtSecret = 'cogether-dev-fallback-secret-never-use-in-production-32bytes-min!';
+  } else if (isProdOrStaging && Buffer.byteLength(jwtSecret, 'utf8') < 32) {
+    throw new Error('FATAL: JWT_SECRET must be at least 32 bytes in production/staging');
   }
 
   let otpHmacKey = env.OTP_HMAC_KEY || env.OTP_SECRET;
@@ -31,6 +33,8 @@ function loadConfig(env = process.env) {
       throw new Error('FATAL: OTP_HMAC_KEY (or OTP_SECRET) environment variable is required in production/staging');
     }
     otpHmacKey = 'cogether-dev-otp-hmac-key-never-use-in-production-32bytes!';
+  } else if (isProdOrStaging && Buffer.byteLength(otpHmacKey, 'utf8') < 32) {
+    throw new Error('FATAL: OTP_HMAC_KEY (or OTP_SECRET) must be at least 32 bytes in production/staging');
   }
 
   let mfaEncryptionKey = env.MFA_ENCRYPTION_KEY;
@@ -39,6 +43,8 @@ function loadConfig(env = process.env) {
       throw new Error('FATAL: MFA_ENCRYPTION_KEY environment variable is required in production/staging');
     }
     mfaEncryptionKey = 'cogether-dev-mfa-aes256-key-32b-min!!'; // Exactly 32 bytes
+  } else if (isProdOrStaging && Buffer.byteLength(mfaEncryptionKey, 'utf8') !== 32) {
+    throw new Error('FATAL: MFA_ENCRYPTION_KEY must be exactly 32 bytes in production/staging');
   }
 
   let defaultHost = '127.0.0.1';
@@ -137,6 +143,11 @@ function loadConfig(env = process.env) {
     database: {
       url: databaseUrl,
       ssl: env.DATABASE_SSL === 'true',
+      // Verify the DB server certificate by default. Only set
+      // DATABASE_SSL_REJECT_UNAUTHORIZED=false for a provider whose CA you
+      // cannot supply via DATABASE_SSL_CA (accepts MITM risk knowingly).
+      sslRejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
+      sslCa: env.DATABASE_SSL_CA ? env.DATABASE_SSL_CA.replace(/\\n/g, '\n') : null,
       poolMax: parseInt(env.DATABASE_POOL_MAX || '20', 10),
       poolIdleTimeoutMs: parseInt(env.DATABASE_IDLE_TIMEOUT_MS || '30000', 10)
     },
@@ -145,7 +156,9 @@ function loadConfig(env = process.env) {
       enabled: env.REDIS_ENABLED !== 'false'
     },
     storage: {
-      provider: env.STORAGE_PROVIDER || (env.S3_BUCKET ? 's3' : 'local'),
+      // Explicit opt-in only: the mere presence of S3_BUCKET (e.g. copied
+      // from .env.example) must never flip storage to a cloud provider.
+      provider: (env.STORAGE_PROVIDER || 'local').toLowerCase(),
       s3: {
         bucket: env.S3_BUCKET || null,
         region: env.S3_REGION || 'us-east-1',

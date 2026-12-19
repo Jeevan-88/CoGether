@@ -8,7 +8,13 @@ const crypto = require('crypto');
 const { getConfig } = require('../config');
 
 function generateOAuthState() {
-  return crypto.randomBytes(16).toString('hex');
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function generatePkcePair() {
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+  return { codeVerifier, codeChallenge };
 }
 
 function getGoogleAuthUrl(state = null) {
@@ -25,12 +31,17 @@ function getGoogleAuthUrl(state = null) {
   }
 
   const oauthState = state || generateOAuthState();
+  const nonce = crypto.randomBytes(32).toString('hex');
+  const { codeVerifier, codeChallenge } = generatePkcePair();
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: 'openid email profile',
     state: oauthState,
+    nonce,
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
     access_type: 'offline',
     prompt: 'select_account'
   });
@@ -38,6 +49,8 @@ function getGoogleAuthUrl(state = null) {
   return {
     configured: true,
     state: oauthState,
+    nonce,
+    codeVerifier,
     url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
   };
 }
@@ -47,8 +60,12 @@ async function verifyGoogleIdToken(idToken) {
     return { valid: false, error: 'ID_TOKEN_REQUIRED' };
   }
 
-  // Support local test tokens for integration testing
+  // Test tokens are unsigned and forgeable: accept ONLY under NODE_ENV=test.
+  // Previously accepted in every environment, allowing Google impersonation.
   if (idToken.startsWith('test_google_token_')) {
+    if (process.env.NODE_ENV !== 'test') {
+      return { valid: false, error: 'TEST_TOKENS_DISABLED' };
+    }
     try {
       const payloadBase64 = idToken.replace('test_google_token_', '');
       const parsed = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
@@ -79,6 +96,12 @@ async function verifyGoogleIdToken(idToken) {
     if (config.auth.google.clientId && data.aud !== config.auth.google.clientId) {
       return { valid: false, error: 'TOKEN_AUDIENCE_MISMATCH' };
     }
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(data.iss)) {
+      return { valid: false, error: 'TOKEN_ISSUER_MISMATCH' };
+    }
+    if (!data.exp || Number(data.exp) * 1000 <= Date.now()) {
+      return { valid: false, error: 'TOKEN_EXPIRED' };
+    }
 
     return {
       valid: true,
@@ -95,7 +118,7 @@ async function verifyGoogleIdToken(idToken) {
   }
 }
 
-async function exchangeCodeForTokens(code) {
+async function exchangeCodeForTokens(code, codeVerifier = null) {
   const config = getConfig();
   const { clientId, clientSecret, redirectUri } = config.auth.google;
 
@@ -112,7 +135,8 @@ async function exchangeCodeForTokens(code) {
         client_id: clientId,
         client_secret: clientSecret,
         redirect_uri: redirectUri,
-        grant_type: 'authorization_code'
+        grant_type: 'authorization_code',
+        ...(codeVerifier ? { code_verifier: codeVerifier } : {})
       })
     });
 
@@ -130,6 +154,7 @@ async function exchangeCodeForTokens(code) {
 
 module.exports = {
   generateOAuthState,
+  generatePkcePair,
   getGoogleAuthUrl,
   verifyGoogleIdToken,
   exchangeCodeForTokens

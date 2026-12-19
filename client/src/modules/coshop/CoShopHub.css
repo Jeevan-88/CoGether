@@ -2973,3 +2973,45 @@
   color: var(--color-muted-gray);
   margin: 0;
 }
+
+/* ── Original CategoryArt3D icons (replace copied poster/WebM artwork) ── */
+.coshop-category-art { display: block; pointer-events: none; }
+.coshop-pill-rest-art {
+  width: 58px; height: 58px;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.18));
+  animation: coshopArtFloat 4s ease-in-out infinite;
+}
+.coshop-pill-pop-art {
+  position: absolute; top: 50%; left: 50%;
+  width: 68px; height: 68px; margin: -34px 0 0 -34px;
+  opacity: 0; transform: translateY(4px) scale(1.05) rotate(-3deg);
+  transition: transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s ease;
+  filter: drop-shadow(0 10px 16px rgba(0,0,0,.24)); z-index: 10;
+}
+.coshop-plain-pill:hover .coshop-pill-pop-art,
+.coshop-plain-pill:focus-visible .coshop-pill-pop-art {
+  opacity: 1; transform: translateY(-4px) scale(1.45) rotate(3deg);
+}
+@keyframes coshopArtFloat {
+  0%,100% { transform: translateY(-1px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+.coshop-cat-art-svg {
+  position: absolute; right: 6px; bottom: 2px;
+  width: 92%; height: 92%;
+  filter: drop-shadow(0 8px 16px rgba(0,0,0,.22));
+  transition: transform .26s cubic-bezier(.25,.1,.25,1);
+}
+.coshop-cat-grid-card:hover .coshop-cat-art-svg { transform: rotate(-3deg) scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .coshop-pill-rest-art { animation: none; }
+  .coshop-pill-pop-art, .coshop-cat-art-svg { transition: none; }
+}
+.coshop-affiliate-disclosure {
+  margin: 8px auto 0; max-width: 860px; text-align: center;
+  font-size: 11.5px; line-height: 1.45; color: #6b7280;
+}
+.coshop-ref-prod-desc {
+  margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: #6b7280;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}

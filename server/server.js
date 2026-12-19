@@ -8,7 +8,7 @@ const { getConfig, getSanitizedConfig } = require('../packages/config');
 const { logger, correlationMiddleware, metrics } = require('../packages/observability');
 const { 
   authenticateToken, requireEntitlement, createGuestSession, verifyToken, signToken,
-  validateAndRotateSession, revokeSession, revokeAllUserSessions, getGoogleAuthUrl, exchangeCodeForTokens
+  validateAndRotateSession, revokeSession, revokeAllUserSessions, getGoogleAuthUrl, exchangeCodeForTokens, validateGuestSession
 } = require('../packages/auth');
 const { db } = require('../packages/database');
 const { redis } = require('../packages/redis');
@@ -39,12 +39,37 @@ try {
 const path = require('path');
 
 const app = express();
+app.disable('x-powered-by');
+// Only trust proxy headers when explicitly configured (e.g. 1 hop behind
+// Render/Vercel). Default 0 = req.ip is the socket peer, XFF is ignored.
+const trustProxyHops = parseInt(process.env.TRUST_PROXY_HOPS || '0', 10);
+if (trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
 
-// Dynamic CORS configuration allowing localhost, Vercel deployments, and production domains
+// Baseline API security headers. A full CSP belongs on the HTML-serving
+// frontend (Vercel) because this process primarily serves JSON/WebSockets.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  // This process serves JSON/WebSockets/static uploads, never HTML apps.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// Credentialed CORS must be an explicit allowlist. In particular, do NOT
+// allow every *.vercel.app origin: anyone can deploy there. Preview origins
+// must be added explicitly via CORS_ORIGIN. Localhost is development-only.
+const isProdLikeEnv = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
 const allowedOriginRegexes = [
-  /^http:\/\/localhost:(?:3000|3001|5173|5174)$/,
-  /^http:\/\/127\.0\.0\.1:(?:3000|3001|5173|5174)$/,
-  /^https:\/\/[a-zA-Z0-9_-]+\.vercel\.app$/,
+  ...(isProdLikeEnv ? [] : [
+    /^http:\/\/localhost:(?:3000|3001|5173|5174)$/,
+    /^http:\/\/127\.0\.0\.1:(?:3000|3001|5173|5174)$/
+  ]),
   /^https:\/\/(?:[a-zA-Z0-9_-]+\.)?cogether\.tech$/
 ];
 
@@ -64,7 +89,8 @@ app.use(cors({
     if (isOriginAllowed(origin)) {
       callback(null, origin || true);
     } else {
-      callback(new Error(`Origin ${origin} not permitted by CORS`));
+      // Deny CORS without turning a cross-origin probe into a 500.
+      callback(null, false);
     }
   },
   credentials: true,
@@ -98,7 +124,9 @@ app.use((req, res, next) => {
   const cookieHeader = req.headers.cookie;
   if (cookieHeader) {
     cookieHeader.split(';').forEach((part) => {
-      const [key, val] = part.trim().split('=');
+      const eq = part.indexOf('=');
+      const key = eq > -1 ? part.slice(0, eq).trim() : '';
+      const val = eq > -1 ? part.slice(eq + 1).trim() : '';
       if (key && val) {
         try {
           req.cookies[key] = decodeURIComponent(val);
@@ -112,6 +140,30 @@ app.use((req, res, next) => {
 });
 
 app.use(correlationMiddleware);
+
+// Global API rate limiting (Redis-backed when available). Generous ceiling
+// for normal use; tighter bucket for expensive/abusable POST endpoints.
+// Health checks are exempt so platform probes never trip the limiter.
+const GLOBAL_RATE_LIMIT = parseInt(process.env.RATE_LIMIT_GLOBAL_PER_MIN || '1200', 10);
+const SENSITIVE_RATE_LIMIT = parseInt(process.env.RATE_LIMIT_SENSITIVE_PER_MIN || '120', 10);
+const SENSITIVE_PATH = /^\/api\/(coshop\/(ai-assistant|click|admin)|v1\/(me\/avatar|telemetry))/;
+app.use('/api', async (req, res, next) => {
+  if (req.path.startsWith('/health')) return next();
+  try {
+    const ip = req.ip || 'unknown';
+    const global = await redis.consumeRateLimit(`global:${ip}`, GLOBAL_RATE_LIMIT, 60);
+    if (!global.allowed) {
+      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many requests, please retry later.' } });
+    }
+    if (req.method === 'POST' && SENSITIVE_PATH.test(req.originalUrl.split('?')[0])) {
+      const sensitive = await redis.consumeRateLimit(`sensitive:${ip}`, SENSITIVE_RATE_LIMIT, 60);
+      if (!sensitive.allowed) {
+        return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many requests, please retry later.' } });
+      }
+    }
+  } catch (_e) { /* fail open: limiter outage must not take the API down */ }
+  return next();
+});
 
 const { authRouter } = require('./routes/auth');
 const { billingRouter } = require('./routes/billing');
@@ -401,17 +453,11 @@ app.get('/api/v1/cowatch/providers/:id', async (req, res) => {
 });
 
 // 4. Watch Rooms APIs
-app.post('/api/v1/cowatch/rooms', async (req, res) => {
+app.post('/api/v1/cowatch/rooms', authenticateToken, async (req, res) => {
   try {
-    const { contentId, title, controlPolicy, playbackMode } = req.body;
-    let hostUserId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = verifyToken(authHeader.split(' ')[1]);
-        hostUserId = decoded?.claims?.sub || decoded?.claims?.id || decoded?.id || decoded?.sub;
-      } catch (e) {}
-    }
+    const { contentId, title, controlPolicy, playbackMode } = req.body || {};
+    const hostUserId = req.user?.id || req.user?.sub;
+    if (!hostUserId) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
 
     const room = await cowatchRoomService.createWatchRoom({
       hostUserId,
@@ -428,11 +474,20 @@ app.post('/api/v1/cowatch/rooms', async (req, res) => {
   }
 });
 
-app.get('/api/v1/cowatch/rooms/:code', async (req, res) => {
+app.get('/api/v1/cowatch/rooms/:code', authenticateToken, async (req, res) => {
   try {
+    if (!(req.user?.id || req.user?.sub)) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
     const room = await cowatchRoomService.getWatchRoomByCode(req.params.code);
     if (!room) {
       return res.status(404).json({ success: false, error: 'ROOM_NOT_FOUND', message: 'Watch room not found' });
+    }
+    // Non-members get minimal room info, not the member list/host identity.
+    const requesterId = req.user?.id || req.user?.sub;
+    const isHost = room.host_user_id === requesterId;
+    const isMember = Array.isArray(room.members) && room.members.some((m) => m.user_id === requesterId);
+    if (!isHost && !isMember) {
+      const { members, host_user_id, host_display_name, host_username, ...publicRoom } = room;
+      return res.json({ success: true, room: publicRoom });
     }
     res.json({ success: true, room });
   } catch (err) {
@@ -441,23 +496,19 @@ app.get('/api/v1/cowatch/rooms/:code', async (req, res) => {
   }
 });
 
-app.post('/api/v1/cowatch/rooms/:code/join', async (req, res) => {
+app.post('/api/v1/cowatch/rooms/:code/join', authenticateToken, async (req, res) => {
   try {
-    const { username, role } = req.body;
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = verifyToken(authHeader.split(' ')[1]);
-        userId = decoded?.id || decoded?.sub;
-      } catch (e) {}
-    }
-
+    const userId = req.user?.id || req.user?.sub;
+    if (!userId) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
+    // Role and username are derived server-side, never from the body.
+    const existing = await cowatchRoomService.getWatchRoomByCode(req.params.code);
+    if (!existing) return res.status(404).json({ success: false, error: 'ROOM_NOT_FOUND' });
+    const role = existing.host_user_id === userId ? 'HOST' : 'MEMBER';
     const room = await cowatchRoomService.joinWatchRoom({
       roomCode: req.params.code,
       userId,
-      username,
-      role: role || 'MEMBER'
+      username: req.user?.displayName || req.user?.username || 'Viewer',
+      role
     });
     res.json({ success: true, room });
   } catch (err) {
@@ -466,16 +517,10 @@ app.post('/api/v1/cowatch/rooms/:code/join', async (req, res) => {
   }
 });
 
-app.post('/api/v1/cowatch/rooms/:code/leave', async (req, res) => {
+app.post('/api/v1/cowatch/rooms/:code/leave', authenticateToken, async (req, res) => {
   try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = verifyToken(authHeader.split(' ')[1]);
-        userId = decoded?.id || decoded?.sub;
-      } catch (e) {}
-    }
+    const userId = req.user?.id || req.user?.sub;
+    if (!userId) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
     await cowatchRoomService.leaveWatchRoom({ roomCode: req.params.code, userId });
     res.json({ success: true });
   } catch (err) {
@@ -845,10 +890,56 @@ app.post('/api/coshop/click', (req, res) => {
 
 // ── CoShop Admin & Automated Ingestion Pipeline ──────────────────────────────
 
+
+// CoShop admin endpoints mutate the catalog and fetch arbitrary product URLs,
+// so they must never be public. There is no admin role in the schema yet;
+// fail closed unless the authenticated non-guest user is explicitly
+// allowlisted by ADMIN_USER_IDS or ADMIN_EMAILS (comma-separated).
+function requireCoShopAdmin(req, res, next) {
+  return authenticateToken(req, res, () => {
+    if (!req.user || req.user.isGuest) {
+      return res.status(401).json({ success: false, error: 'AUTHENTICATION_REQUIRED', message: 'Sign in with an admin account.' });
+    }
+    const allowedIds = (process.env.ADMIN_USER_IDS || '').split(',').map((v) => v.trim()).filter(Boolean);
+    const allowedEmails = (process.env.ADMIN_EMAILS || '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
+    const email = String(req.claims?.email || req.user.email || '').toLowerCase();
+    if (!allowedIds.includes(String(req.user.id)) && !(email && allowedEmails.includes(email))) {
+      return res.status(403).json({ success: false, error: 'ADMIN_ACCESS_REQUIRED', message: 'This account is not allowlisted for CoShop admin.' });
+    }
+    return next();
+  });
+}
+
+function assertPublicHttpUrl(targetUrl) {
+  let parsed;
+  try { parsed = new URL(targetUrl); } catch (_e) { throw new Error('Invalid URL'); }
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Only http/https URLs are allowed');
+  if (parsed.username || parsed.password) throw new Error('URLs with embedded credentials are not allowed');
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const blockedNames = ['localhost', 'metadata.google.internal'];
+  if (blockedNames.includes(host) || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Local/internal URLs are not allowed');
+  }
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    const isPrivate =
+      a === 0 || a === 10 || a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127);
+    if (isPrivate) throw new Error('Private/link-local IP URLs are not allowed');
+  }
+  if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')) {
+    throw new Error('Private/link-local IP URLs are not allowed');
+  }
+  return parsed;
+}
+
 // Helper: Scrape product metadata from an external URL
 async function scrapeProductMetadata(targetUrl) {
-  try {
-    const parsedUrl = new URL(targetUrl);
+    const parsedUrl = assertPublicHttpUrl(targetUrl);
     const domain = parsedUrl.hostname.replace(/^www\./, '');
     let brandGuess = domain.split('.')[0];
     brandGuess = brandGuess.charAt(0).toUpperCase() + brandGuess.slice(1);
@@ -856,14 +947,26 @@ async function scrapeProductMetadata(targetUrl) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
 
-    const res = await fetch(targetUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-      },
-      signal: controller.signal
-    });
+    let currentUrl = parsedUrl.toString();
+    let res;
+    for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
+      assertPublicHttpUrl(currentUrl);
+      res = await fetch(currentUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        },
+        redirect: 'manual',
+        signal: controller.signal
+      });
+      if (![301, 302, 303, 307, 308].includes(res.status)) break;
+      const location = res.headers.get('location');
+      if (!location) break;
+      currentUrl = new URL(location, currentUrl).toString();
+      if (redirectCount === 3) throw new Error('Too many redirects while scraping product URL');
+    }
     clearTimeout(timeout);
+    if (!res || !res.ok) throw new Error(`Product URL returned HTTP ${res ? res.status : 'unknown'}`);
 
     const html = await res.text();
 
@@ -891,7 +994,9 @@ async function scrapeProductMetadata(targetUrl) {
         price = Math.round(Number(priceMatch[1].replace(/,/g, '')));
       }
     }
-    if (!price || price <= 0) price = 1999;
+    // Do not invent a price when the source page does not expose one;
+    // 0 signals the admin must fill it in before publishing.
+    if (!price || price <= 0) price = 0;
 
     const lower = (title + ' ' + targetUrl).toLowerCase();
     let category = 'Lifestyle';
@@ -912,34 +1017,24 @@ async function scrapeProductMetadata(targetUrl) {
       description,
       retailerName: siteName
     };
-  } catch (err) {
-    return {
-      title: 'Curated Item',
-      price: 1999,
-      originalPrice: 2499,
-      brand: 'Curated',
-      category: 'Lifestyle',
-      images: ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80'],
-      thumbnail: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80',
-      productUrl: targetUrl,
-      description: 'Imported product link: ' + targetUrl,
-      retailerName: 'Web Store'
-    };
-  }
 }
 
 // 1. Scrape Endpoint: Preview metadata from link
-app.post('/api/coshop/admin/scrape', async (req, res) => {
+app.post('/api/coshop/admin/scrape', requireCoShopAdmin, async (req, res) => {
   const { url } = req.body || {};
   if (!url) {
     return res.status(400).json({ success: false, error: 'URL is required' });
   }
-  const scraped = await scrapeProductMetadata(url);
-  res.json({ success: true, scraped });
+  try {
+    const scraped = await scrapeProductMetadata(url);
+    return res.json({ success: true, scraped });
+  } catch (err) {
+    return res.status(502).json({ success: false, error: 'SCRAPE_FAILED', message: err.message });
+  }
 });
 
 // 2. Publish Endpoint: Ingest one or multiple products
-app.post('/api/coshop/admin/publish', async (req, res) => {
+app.post('/api/coshop/admin/publish', requireCoShopAdmin, async (req, res) => {
   try {
     const fs = require('fs');
     const path = require('path');
@@ -988,7 +1083,7 @@ app.post('/api/coshop/admin/publish', async (req, res) => {
 });
 
 // 3. Get All Custom Products
-app.get('/api/coshop/admin/products', (req, res) => {
+app.get('/api/coshop/admin/products', requireCoShopAdmin, (req, res) => {
   const fs = require('fs');
   const path = require('path');
   const customPath = path.join(__dirname, 'data', 'custom_products.json');
@@ -1002,7 +1097,7 @@ app.get('/api/coshop/admin/products', (req, res) => {
 });
 
 // 4. Delete Custom Product
-app.delete('/api/coshop/admin/products/:id', (req, res) => {
+app.delete('/api/coshop/admin/products/:id', requireCoShopAdmin, (req, res) => {
   const fs = require('fs');
   const path = require('path');
   const customPath = path.join(__dirname, 'data', 'custom_products.json');
@@ -1081,6 +1176,15 @@ app.get('/metrics', (_req, res) => {
 // Mint a guest session token
 app.post('/api/v1/auth/guest', async (req, res) => {
   try {
+    // Unlimited guest minting defeats per-user limits; cap per IP.
+    const guestLimit = await redis.consumeRateLimit(
+      `guest-mint:${req.ip || 'unknown'}`,
+      parseInt(process.env.RATE_LIMIT_GUEST_PER_HOUR || '120', 10),
+      3600
+    );
+    if (!guestLimit.allowed) {
+      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many guest sessions from this network. Please sign in.' } });
+    }
     const validation = validateGuestSessionInput(req.body);
     if (!validation.valid) {
       return res.status(400).json({ error: { code: 'INVALID_INPUT', message: validation.error, requestId: req.id } });
@@ -1108,8 +1212,10 @@ app.get('/api/v1/auth/guest/session', authenticateToken, async (req, res) => {
   res.json({
     valid: true,
     guestId: req.user.id || req.user.sub,
-    displayName: validation.session.displayName,
-    expiresAt: validation.session.expiresAt,
+    // validateGuestSession returns flat fields (no nested .session);
+    // reading validation.session.* crashed the process for valid guests.
+    displayName: validation.displayName,
+    expiresAt: validation.expiresAt,
     remainingSeconds: validation.remainingSeconds
   });
 });
@@ -1443,6 +1549,7 @@ app.get('/api/v1/auth/mfa/status', authenticateToken, async (req, res) => {
 app.post('/api/v1/auth/mfa/enroll', authenticateToken, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
+    if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
     const result = await userService.enrollMfa(userId);
 
     if (!result.success) {
@@ -1460,6 +1567,9 @@ app.post('/api/v1/auth/mfa/enroll', authenticateToken, async (req, res) => {
 app.post('/api/v1/auth/mfa/confirm', authenticateToken, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
+    if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
+    const confirmLimit = await redis.consumeRateLimit(`mfa-confirm:${userId}`, 10, 300);
+    if (!confirmLimit.allowed) return res.status(429).json({ success: false, error: 'RATE_LIMITED' });
     const { code } = req.body || {};
     const result = await userService.confirmMfa(userId, code);
 
@@ -1477,7 +1587,12 @@ app.post('/api/v1/auth/mfa/confirm', authenticateToken, async (req, res) => {
 // Verify MFA login challenge (via TOTP code or single-use recovery code)
 app.post('/api/v1/auth/mfa/verify', async (req, res) => {
   try {
-    const { mfaTicket, code, recoveryCode } = req.body || {};
+    const { code, recoveryCode } = req.body || {};
+    const mfaTicket = req.body?.mfaTicket || req.cookies?.cogether_mfa_ticket;
+    // Brute-force guard: 6-digit TOTP + recovery codes must not be
+    // guessable at unlimited rate within the ticket window.
+    const verifyLimit = await redis.consumeRateLimit(`mfa-verify:${req.ip || 'unknown'}`, 10, 300);
+    if (!verifyLimit.allowed) return res.status(429).json({ success: false, error: 'RATE_LIMITED', message: 'Too many MFA attempts. Try again later.' });
     const metadata = {
       userAgent: req.headers['user-agent'],
       ipAddress: req.ip || req.connection?.remoteAddress
@@ -1501,6 +1616,9 @@ app.post('/api/v1/auth/mfa/verify', async (req, res) => {
 app.post('/api/v1/auth/mfa/disable', authenticateToken, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
+    if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
+    const disableLimit = await redis.consumeRateLimit(`mfa-disable:${userId}`, 10, 3600);
+    if (!disableLimit.allowed) return res.status(429).json({ success: false, error: 'RATE_LIMITED' });
     const { password, code } = req.body || {};
     const result = await userService.disableMfa(userId, password || code);
 
@@ -1585,7 +1703,20 @@ app.post('/api/v1/auth/logout', async (req, res) => {
   res.status(200).json({ success: true, message: 'Logged out successfully' });
 });
 
-// Google OAuth initiation
+// Google OAuth initiation. State + PKCE verifier are stored in short-lived
+// HttpOnly cookies and validated on callback (login-CSRF / code-injection
+// defence); previously state was generated and never checked.
+function oauthCookieOptions() {
+  const isProdLike = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+  return {
+    httpOnly: true,
+    secure: isProdLike,
+    sameSite: 'lax',
+    path: '/api/v1/auth/google',
+    maxAge: 10 * 60 * 1000
+  };
+}
+
 app.get('/api/v1/auth/google', (req, res) => {
   const authUrlData = getGoogleAuthUrl();
   if (!authUrlData.configured) {
@@ -1594,6 +1725,8 @@ app.get('/api/v1/auth/google', (req, res) => {
       message: authUrlData.error
     });
   }
+  res.cookie('cogether_oauth_state', authUrlData.state, oauthCookieOptions());
+  res.cookie('cogether_oauth_verifier', authUrlData.codeVerifier, oauthCookieOptions());
   res.redirect(authUrlData.url);
 });
 
@@ -1606,8 +1739,20 @@ app.get('/api/v1/auth/google/callback', async (req, res) => {
   if (!code) {
     return res.status(400).json({ error: 'CODE_REQUIRED' });
   }
+  const expectedState = req.cookies?.cogether_oauth_state;
+  const codeVerifier = req.cookies?.cogether_oauth_verifier;
+  res.clearCookie('cogether_oauth_state', { path: '/api/v1/auth/google' });
+  res.clearCookie('cogether_oauth_verifier', { path: '/api/v1/auth/google' });
+  const stateOk = Boolean(
+    state && expectedState && codeVerifier &&
+    state.length === expectedState.length &&
+    require('crypto').timingSafeEqual(Buffer.from(state), Buffer.from(expectedState))
+  );
+  if (!stateOk) {
+    return res.status(400).json({ error: 'OAUTH_STATE_MISMATCH' });
+  }
 
-  const exchange = await exchangeCodeForTokens(code);
+  const exchange = await exchangeCodeForTokens(code, codeVerifier);
   if (!exchange.success) {
     return res.status(400).json({ error: 'TOKEN_EXCHANGE_FAILED', details: exchange.error });
   }
@@ -1621,11 +1766,24 @@ app.get('/api/v1/auth/google/callback', async (req, res) => {
     return res.status(400).json(result);
   }
 
-  res.cookie('cogether_refresh', result.refreshToken, getRefreshCookieOptions());
-
   const config = getConfig();
   const clientUrl = config.auth.clientUrl || 'http://localhost:5173';
-  res.redirect(`${clientUrl}?auth=success&token=${encodeURIComponent(result.accessToken)}`);
+  if (result.mfaRequired) {
+    res.cookie('cogether_mfa_ticket', result.mfaTicket, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging',
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+      maxAge: 5 * 60 * 1000
+    });
+    return res.redirect(`${clientUrl}?auth=mfa`);
+  }
+  res.cookie('cogether_refresh', result.refreshToken, getRefreshCookieOptions());
+
+  // Never put access tokens in redirect URLs (browser history, logs,
+  // Referer leakage). The HttpOnly refresh cookie set above lets the SPA
+  // restore the session via /api/v1/auth/refresh.
+  res.redirect(`${clientUrl}?auth=success`);
 });
 
 // Verify Google ID token directly (client SPA or test harness)
@@ -1641,8 +1799,9 @@ app.post('/api/v1/auth/google/verify-token', async (req, res) => {
     if (!result.success) {
       return res.status(400).json(result);
     }
-
-    res.cookie('cogether_refresh', result.refreshToken, getRefreshCookieOptions());
+    if (!result.mfaRequired) {
+      res.cookie('cogether_refresh', result.refreshToken, getRefreshCookieOptions());
+    }
 
     res.status(200).json(result);
   } catch (err) {
@@ -1719,7 +1878,6 @@ app.patch('/api/v1/me/profile', authenticateToken, async (req, res) => {
       await db.query(
         `UPDATE identity.users
          SET onboarding_completed = TRUE,
-             is_verified = TRUE,
              name = COALESCE(name, $1),
              updated_at = NOW()
          WHERE id = $2`,
@@ -1824,9 +1982,14 @@ app.post('/api/v1/invites/:token/redeem', authenticateToken, async (req, res) =>
 });
 
 // Dynamic WebRTC ICE/TURN Configuration Endpoint
-app.get('/api/v1/webrtc/ice-servers', async (req, res) => {
+app.get('/api/v1/webrtc/ice-servers', authenticateToken, async (req, res) => {
+  // TURN credentials cost money / enable relay abuse: authenticated users only,
+  // and never trust a client-supplied x-user-id header.
+  if (!req.user) {
+    return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Sign in to obtain ICE servers' } });
+  }
   try {
-    const userId = req.user?.id || req.headers['x-user-id'] || 'anonymous';
+    const userId = req.user.id || req.user.sub;
     const config = await getIceConfigurationAsync(process.env, { userId });
     res.json(config);
   } catch (err) {
@@ -2322,7 +2485,9 @@ const io = new Server(server, {
     },
     methods: ['GET', 'POST'],
     credentials: true
-  }
+  },
+  // Cap socket payloads (SDP/board-sync are far below this) to limit abuse.
+  maxHttpBufferSize: 512 * 1024
 });
 
 // Socket.IO Handshake Authentication Middleware
@@ -2340,9 +2505,15 @@ io.use((socket, next) => {
     logger.warn('Socket connection rejected: Invalid authentication token', { socketId: socket.id, error: result.error });
     return next(new Error(`AUTHENTICATION_FAILED: ${result.error}`));
   }
+  if (result.claims && result.claims.type === 'mfa_challenge') {
+    return next(new Error('MFA_REQUIRED: Complete multi-factor authentication'));
+  }
+  if (result.claims && !['access', 'guest'].includes(result.claims.type || 'access')) {
+    return next(new Error('AUTHENTICATION_FAILED: Invalid token type'));
+  }
 
   socket.user = result.claims;
-  socket.userId = result.claims.sub;
+  socket.userId = result.claims.sub || result.claims.userId;
   socket.username = result.claims.username || result.claims.displayName || 'Guest';
   socket.displayName = result.claims.displayName || result.claims.username || 'Guest';
   next();
@@ -2354,6 +2525,23 @@ const onlineUsers = new Map(); // userId -> Set of socketIds
 io.on('connection', (socket) => {
   metrics.incrementCounter('cogether_socket_connect_total', 1);
 
+  // Per-socket event flood guard: 300 events / 10s is far above legitimate
+  // chat/signaling/score-sync rates.
+  socket._eventWindow = [];
+  socket.use((packet, next) => {
+    const now = Date.now();
+    socket._eventWindow = socket._eventWindow.filter((t) => now - t < 10000);
+    if (socket._eventWindow.length >= 300) {
+      return next(new Error('RATE_LIMITED'));
+    }
+    socket._eventWindow.push(now);
+    return next();
+  });
+
+  // CoWatch events may only target the room this socket actually joined.
+  socket._inCowatchRoom = (code) =>
+    Boolean(code) && socket.cowatchRoom === code && socket.rooms.has(`cowatch:${code}`);
+
   // Authenticated user presence and personal room registration
   if (socket.userId) {
     socket.join(`user:${socket.userId}`);
@@ -2362,16 +2550,35 @@ io.on('connection', (socket) => {
     }
     onlineUsers.get(socket.userId).add(socket.id);
 
-    // Notify connected friends or global listeners of online presence
-    io.emit('social:user_presence', {
-      userId: socket.userId,
-      online: true,
-      timestamp: Date.now()
-    });
+    // Presence goes to accepted friends only, never broadcast globally
+    // (global emit enabled user-ID enumeration by any guest socket).
+    if (!socket.user?.isGuest) {
+      db.query(
+        `SELECT CASE WHEN user_id_1 = $1 THEN user_id_2 ELSE user_id_1 END AS friend_id
+         FROM identity.friendships
+         WHERE status = 'accepted' AND (user_id_1 = $1 OR user_id_2 = $1)`,
+        [socket.userId]
+      ).then((res) => {
+        for (const row of res.rows) {
+          io.to(`user:${row.friend_id}`).emit('social:user_presence', {
+            userId: socket.userId, online: true, timestamp: Date.now()
+          });
+        }
+      }).catch(() => {});
+    }
   }
 
-  socket.on('dm:typing', ({ recipientId, isTyping }) => {
-    if (!socket.userId || !recipientId) return;
+  socket.on('dm:typing', async ({ recipientId, isTyping } = {}) => {
+    if (!socket.userId || !recipientId || socket.user?.isGuest) return;
+    try {
+      const u1 = socket.userId < recipientId ? socket.userId : recipientId;
+      const u2 = socket.userId < recipientId ? recipientId : socket.userId;
+      const res = await db.query(
+        `SELECT 1 FROM identity.friendships WHERE user_id_1 = $1 AND user_id_2 = $2 AND status = 'accepted' LIMIT 1`,
+        [u1, u2]
+      );
+      if (res.rows.length === 0) return;
+    } catch (_e) { return; }
     io.to(`user:${recipientId}`).emit('social:dm_typing', {
       senderId: socket.userId,
       isTyping: !!isTyping
@@ -2393,6 +2600,22 @@ io.on('connection', (socket) => {
     }
 
     const cleanRoomId = roomId.trim();
+    // Reserved namespaces are server-assigned only: personal rooms,
+    // CoWatch rooms (join via cowatch:join with membership checks), admin.
+    if (/^(user:|cowatch:|admin:)/.test(cleanRoomId)) {
+      if (typeof callback === 'function') callback({ success: false, error: 'ROOM_FORBIDDEN' });
+      return socket.emit('error', { code: 'ROOM_FORBIDDEN', message: 'You cannot join another user\'s personal room' });
+    }
+    if (socket.roomId && socket.roomId !== cleanRoomId) {
+      socket.leave(socket.roomId);
+      const prev = rooms.get(socket.roomId);
+      if (prev) {
+        prev.members.delete(socket.id);
+        redis.removeRoomMember(socket.roomId, socket.id).catch(() => {});
+        socket.to(socket.roomId).emit('user-left', socket.id);
+        if (prev.members.size === 0) rooms.delete(socket.roomId);
+      }
+    }
     socket.join(cleanRoomId);
     socket.roomId = cleanRoomId;
     if (socket.user && (socket.user.username || socket.user.displayName)) {
@@ -2408,6 +2631,10 @@ io.on('connection', (socket) => {
     }
 
     const room = rooms.get(cleanRoomId);
+    if (room.members.size >= 50 && !Array.from(room.members.values()).some((m) => m.userId === (socket.userId || socket.id))) {
+      if (typeof callback === 'function') callback({ success: false, error: 'ROOM_FULL' });
+      return socket.emit('error', { code: 'ROOM_FULL', message: 'Room is full' });
+    }
 
     // Purge any stale socket entry for this exact user (e.g. mobile reconnect)
     for (const [existingSocketId, memberInfo] of room.members.entries()) {
@@ -2501,7 +2728,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('send-chat-message', ({ text }) => {
-    if (!socket.roomId || !text || !text.trim()) return;
+    if (!socket.roomId || !text || typeof text !== 'string' || !text.trim() || text.length > 1000) return;
     const messagePayload = {
       id: Math.random().toString(36).substring(2, 9),
       senderId: socket.id,
@@ -2536,14 +2763,22 @@ io.on('connection', (socket) => {
   });
 
   // ── CO-WATCH AUTHORITATIVE SYNCHRONIZED STREAMING ENGINE (PHASE 3.0) ──
-  socket.on('cowatch:join', async ({ roomCode, username, role }) => {
-    if (!roomCode) return;
-    socket.cowatchRoom = roomCode;
-    socket.join(`cowatch:${roomCode}`);
-
+  socket.on('cowatch:join', async ({ roomCode }) => {
+    if (!roomCode || typeof roomCode !== 'string' || roomCode.length > 64) return;
+    let derivedRole = 'MEMBER';
     try {
       const room = await cowatchRoomService.getWatchRoomByCode(roomCode);
       if (room) {
+        const isHost = room.host_user_id && socket.userId && room.host_user_id === socket.userId;
+        const isMember = Array.isArray(room.members) &&
+          room.members.some((m) => m.user_id && m.user_id === socket.userId);
+        if (room.is_locked && !isHost && !isMember) {
+          return socket.emit('cowatch:error', { code: 'ROOM_LOCKED', message: 'Watch room is locked by host' });
+        }
+        // Role is derived server-side; client-supplied role is ignored.
+        derivedRole = isHost ? 'HOST' : 'MEMBER';
+        socket.cowatchRoom = roomCode;
+        socket.join(`cowatch:${roomCode}`);
         socket.emit('cowatch:room-state', {
           roomCode,
           contentId: room.content_id,
@@ -2556,23 +2791,31 @@ io.on('connection', (socket) => {
           isLocked: room.is_locked,
           hostUserId: room.host_user_id
         });
+      } else {
+        // Ad-hoc room with no DB record (legacy client-created codes):
+        // joining by code is the capability, role is always MEMBER.
+        socket.cowatchRoom = roomCode;
+        socket.join(`cowatch:${roomCode}`);
       }
     } catch (err) {
       logger.warn('Failed to load cowatch room state on join', { error: err.message });
+      socket.cowatchRoom = roomCode;
+      socket.join(`cowatch:${roomCode}`);
     }
 
     io.to(`cowatch:${roomCode}`).emit('cowatch:peer-joined', {
       peerId: socket.id,
       userId: socket.userId || socket.id,
-      username: username || socket.username || 'Viewer',
-      role: role || 'MEMBER',
+      username: socket.username || 'Viewer',
+      role: derivedRole,
       timestamp: Date.now()
     });
   });
 
   socket.on('cowatch:leave', ({ roomCode }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code)) return;
+    socket.cowatchRoom = null;
     socket.leave(`cowatch:${code}`);
     io.to(`cowatch:${code}`).emit('cowatch:peer-left', {
       peerId: socket.id,
@@ -2583,6 +2826,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:sync-check', ({ roomCode, clientSendTime }) => {
     const code = roomCode || socket.cowatchRoom;
+    if (!socket._inCowatchRoom(code)) return;
     socket.emit('cowatch:sync-ack', {
       roomCode: code,
       clientSendTime,
@@ -2592,7 +2836,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:play', async ({ roomCode, position, sequenceNumber }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code) || !code) return;
     const now = Date.now();
     try {
       await cowatchRoomService.updatePlaybackState({
@@ -2602,7 +2846,12 @@ io.on('connection', (socket) => {
         position,
         sequenceNumber
       });
-    } catch (e) {}
+    } catch (e) {
+      // Host-only policy denial must not still broadcast the update.
+      if (e && e.statusCode === 403) {
+        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
+      }
+    }
 
     io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
       action: 'PLAY',
@@ -2616,7 +2865,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:pause', async ({ roomCode, position, sequenceNumber }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code) || !code) return;
     const now = Date.now();
     try {
       await cowatchRoomService.updatePlaybackState({
@@ -2626,7 +2875,12 @@ io.on('connection', (socket) => {
         position,
         sequenceNumber
       });
-    } catch (e) {}
+    } catch (e) {
+      // Host-only policy denial must not still broadcast the update.
+      if (e && e.statusCode === 403) {
+        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
+      }
+    }
 
     io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
       action: 'PAUSE',
@@ -2640,7 +2894,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:seek', async ({ roomCode, position, sequenceNumber }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code) || !code) return;
     const now = Date.now();
     try {
       await cowatchRoomService.updatePlaybackState({
@@ -2649,7 +2903,12 @@ io.on('connection', (socket) => {
         position,
         sequenceNumber
       });
-    } catch (e) {}
+    } catch (e) {
+      // Host-only policy denial must not still broadcast the update.
+      if (e && e.statusCode === 403) {
+        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
+      }
+    }
 
     io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
       action: 'SEEK',
@@ -2662,7 +2921,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:rate-change', async ({ roomCode, playbackRate }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code) || !code) return;
     io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
       action: 'RATE_CHANGE',
       playbackRate,
@@ -2673,7 +2932,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:change-movie', ({ roomCode, movie }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code || !movie) return;
+    if (!socket._inCowatchRoom(code) || !code || !movie) return;
     io.to("cowatch:" + code).emit('cowatch:movie-changed', {
       movie,
       triggeredBy: socket.username || 'Host',
@@ -2683,7 +2942,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:chat', ({ roomCode, text }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code || !text || !text.trim()) return;
+    if (!socket._inCowatchRoom(code) || !code || !text || !text.trim()) return;
     socket.to(`cowatch:${code}`).emit('cowatch:chat-message', {
       id: Math.random().toString(36).substring(2, 9),
       senderId: socket.userId || socket.id,
@@ -2695,7 +2954,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:reaction', ({ roomCode, emoji }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code || !emoji) return;
+    if (!socket._inCowatchRoom(code) || !code || !emoji) return;
     io.to(`cowatch:${code}`).emit('cowatch:floating-reaction', {
       id: Math.random().toString(36).substring(2, 9),
       senderId: socket.userId || socket.id,
@@ -2707,7 +2966,7 @@ io.on('connection', (socket) => {
 
   socket.on('cowatch:screen-share-state', ({ roomCode, isSharing }) => {
     const code = roomCode || socket.cowatchRoom;
-    if (!code) return;
+    if (!socket._inCowatchRoom(code) || !code) return;
     socket.to(`cowatch:${code}`).emit('cowatch:screen-share-change', {
       isSharing,
       sharerId: socket.userId || socket.id,
@@ -2808,12 +3067,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('challenge-board-sync', (payload) => {
-    if (!socket.roomId) return;
+    if (!socket.roomId || !payload || typeof payload !== 'object') return;
+    const { board, score, gameId, state } = payload;
     socket.to(socket.roomId).emit('challenge-peer-board-sync', {
+      board, score, gameId, state,
       peerId: socket.id,
       userId: socket.userId || socket.id,
-      username: socket.username,
-      ...payload
+      username: socket.username
     });
   });
 
@@ -2945,16 +3205,26 @@ app.use((err, req, res, _next) => {
   });
 });
 
-server.listen(PORT, () => {
-  logger.info(`CoGether Platform listening on port ${PORT}`, { env: process.env.NODE_ENV || 'development' });
-  // Idempotently apply any pending SQL migrations (e.g. 018) on live startup inside VPC
+// Apply pending migrations BEFORE accepting traffic. Previously the server
+// listened first and migrated in the background, so requests could hit a
+// half-migrated schema. In production/staging a migration failure is fatal;
+// in development/test we log and continue (simulation fallback may apply).
+(async () => {
   if (process.env.AUTO_MIGRATE !== 'false' && !db.isSimulated) {
     try {
       const { runMigrations } = require('../packages/database/migrator');
-      runMigrations().catch((err) => {
-        logger.warn('Auto-migration on boot skipped or deferred', { error: err?.message });
-      });
-    } catch (_e) {}
+      await runMigrations();
+    } catch (err) {
+      const env = (process.env.NODE_ENV || 'development').toLowerCase();
+      if (env === 'production' || env === 'staging') {
+        logger.error('FATAL: database migration failed; refusing to start', { error: err?.message });
+        process.exit(1);
+      }
+      logger.warn('Auto-migration on boot failed (continuing in dev/test)', { error: err?.message });
+    }
   }
-  console.log(`⚡ WebRTC Signaling & Games Server listening on http://localhost:${PORT}`);
-});
+  server.listen(PORT, () => {
+    logger.info(`CoGether Platform listening on port ${PORT}`, { env: process.env.NODE_ENV || 'development' });
+    console.log(`⚡ WebRTC Signaling & Games Server listening on http://localhost:${PORT}`);
+  });
+})();

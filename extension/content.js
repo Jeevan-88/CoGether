@@ -39,10 +39,12 @@ function ensureToast() {
 
 function showToast(text, duration = 3000) {
   const toast = ensureToast();
-  toast.innerHTML = `
-    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0305a;box-shadow:0 0 8px #e0305a;"></span>
-    <span>${text}</span>
-  `;
+  toast.textContent = '';
+  const dot = document.createElement('span');
+  dot.style.cssText = 'display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0305a;box-shadow:0 0 8px #e0305a;';
+  const label = document.createElement('span');
+  label.textContent = text;
+  toast.append(dot, label);
   toast.style.display = 'inline-flex';
   toast.style.transform = 'translateY(0) scale(1)';
   toast.style.opacity = '1';

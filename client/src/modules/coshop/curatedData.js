@@ -3,9 +3,6 @@ export const curatedCategoryData = {
     id: 'beauty',
     name: 'Beauty',
     color: '#FE5D75',
-    cardImage: '/coshop/category-grid/beauty-first.webp',
-    curation3D: '/coshop/curation/beauty.webp',
-    video: '/coshop/videos/beauty-hover.webm',
     products: [
       {
         id: 'boj-dynasty-cream',
@@ -60,9 +57,6 @@ export const curatedCategoryData = {
     id: 'women',
     name: 'Women',
     color: '#D61833',
-    cardImage: '/coshop/category-grid/women-first.webp',
-    curation3D: '/coshop/curation/women.webp',
-    video: '/coshop/videos/women-hover.webm',
     products: [
       {
         id: 'guizio-cami-dress',
@@ -107,9 +101,6 @@ export const curatedCategoryData = {
     id: 'men',
     name: 'Men',
     color: '#2E2638',
-    cardImage: '/coshop/category-grid/men-first.webp',
-    curation3D: '/coshop/curation/men.webp',
-    video: '/coshop/videos/men-hover.webm',
     products: [
       {
         id: 'unbound-merino-black',
@@ -172,9 +163,6 @@ export const curatedCategoryData = {
     id: 'home',
     name: 'Home',
     color: '#4B4E54',
-    cardImage: '/coshop/category-grid/home-first.webp',
-    curation3D: '/coshop/curation/home.webp',
-    video: '/coshop/videos/home-hover.webm',
     products: [
       {
         id: 'fellow-carter-mug',
@@ -229,9 +217,6 @@ export const curatedCategoryData = {
     id: 'fitness',
     name: 'Fitness & nutrition',
     color: '#3E4044',
-    cardImage: '/coshop/category-grid/fitness-first.webp',
-    curation3D: '/coshop/curation/fitness.webp',
-    video: '/coshop/videos/fitness-hover.webm',
     products: [
       {
         id: 'salomon-xt6',
@@ -267,9 +252,6 @@ export const curatedCategoryData = {
     id: 'baby-toddler',
     name: 'Baby & toddler',
     color: '#CF7C48',
-    cardImage: '/coshop/category-grid/baby-toddler-first.webp',
-    curation3D: '/coshop/curation/baby-toddler.webp',
-    video: '/coshop/videos/baby-toddler-hover.webm',
     products: [
       {
         id: 'kyte-baby-leggings',
@@ -295,9 +277,6 @@ export const curatedCategoryData = {
     id: 'sporting',
     name: 'Sporting goods',
     color: '#E64724',
-    cardImage: '/coshop/category-grid/sporting-first.webp',
-    curation3D: '/coshop/curation/sporting.webp',
-    video: '/coshop/videos/sporting-hover.webm',
     products: [
       {
         id: 'bpa-cooler-bag',
@@ -323,9 +302,6 @@ export const curatedCategoryData = {
     id: 'food-drinks',
     name: 'Food & drinks',
     color: '#0067DB',
-    cardImage: '/coshop/category-grid/food-drinks-first.webp',
-    curation3D: '/coshop/curation/food-drinks.webp',
-    video: '/coshop/videos/food-drinks-hover.webm',
     products: [
       {
         id: 'whisps-cheddar',
@@ -351,9 +327,6 @@ export const curatedCategoryData = {
     id: 'toys-games',
     name: 'Toys & games',
     color: '#DF302B',
-    cardImage: '/coshop/category-grid/toys-games-first.webp',
-    curation3D: '/coshop/curation/toys-games.webp',
-    video: '/coshop/videos/toys-games-hover.webm',
     products: [
       {
         id: 'areaware-star-puzzle',
@@ -379,9 +352,6 @@ export const curatedCategoryData = {
     id: 'pet-supplies',
     name: 'Pet supplies',
     color: '#6C98BA',
-    cardImage: '/coshop/category-grid/pet-supplies-first.webp',
-    curation3D: '/coshop/curation/pet-supplies.webp',
-    video: '/coshop/videos/pet-supplies-hover.webm',
     products: [
       {
         id: 'maxbone-treats',

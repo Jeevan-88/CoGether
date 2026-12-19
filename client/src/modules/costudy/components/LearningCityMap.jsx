@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { API_URL } from '../../../config/api.js';
+import { LOCAL_DISTRICTS, LOCAL_BUILDINGS, buildingLessonCount, getLocalCourse, getCompletedNodeIds } from '../data/localCatalog.js';
 
 const API_BASE = API_URL;
 
@@ -54,18 +55,34 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
 
   useEffect(() => {
     async function loadCity() {
+      // Local catalog is the floor: the city renders even if the API is
+      // down or the DB is unseeded. Server data, when present, replaces it
+      // (district grid positions are assigned client-side either way —
+      // the API returns position_x/position_y, not map-canvas coords).
+      const withGrid = (list) =>
+        list.map((d, idx) => ({
+          ...d,
+          grid_x: d.grid_x ?? 100 + (idx % 4) * 580,
+          grid_y: d.grid_y ?? 100 + Math.floor(idx / 4) * 520
+        }));
       try {
         setLoading(true);
         const [distRes, bldRes] = await Promise.all([
           fetch(`${API_BASE}/api/v1/costudy/districts`).then((r) => r.json()),
           fetch(`${API_BASE}/api/v1/costudy/buildings`).then((r) => r.json())
         ]);
-
-        if (distRes.success) setDistricts(distRes.districts || []);
-        if (bldRes.success) setBuildings(bldRes.buildings || []);
+        const apiDistricts = distRes.success ? distRes.districts || [] : [];
+        const apiBuildings = bldRes.success ? bldRes.buildings || [] : [];
+        setDistricts(withGrid(apiDistricts.length ? apiDistricts : LOCAL_DISTRICTS));
+        setBuildings(apiBuildings.length ? apiBuildings : LOCAL_BUILDINGS);
+        if (!apiDistricts.length && !apiBuildings.length) {
+          setError('Live city data unavailable — showing the built-in catalog.');
+        }
       } catch (err) {
         console.error('Failed to load learning city map data:', err);
-        setError('Failed to connect to city grid.');
+        setDistricts(withGrid(LOCAL_DISTRICTS));
+        setBuildings(LOCAL_BUILDINGS);
+        setError('Live city data unavailable — showing the built-in catalog.');
       } finally {
         setLoading(false);
       }
@@ -115,19 +132,20 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
 
   // Jump camera directly to a district
   const jumpToDistrict = (district) => {
-    const x = -(district.grid_x * 0.9) + 400;
-    const y = -(district.grid_y * 0.9) + 250;
-    setCamera({ x, y, zoom: 1.0 });
+    const gx = district.grid_x ?? 100;
+    const gy = district.grid_y ?? 100;
+    setCamera({ x: -gx * 0.9 + 400, y: -gy * 0.9 + 250, zoom: 1.0 });
   };
 
   // Filter buildings if user typed search query
+  const q = searchQuery.trim().toLowerCase();
   const filteredBuildings = buildings.filter((b) => {
-    if (!searchQuery.trim()) return true;
-    return (
-      b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.slug.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    if (!q) return true;
+    return [b.name, b.slug, b.category, b.district_name]
+      .filter(Boolean)
+      .some((field) => field.toLowerCase().includes(q));
   });
+  const completedIds = getCompletedNodeIds();
 
   return (
     <div
@@ -180,8 +198,8 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
               key={dist.id}
               className="cs-district-zone"
               style={{
-                left: `${dist.grid_x || 100 + (idx % 4) * 580}px`,
-                top: `${dist.grid_y || 100 + Math.floor(idx / 4) * 480}px`,
+                left: `${dist.grid_x ?? 100 + (idx % 4) * 580}px`,
+                top: `${dist.grid_y ?? 100 + Math.floor(idx / 4) * 520}px`,
                 width: '480px',
                 minHeight: '380px',
                 borderTopColor: dist.theme_color || '#CCFF00',
@@ -212,44 +230,42 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
               {/* District Buildings Grid */}
               <div className="cs-district-buildings-grid">
                 {districtBuildings.map((bld) => {
-                  const isHtml = bld.slug === 'html-building';
-                  const isLocked = bld.status === 'LOCKED';
+                  const lessonCount = buildingLessonCount(bld);
+                  const isOpen = lessonCount > 0;
+                  const course = isOpen ? getLocalCourse(bld.slug || bld.id) : null;
+                  const doneCount = course
+                    ? course.nodes.filter((n) => completedIds.has(n.id)).length
+                    : 0;
+                  const pct = lessonCount ? Math.round((doneCount / lessonCount) * 100) : 0;
 
                   return (
                     <div
                       key={bld.id}
-                      className={`cs-building-card ${
-                        isHtml ? 'active-target' : ''
-                      } ${isLocked ? 'locked' : ''}`}
+                      className={`cs-building-card ${isOpen ? 'active-target' : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectBuilding(bld);
                       }}
-                      title={bld.name}
+                      title={isOpen ? `${bld.name} — ${lessonCount} lessons ready` : `${bld.name} — lessons coming soon`}
                     >
                       <div className="cs-bld-top">
                         <span className="cs-bld-icon">{getIconEmoji(bld.icon, '🏢')}</span>
                         <span
                           className="cs-bld-status-badge"
-                          style={{
-                            background: isHtml ? '#CCFF00' : isLocked ? '#CCC' : '#FAF7EE'
-                          }}
+                          style={{ background: isOpen ? '#CCFF00' : '#E8E2D2' }}
                         >
-                          {isHtml ? 'ACTIVE MISSION' : isLocked ? 'LOCKED' : 'OPEN'}
+                          {isOpen ? `${lessonCount} LESSON${lessonCount === 1 ? '' : 'S'} READY` : 'COMING SOON'}
                         </span>
                       </div>
                       <div>
                         <div className="cs-bld-title">{bld.name}</div>
                         <div className="cs-bld-meta">
-                          <span>{bld.total_nodes || 6} Nodes</span>
-                          <span>{isHtml ? 'Level 1' : 'Core'}</span>
+                          <span>{bld.category || 'Course'}</span>
+                          <span>{isOpen ? `${doneCount}/${lessonCount} done` : 'Not open yet'}</span>
                         </div>
                       </div>
                       <div className="cs-bld-bar-track">
-                        <div
-                          className="cs-bld-bar-fill"
-                          style={{ width: isHtml ? '25%' : '0%' }}
-                        />
+                        <div className="cs-bld-bar-fill" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
@@ -259,6 +275,23 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
           );
         })}
       </div>
+
+      {(loading || error || (q && filteredBuildings.length === 0)) && (
+        <div
+          style={{
+            position: 'absolute', top: '14px', left: '50%', transform: 'translateX(-50%)',
+            zIndex: 5, background: '#0B0B0B', color: '#FAF7EE', borderRadius: '999px',
+            padding: '7px 16px', fontSize: '0.78rem', fontWeight: 800, pointerEvents: 'none',
+            maxWidth: '92%', textAlign: 'center'
+          }}
+        >
+          {loading
+            ? 'Loading the learning city…'
+            : q && filteredBuildings.length === 0
+              ? `No buildings match “${searchQuery.trim()}” — try a lesson name in the search results above.`
+              : error}
+        </div>
+      )}
 
       {/* Quick Jump District Dock */}
       <div className="cs-district-dock">

@@ -1,11 +1,15 @@
 name: Deploy to Production
 
+# AWS deployment is NOT authorized for CoGether (no AWS credits may be used).
+# Retained as reference only: no tag trigger, manual dispatch with an
+# explicit typed confirmation is required.
 on:
-  push:
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
     inputs:
+      confirm:
+        description: 'Type DEPLOY-AWS-PRODUCTION to confirm AWS use is authorized'
+        required: true
+        default: ''
       release_version:
         description: 'Semantic Version Tag (e.g. v1.0.0)'
         required: true
@@ -21,6 +25,7 @@ concurrency:
 
 jobs:
   verify-release:
+    if: github.event.inputs.confirm == 'DEPLOY-AWS-PRODUCTION'
     name: Verify Release Tag & Test Gate
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -57,7 +62,7 @@ jobs:
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             package-lock.json

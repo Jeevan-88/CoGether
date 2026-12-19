@@ -1,5 +1,7 @@
 # CoGether
 
+> ⚠️ **AWS is not authorized for CoGether** (no AWS credits may be used). AWS deploy workflows are manual-confirmation-only and the Terraform/AWS docs below are retained as reference. Use a non-AWS stack (see Phase 1/2 audit reports).
+
 > Real-time shared social spaces across **Co-Watch**, **Co-Play**, **Co-Shop**, and **Co-Study**, backed by WebRTC, Socket.IO, Express, PostgreSQL, and Redis.
 
 Live web app: `https://www.cogether.tech` · API & Signaling gateway: `https://api.cogether.tech`

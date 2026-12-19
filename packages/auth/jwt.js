@@ -35,6 +35,14 @@ function signToken(payload, options = {}) {
 
   const claims = {
     ...payload,
+    // Normalise subject: some callers pass userId instead of sub.
+    ...(payload.sub || !payload.userId ? {} : { sub: payload.userId }),
+    // Every token carries issuer/audience/type so verification can reject
+    // tokens minted for another purpose or system. Access tokens default
+    // to type 'access'; MFA tickets etc. pass their own type in payload.
+    iss: payload.iss || 'cogether',
+    aud: payload.aud || 'cogether-web',
+    type: payload.type || 'access',
     iat: now,
     exp: now + expiresInSeconds
   };
@@ -85,11 +93,37 @@ function verifyToken(token, options = {}) {
   }
 
   try {
+    const header = JSON.parse(base64UrlDecode(encodedHeader));
+    if (header.alg !== 'HS256' || header.typ !== 'JWT') {
+      return { valid: false, error: 'Unexpected token header' };
+    }
     const claims = JSON.parse(base64UrlDecode(encodedPayload));
     const now = Math.floor(Date.now() / 1000);
 
-    if (claims.exp && claims.exp < now) {
+    // exp is mandatory: a token without expiry must never be accepted.
+    if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp)) {
+      return { valid: false, error: 'Token missing required exp claim' };
+    }
+    if (claims.exp <= now) {
       return { valid: false, error: 'Token has expired', expired: true };
+    }
+    if (typeof claims.iat === 'number' && claims.iat > now + 60) {
+      return { valid: false, error: 'Token issued in the future' };
+    }
+    if (typeof claims.nbf === 'number' && claims.nbf > now + 60) {
+      return { valid: false, error: 'Token not yet valid' };
+    }
+    const expectedIss = options.issuer || 'cogether';
+    const expectedAud = options.audience || 'cogether-web';
+    if (claims.iss !== expectedIss) {
+      return { valid: false, error: 'Invalid token issuer' };
+    }
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!audiences.includes(expectedAud)) {
+      return { valid: false, error: 'Invalid token audience' };
+    }
+    if (options.expectedType && claims.type !== options.expectedType) {
+      return { valid: false, error: 'Invalid token type' };
     }
 
     return { valid: true, claims };

@@ -139,9 +139,18 @@ async function runPhase3ArchitectureTests() {
   // ── [4/6] Watch Room Lifecycle & Authoritative State ──
   console.log('\n── [4/6] Watch Room Lifecycle & Authoritative State ──');
   try {
+    // Room APIs require authentication; mint a token for a temp DB user.
+    const { signToken } = require('../packages/auth/jwt');
+    const hostRes = await db.query(
+      `INSERT INTO identity.users (email, name, display_name, is_verified)
+       VALUES ($1, 'CoWatch Host', 'CoWatch Host', TRUE) RETURNING id`,
+      [`cowatch-host-${Date.now()}@cogether.test`]
+    );
+    const hostToken = signToken({ sub: hostRes.rows[0].id, displayName: 'CoWatch Host' });
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${hostToken}` };
     const createRes = await fetch(`${API_BASE}/api/v1/cowatch/rooms`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         title: 'Architectural Verification Party',
         contentId: 'night-of-the-living-dead-1968',
@@ -155,7 +164,7 @@ async function runPhase3ArchitectureTests() {
     assert(roomCode.startsWith('CW-'), 'Room code must have CW- prefix');
     recordPass('POST /api/v1/cowatch/rooms generates new watch room with unique room_code');
 
-    const getRes = await fetch(`${API_BASE}/api/v1/cowatch/rooms/${roomCode}`);
+    const getRes = await fetch(`${API_BASE}/api/v1/cowatch/rooms/${roomCode}`, { headers: authHeaders });
     const getData = await getRes.json();
     assert.strictEqual(getData.success, true);
     assert.strictEqual(getData.room.content_id, 'night-of-the-living-dead-1968');

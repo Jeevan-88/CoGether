@@ -233,7 +233,12 @@ async function runTests() {
     });
     // 11. Delete Account
     await test('DELETE /account permanently purges user and sessions', async () => {
-      const res = await invokeRoute('DELETE', '/account', {}, {
+      // Reauthentication required: token alone must not delete the account.
+      const noPassword = await invokeRoute('DELETE', '/account', {}, {
+        authorization: `Bearer ${accessToken}`
+      });
+      assert.strictEqual(noPassword.status, 401);
+      const res = await invokeRoute('DELETE', '/account', { password: testPassword }, {
         authorization: `Bearer ${accessToken}`
       });
       assert.strictEqual(res.status, 200);

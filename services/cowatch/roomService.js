@@ -9,7 +9,8 @@ const crypto = require('crypto');
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = 'CW-';
-  for (let i = 0; i < 6; i++) {
+  // 10 chars from a 32-char alphabet = 50 bits (was 30 bits, guessable)
+  for (let i = 0; i < 10; i++) {
     code += chars.charAt(crypto.randomInt(chars.length));
   }
   return code;

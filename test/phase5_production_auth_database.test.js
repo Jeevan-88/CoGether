@@ -70,26 +70,31 @@ async function runVerification() {
 
   try {
     // ----------------------------------------------------
-    // TEST 1: Database Audit & Jeevan's Account Preservation
+    // TEST 1: Optional account-preservation check
+    // Only runs when PRESERVE_CHECK_USER_ID (+ optional
+    // PRESERVE_CHECK_EMAIL) are provided via the environment, e.g. against
+    // a restored staging database. Personal identifiers must never be
+    // hard-coded in the test suite, and a clean test DB must pass.
     // ----------------------------------------------------
-    console.log('--- TEST 1: Database & Jeevan\'s Account Preservation ---');
-    const jeevanUserId = '02503ede-23ab-4b59-9275-321213f75201';
-    const userRes = await db.query(
-      `SELECT u.id, u.status, u.email, u.password_hash, p.username, p.display_name, p.avatar_config
-       FROM identity.users u
-       JOIN identity.profiles p ON u.id = p.user_id
-       WHERE u.id = $1`,
-      [jeevanUserId]
-    );
-
-    assert(userRes.rows.length === 1, 'Jeevan\'s account exists in PostgreSQL');
-    const jeevan = userRes.rows[0];
-    assert(jeevan.email === 'jeevanyadav2008@gmail.com', `Email matches jeevanyadav2008@gmail.com (got: ${jeevan.email})`);
-    assert(jeevan.username === 'jeevan_yadav', `Username is jeevan_yadav (got: ${jeevan.username})`);
-    assert(jeevan.display_name === 'Jeevan Yadav', `Display name is Jeevan Yadav (got: ${jeevan.display_name})`);
-    assert(jeevan.avatar_config && typeof jeevan.avatar_config === 'object', 'Avatar config exists in DB');
-    assert(jeevan.avatar_config.eyesId === 'eyes-03-relaxed-amber', `Custom avatar eyes intact (got: ${jeevan.avatar_config?.eyesId})`);
-    assert(jeevan.password_hash && jeevan.password_hash.startsWith('$argon2id$'), 'Password hash is OWASP Argon2id');
+    console.log('--- TEST 1: Account Preservation (optional, env-driven) ---');
+    const preserveUserId = process.env.PRESERVE_CHECK_USER_ID || null;
+    if (preserveUserId) {
+      const userRes = await db.query(
+        `SELECT u.id, u.status, u.email, u.password_hash, p.username, p.display_name, p.avatar_config
+         FROM identity.users u
+         JOIN identity.profiles p ON u.id = p.user_id
+         WHERE u.id = $1`,
+        [preserveUserId]
+      );
+      assert(userRes.rows.length === 1, 'Preserved account exists in PostgreSQL');
+      const preserved = userRes.rows[0] || {};
+      if (process.env.PRESERVE_CHECK_EMAIL) {
+        assert(preserved.email === process.env.PRESERVE_CHECK_EMAIL, 'Preserved account email matches');
+      }
+      assert(preserved.password_hash && preserved.password_hash.startsWith('$argon2id$'), 'Password hash is OWASP Argon2id');
+    } else {
+      console.log('  ⏭️  SKIP: PRESERVE_CHECK_USER_ID not set (clean-database run)');
+    }
 
     // ----------------------------------------------------
     // TEST 2: 5-Minute Guest Mode & Expiration
@@ -122,7 +127,7 @@ async function runVerification() {
     assert(guestFriendReq.body.error?.code === 'GUEST_RESTRICTED', `Error code is GUEST_RESTRICTED (got: ${guestFriendReq.body.error?.code})`);
 
     // Check guest restriction: cannot send DM
-    const guestDmReq = await request('POST', '/api/v1/social/messages', { recipientUserId: jeevanUserId, ciphertext: 'test', iv: 'test' }, { Authorization: `Bearer ${guestToken}` });
+    const guestDmReq = await request('POST', '/api/v1/social/messages', { recipientUserId: '00000000-0000-4000-8000-000000000001', ciphertext: 'test', iv: 'test' }, { Authorization: `Bearer ${guestToken}` });
     assert(guestDmReq.status === 403, `Guest blocked from sending DMs (got ${guestDmReq.status})`);
 
     // Test Expiration: manually expire guest in DB
@@ -298,7 +303,7 @@ async function runVerification() {
 
     assert(roomRes.status === 201, `Private room created (got: ${roomRes.status})`);
     const roomCode = roomRes.body.room?.room_code;
-    assert(/^DUEL-[0-9A-F]{6}$/.test(roomCode), `Room code is cryptographically formatted DUEL-XXXXXX (got: ${roomCode})`);
+    assert(/^DUEL-[0-9A-F]{10}$/.test(roomCode), `Room code is cryptographically formatted DUEL-XXXXXXXXXX (got: ${roomCode})`);
 
     // Clean up test users
     console.log('\n--- Cleanup test records ---');

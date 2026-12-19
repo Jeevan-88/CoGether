@@ -7,6 +7,7 @@ client/dist/
 *.log
 .env*
 !**/.env.example
+!**/.env.*.example
 .playwright-mcp/
 coverage/
 .test_last_otp.json
@@ -15,8 +16,10 @@ coverage/
 /*.js
 !*.config.js
 scratch/
-scripts/
+scripts/*
 !scripts/backup-database.js
+!scripts/verify-staging-config.js
+!scripts/deploy-lightsail.sh
 .vercel/
 .wsl_ip
 

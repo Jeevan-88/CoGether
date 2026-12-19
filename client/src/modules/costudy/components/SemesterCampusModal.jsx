@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL } from '../../../config/api.js';
+import { getLocalCurriculum } from '../data/localCatalog.js';
 
 const API_BASE = API_URL;
 
@@ -17,12 +18,15 @@ export default function SemesterCampusModal({ onClose, onSelectSubject }) {
       try {
         setLoading(true);
         const res = await fetch(`${API_BASE}/api/v1/costudy/curriculum`);
-        const data = await res.json();
-        if (data.success && data.semesters) {
-          setCurriculum(data.semesters);
-        }
+        const data = await res.json().catch(() => null);
+        const semesters = data?.success ? data.semesters || [] : [];
+        const hasCourses = semesters.some((sem) => (sem.courses || sem.subjects || []).length > 0);
+        // API down or curriculum unseeded: show the built-in catalog mapping
+        // instead of an empty modal.
+        setCurriculum(hasCourses ? semesters : getLocalCurriculum().semesters);
       } catch (err) {
         console.error('Failed to load university curriculum:', err);
+        setCurriculum(getLocalCurriculum().semesters);
       } finally {
         setLoading(false);
       }
@@ -77,6 +81,11 @@ export default function SemesterCampusModal({ onClose, onSelectSubject }) {
                     <div className="cs-sem-title">SEMESTER {semNum}</div>
 
                     <div className="cs-sem-subjects-list">
+                      {courses.length === 0 && (
+                        <div style={{ fontSize: '0.72rem', color: '#888', fontWeight: 700, padding: '4px 2px' }}>
+                          Courses coming soon
+                        </div>
+                      )}
                       {courses.map((course) => (
                         <div
                           key={course.id}

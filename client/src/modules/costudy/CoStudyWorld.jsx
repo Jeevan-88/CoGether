@@ -8,6 +8,7 @@ import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
 import MergedCameraView from './MergedCameraView';
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
+import { searchCatalog, totalLocalLessons } from './data/localCatalog.js';
 
 /**
  * CoStudy World — 2D Learning City & Gamified CSE Knowledge World
@@ -45,7 +46,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     level: 1,
     xp: 0,
     streakDays: 0,
-    activeMission: 'HTML Building • Document Anatomy'
+    activeMission: `${totalLocalLessons()} lessons open across the city`
   });
 
   React.useEffect(() => {
@@ -84,23 +85,37 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
   };
 
   // Node completed handler
-  const handleNodeComplete = (nodeId, evalResult) => {
-    setPlayerStats((prev) => ({
-      ...prev,
-      xp: prev.xp + 100,
-      activeMission: 'HTML Building • Elements Lab'
-    }));
+  const handleNodeComplete = (nodeId) => {
+    setPlayerStats((prev) => ({ ...prev, xp: prev.xp + 100 }));
   };
 
-  // Selection from University Semester Modal
+  // Selection from University Semester Modal. The curriculum API returns
+  // building_id but no building_slug — fall back to the id (the roadmap
+  // endpoint and local catalog both resolve ids), never to a hardcoded
+  // building, which used to send every subject to the HTML Building.
   const handleSelectSubjectFromCampus = (subject) => {
     setSelectedBuilding({
       id: subject.building_id,
-      slug: subject.building_slug || 'html-building',
+      slug: subject.building_slug || subject.building_id,
+      subject_slug: subject.subject_slug || subject.slug,
       name: subject.building_name || subject.name,
-      district_id: 'dist_web'
+      district_id: subject.district_id || null
     });
     setCurrentView('BUILDING_INTERIOR');
+  };
+
+  // Search results (courses + lessons) from the local catalog.
+  const searchResults = searchQuery.trim() ? searchCatalog(searchQuery) : [];
+  const handleSearchResult = (result) => {
+    setSearchQuery('');
+    setSelectedBuilding(result.building);
+    if (result.type === 'lesson' && result.node) {
+      setSelectedNode(result.node);
+      setSubjectContext(result.subject || null);
+      setCurrentView('LESSON_STAGE');
+    } else {
+      setCurrentView('BUILDING_INTERIOR');
+    }
   };
 
   return (
@@ -128,15 +143,53 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             <span>{playerStats.activeMission}</span>
           </div>
 
-          <div className="cs-search-input-wrap">
+          <div className="cs-search-input-wrap" style={{ position: 'relative' }}>
             <span className="cs-search-icon">🔍</span>
             <input
               type="text"
               className="cs-search-input"
-              placeholder="Search CSE buildings, algorithms, or concepts..."
+              placeholder="Search courses or lessons — try “flexbox”, “python”, “join”…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && searchResults.length) handleSearchResult(searchResults[0]);
+                if (e.key === 'Escape') setSearchQuery('');
+              }}
             />
+            {searchQuery.trim() && (
+              <div
+                style={{
+                  position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, zIndex: 50,
+                  background: '#FFFDF4', border: '2px solid #0B0B0B', borderRadius: '10px',
+                  boxShadow: '4px 4px 0 #0B0B0B', overflow: 'hidden', minWidth: '300px'
+                }}
+              >
+                {searchResults.length === 0 ? (
+                  <div style={{ padding: '12px 14px', fontSize: '0.82rem', fontWeight: 700, color: '#666' }}>
+                    No course or lesson matches “{searchQuery.trim()}” yet.
+                  </div>
+                ) : (
+                  searchResults.map((result, i) => (
+                    <button
+                      key={`${result.type}-${result.title}-${i}`}
+                      onClick={() => handleSearchResult(result)}
+                      style={{
+                        display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer',
+                        padding: '10px 14px', background: 'transparent', border: 'none',
+                        borderTop: i ? '1px solid #E8E2D2' : 'none'
+                      }}
+                    >
+                      <span style={{ fontWeight: 900, fontSize: '0.86rem', color: '#0B0B0B' }}>
+                        {result.type === 'lesson' ? '📖 ' : '🎓 '}{result.title}
+                      </span>
+                      <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#777' }}>
+                        {result.subtitle}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -234,7 +287,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
               <>
                 <span className="cs-crumb-separator">/</span>
                 <span className="cs-crumb-active">
-                  Node 0{selectedNode.node_order}: {selectedNode.title}
+                  Lesson {selectedNode.node_order}: {selectedNode.title}
                 </span>
               </>
             )}
@@ -249,7 +302,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#777' }}>
-              DISTRICT: WEB & CLOUD SYSTEMS
+              {selectedBuilding?.name ? selectedBuilding.name.toUpperCase() : 'LEARNING CITY'}
             </span>
           </div>
         </div>
@@ -274,6 +327,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
         {/* 3. 10-Step Lesson Stage */}
         {currentView === 'LESSON_STAGE' && (
           <LessonStage
+            key={selectedNode?.id || 'node_html_01'}
             nodeId={selectedNode?.id || 'node_html_01'}
             subject={subjectContext}
             onNodeComplete={handleNodeComplete}

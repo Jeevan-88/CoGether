@@ -17,8 +17,9 @@ class PrivateRoomService {
       throw new Error('Host user ID and game ID are required');
     }
 
-    // Generate unique readable room code: e.g. "DUEL-4A8F2B"
-    const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    // Generate unique readable room code: e.g. "DUEL-4A8F2B91C0"
+    // 40 bits of entropy (was 24 bits)
+    const randomSuffix = crypto.randomBytes(5).toString('hex').toUpperCase();
     const roomCode = `DUEL-${randomSuffix}`;
     const maxCapacity = options.maxCapacity || 2;
     const metadata = options.metadata || {};

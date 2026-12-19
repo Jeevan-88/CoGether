@@ -41,7 +41,7 @@ export default function GameShell({
   onBackToHome
 }) {
   const [activeMode, setActiveMode] = useState(initialMode);
-  const [roomId, setRoomId] = useState(() => initialRoomId || 'duel-' + Math.floor(1000 + Math.random() * 9000));
+  const [roomId, setRoomId] = useState(() => initialRoomId || 'duel-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')); // 40-bit, was 4-digit guessable
   const [loading, setLoading] = useState(true);
   const [launchError, setLaunchError] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -82,7 +82,8 @@ export default function GameShell({
   // Normalize game object properties (n -> title, thumb -> thumbnail) - Memoized to prevent infinite re-launch
   const normalizedGame = React.useMemo(() => {
     if (!game) return null;
-    let url = game.launchUrl || game.url || `/games/${game.id}/index.html`;
+    const isBuiltin = game.id === 'ttt'; // rendered in-room, no iframe
+    let url = game.launchUrl || game.url || (isBuiltin ? '' : `/games/${game.id}/index.html`);
     if (game.id === 'afterhours' && !url.includes('autoplay=true')) {
       url += (url.includes('?') ? '&' : '?') + 'autoplay=true';
     }
@@ -92,8 +93,10 @@ export default function GameShell({
       thumbnail: game.thumbnail || game.thumb || '',
       category: game.category || game.cat || 'Arcade',
       launchUrl: url,
-      distributionStatus: game.distributionStatus || 'AVAILABLE',
-      licenseStatus: game.licenseStatus || 'VERIFIED_OPEN_SOURCE'
+      // Never assume a game is licensed/available: only games explicitly
+      // marked playable (ok + a real launch URL) get available defaults.
+      distributionStatus: game.distributionStatus || (game.ok && (game.launchUrl || game.url || isBuiltin) ? 'AVAILABLE' : 'UNAVAILABLE'),
+      licenseStatus: game.licenseStatus || (isBuiltin ? 'ORIGINAL_BUILTIN' : game.ok && (game.launchUrl || game.url) ? 'VERIFIED_OPEN_SOURCE' : 'PENDING_REVIEW')
     };
   }, [game?.id, game?.launchUrl, game?.title, game?.thumb, game?.thumbnail]);
 
@@ -135,6 +138,13 @@ export default function GameShell({
 
     if (!normalizedGame) {
       setLaunchError(new GameLaunchError('No game metadata provided', 'ERR_NULL_GAME'));
+      setLoading(false);
+      return;
+    }
+
+    if (normalizedGame.id === 'ttt') {
+      // Built-in game: GameViewport/GameSplitArena render it directly.
+      setLaunchError(null);
       setLoading(false);
       return;
     }
@@ -256,6 +266,8 @@ export default function GameShell({
   // Listen for iframe game state postMessages (scores, tile grids, game over, game won)
   useEffect(() => {
     const handleMessage = (event) => {
+      // Only accept score sync from our own embedded game iframe.
+      if (event.origin !== window.location.origin) return;
       if (!event.data || event.data.type !== 'COPLAY_GAME_SYNC') return;
 
       const { payload } = event.data;

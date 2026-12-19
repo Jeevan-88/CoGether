@@ -4,6 +4,7 @@ import {
   Wifi, Activity, ShieldCheck 
 } from 'lucide-react';
 import CoGetherButton from './CoGetherButton.jsx';
+import TicTacDuel from './TicTacDuel.jsx';
 import './GameSplitArena.css';
 
 /**
@@ -251,7 +252,13 @@ export default function GameSplitArena({
 
           {/* Game Viewport Mount Slot */}
           <div className="pane-game-body">
-            <div className="local-iframe-container" ref={localViewportRef} />
+            {game?.id === 'ttt' ? (
+              <div className="local-iframe-container">
+                <TicTacDuel currentUsername={currentUsername} />
+              </div>
+            ) : (
+              <div className="local-iframe-container" ref={localViewportRef} />
+            )}
 
             {localOver && (
               <div className="pane-eliminated-scrim fade-in">

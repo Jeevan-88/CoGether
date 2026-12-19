@@ -1,0 +1,169 @@
+# CoGether staging — single-instance stack (AWS Lightsail Mumbai recommended;
+# also works on a small EC2/Hetzner VPS). Budget design: ONE instance running
+# API+Socket.IO, PostgreSQL, Redis, Caddy (HTTPS) and coturn (WebRTC TURN).
+# No load balancer, no NAT gateway, no managed DB/Redis — those alone would
+# break the $10-15/month server+database cap.
+#
+# Usage on the instance (after creating .env from .env.staging.example and
+# filling secrets via the provider console / SSH, never via chat or git):
+#   docker compose -f infra/staging/docker-compose.staging.yml --env-file infra/staging/.env up -d --build
+# Migrations run automatically before the server accepts traffic
+# (server/start.js); a migration failure is fatal in staging.
+name: cogether-staging
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"   # disk/cost guard: logs can never fill the volume
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN e.g. api-staging.cogether.tech}
+    depends_on:
+      - server
+    mem_limit: 128m
+
+  server:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.server
+    restart: unless-stopped
+    logging: *default-logging
+    # Not published publicly: Caddy is the only ingress (plus coturn ports).
+    expose:
+      - "3001"
+    environment:
+      NODE_ENV: staging
+      PORT: "3001"
+      HOST: 0.0.0.0
+      TRUST_PROXY_HOPS: "1"          # exactly one proxy (Caddy) in front
+      FORCE_SECURE_COOKIES: "true"
+      MIGRATION_CHECKSUM_STRICT: "true"
+      CLIENT_URL: ${CLIENT_URL:?}
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      CORS_ORIGIN: ${CORS_ORIGIN:?}
+      # Recommended $7 mode: DATABASE_URL=Neon free tier (Singapore, sslmode=require),
+      # REDIS_URL=Upstash free tier (rediss://). All-in-one mode (--profile local-db):
+      # DATABASE_URL=postgresql://USER:PASS@db:5432/DB and DATABASE_SSL=false.
+      DATABASE_URL: ${DATABASE_URL:?}
+      DATABASE_SSL: ${DATABASE_SSL:-true}
+      REDIS_URL: ${REDIS_URL:?}
+      REDIS_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET:?}
+      OTP_HMAC_KEY: ${OTP_HMAC_KEY:?}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?}
+      COOKIE_SECRET: ${COOKIE_SECRET:?}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-resend}
+      FROM_EMAIL: ${FROM_EMAIL:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:?}
+      COTURN_URLS: ${COTURN_URLS:-}
+      COTURN_SECRET: ${COTURN_SECRET:-}
+      TURN_PROVIDER: ${TURN_PROVIDER:-coturn}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      # Deliberately NO AWS_* keys: plain env vars are free; if S3 is ever
+      # used, prefer an instance IAM role over long-lived keys.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/ready || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 640m  # fits the 1 GB Lightsail bundle with Caddy+coturn
+
+  db:
+    profiles: ["local-db"]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cogether_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-cogether_staging}
+    # No published port: reachable only from the server container.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cogether_user} -d ${POSTGRES_DB:-cogether_staging}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+
+  redis:
+    profiles: ["local-db"]
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?}", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD --no-auth-warning ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 160m
+
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    logging: *default-logging
+    # Host networking is required for correct WebRTC relay addressing.
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --realm=${TURN_DOMAIN:?set TURN_DOMAIN e.g. turn-staging.cogether.tech}
+      - --server-name=${TURN_DOMAIN:?}
+      - --external-ip=${TURN_EXTERNAL_IP:?set to the instance static public IP}
+      - --listening-port=3478
+      - --min-port=49152
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${COTURN_SECRET:?}
+      - --fingerprint
+      - --no-multicast-peers
+      - --no-cli
+      # Bandwidth/cost guards: cap concurrent relays and per-session rate so
+      # TURN can never generate a surprise egress bill.
+      - --total-quota=20
+      - --user-quota=4
+      - --bps-capacity=10485760
+    mem_limit: 160m
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

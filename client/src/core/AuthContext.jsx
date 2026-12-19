@@ -271,6 +271,9 @@ export function AuthProvider({ children }) {
         return { success: false, ...data };
       }
 
+      if (data.mfaRequired) {
+        return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
+      }
       localStorage.setItem('cogether_access_token', data.accessToken);
       if (data.refreshToken) {
         localStorage.setItem('cogether_refresh_token', data.refreshToken);
@@ -336,6 +339,9 @@ export function AuthProvider({ children }) {
         return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
       }
 
+      if (data.mfaRequired) {
+        return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
+      }
       localStorage.setItem('cogether_access_token', data.accessToken);
       if (data.refreshToken) {
         localStorage.setItem('cogether_refresh_token', data.refreshToken);
@@ -422,6 +428,9 @@ export function AuthProvider({ children }) {
         return { success: false, ...data };
       }
 
+      if (data.mfaRequired) {
+        return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
+      }
       localStorage.setItem('cogether_access_token', data.accessToken);
       if (data.refreshToken) {
         localStorage.setItem('cogether_refresh_token', data.refreshToken);
@@ -583,6 +592,9 @@ export function AuthProvider({ children }) {
         return { success: false, ...data };
       }
 
+      if (data.mfaRequired) {
+        return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
+      }
       localStorage.setItem('cogether_access_token', data.accessToken);
       if (data.refreshToken) {
         localStorage.setItem('cogether_refresh_token', data.refreshToken);
@@ -774,7 +786,7 @@ export function AuthProvider({ children }) {
     setPreferences(null);
   };
 
-  const deleteAccount = async () => {
+  const deleteAccount = async (password, confirmation) => {
     const token = accessToken || localStorage.getItem('cogether_access_token');
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/account`, {
@@ -783,7 +795,8 @@ export function AuthProvider({ children }) {
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
-        credentials: 'include'
+        credentials: 'include',
+        body: JSON.stringify({ password, confirmation })
       });
       const data = await res.json();
       if (!res.ok || !data.success) {

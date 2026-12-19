@@ -32,7 +32,11 @@ export class PersonSegmenter {
 
     // Latest segmentation result
     this.latestResult = null;
-    this.pendingResolvers = [];
+    // Serial inference queue: one shared segmenter serves local + remotes,
+    // and MediaPipe results carry no caller tag, so requests MUST run one
+    // at a time or a mask computed for one person resolves another's call.
+    this.queue = [];
+    this.activeResolver = null;
   }
 
   /**
@@ -117,23 +121,27 @@ export class PersonSegmenter {
       return null;
     }
 
-    if (this.isProcessing) {
-      // Skip frame if previous inference is still executing (preserves target FPS)
-      return this.latestResult;
-    }
-
-    this.isProcessing = true;
-    const now = performance.now();
-
     return new Promise((resolve) => {
-      this.pendingResolvers.push(resolve);
-      this.segmenter
-        .send({ image: videoElement })
-        .catch((err) => {
-          console.error('[PersonSegmenter] Inference send error:', err);
-          this.isProcessing = false;
-          resolve(this.latestResult);
-        });
+      // Cap the backlog: stale frames are worthless, drop oldest (null =
+      // caller keeps its previous mask) instead of building latency.
+      while (this.queue.length >= 4) this.queue.shift().resolve(null);
+      this.queue.push({ videoElement, resolve });
+      this.pumpQueue();
+    });
+  }
+
+  pumpQueue() {
+    if (this.isProcessing || this.queue.length === 0 || !this.segmenter) return;
+    const job = this.queue.shift();
+    this.isProcessing = true;
+    this.activeResolver = job.resolve;
+    this.segmenter.send({ image: job.videoElement }).catch((err) => {
+      console.error('[PersonSegmenter] Inference send error:', err);
+      this.isProcessing = false;
+      const resolve = this.activeResolver;
+      this.activeResolver = null;
+      if (resolve) resolve(null);
+      this.pumpQueue();
     });
   }
 
@@ -175,10 +183,12 @@ export class PersonSegmenter {
   }
 
   resolvePending(result) {
-    while (this.pendingResolvers.length > 0) {
-      const resolve = this.pendingResolvers.shift();
-      resolve(result);
-    }
+    // Resolve ONLY the caller whose frame produced this result, then run
+    // the next queued frame.
+    const resolve = this.activeResolver;
+    this.activeResolver = null;
+    if (resolve) resolve(result);
+    this.pumpQueue();
   }
 
   /**
@@ -285,6 +295,8 @@ export class PersonSegmenter {
     }
     this.isInitialized = false;
     this.latestResult = null;
-    this.pendingResolvers = [];
+    if (this.activeResolver) this.activeResolver(null);
+    this.activeResolver = null;
+    while (this.queue.length > 0) this.queue.shift().resolve(null);
   }
 }

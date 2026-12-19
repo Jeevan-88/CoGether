@@ -160,9 +160,9 @@ function verifyMfaToken({ token, secret, lastUsedTimeStep = 0 }) {
 function generateRecoveryCodes(count = 8) {
   const codes = [];
   for (let i = 0; i < count; i++) {
-    const part1 = crypto.randomBytes(2).toString('hex').toUpperCase();
-    const part2 = crypto.randomBytes(2).toString('hex').toUpperCase();
-    codes.push(`${part1}-${part2}`);
+    // 80 bits of entropy (was 32 bits, brute-forceable offline/online).
+    const hex = crypto.randomBytes(10).toString('hex').toUpperCase();
+    codes.push(hex.match(/.{5}/g).join('-'));
   }
   return codes;
 }

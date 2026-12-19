@@ -1,0 +1,78 @@
+# CoGether staging — BUDGET ALTERNATIVE blueprint (Render, Singapore region).
+# Use ONLY if the single-instance AWS Lightsail route is not chosen.
+# Known tradeoffs vs Lightsail: no UDP ingress, so coturn cannot run here —
+# TURN must be managed (Twilio/Cloudflare, pay-per-GB, watch egress cost);
+# database/Redis come from Neon/Upstash free tiers (see Phase 3 report).
+# Secrets are entered in the Render dashboard (sync: false), never in git.
+services:
+  - type: web
+    name: cogether-api-staging
+    runtime: docker
+    region: singapore
+    plan: starter            # smallest always-on instance (no sleep)
+    dockerfilePath: ./infra/docker/Dockerfile.server
+    dockerContext: .
+    healthCheckPath: /health/ready
+    autoDeploy: false        # manual deploys only: staging changes are deliberate
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: FORCE_SECURE_COOKIES
+        value: "true"
+      - key: MIGRATION_CHECKSUM_STRICT
+        value: "true"
+      - key: DATABASE_SSL
+        value: "true"
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: TURN_PROVIDER
+        value: twilio
+      # Entered securely in Render dashboard:
+      - key: CLIENT_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: OTP_HMAC_KEY
+        sync: false
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: COOKIE_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: FROM_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_API_KEY
+        sync: false
+      - key: TWILIO_API_SECRET
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false

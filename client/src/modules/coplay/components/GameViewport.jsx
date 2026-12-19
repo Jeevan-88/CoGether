@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import CoGetherButton from './CoGetherButton.jsx';
 import GameSplitArena from './GameSplitArena.jsx';
+import TicTacDuel from './TicTacDuel.jsx';
 import './GameViewport.css';
 
 /**
@@ -69,10 +70,16 @@ export default function GameViewport({
                 {/* The Active Display Screen (Nested precisely with curved corners matching bezel) */}
                 <div className={`pc-monitor-screen-display ${isFullscreen ? 'is-fullscreen-mount' : ''}`}>
                   {/* Actual Sandboxed Game Iframe Mount Slot */}
-                  <div
-                    ref={viewportRef}
-                    className={`game-iframe-mount-point ${launchError ? 'has-error' : ''}`}
-                  />
+                  {game?.id === 'ttt' ? (
+                    <div className="game-iframe-mount-point">
+                      <TicTacDuel currentUsername={currentUsername} />
+                    </div>
+                  ) : (
+                    <div
+                      ref={viewportRef}
+                      className={`game-iframe-mount-point ${launchError ? 'has-error' : ''}`}
+                    />
+                  )}
 
                   {/* Arcade Loading Scrim */}
                   {loading && !launchError && (

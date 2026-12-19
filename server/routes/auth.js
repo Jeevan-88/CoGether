@@ -73,7 +73,9 @@ function extractCookie(req, name) {
 }
 
 function getClientIp(req) {
-  return String(req.headers?.['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
+  // req.ip honours Express 'trust proxy' (TRUST_PROXY_HOPS); raw
+  // X-Forwarded-For is client-spoofable and must not key rate limits.
+  return String(req.ip || 'unknown');
 }
 
 async function checkRateLimit(key, limit, windowSec) {
@@ -259,6 +261,16 @@ async function requireAuth(req, res, next) {
 
     const verified = verifyToken(token);
     const decoded = verified?.valid ? verified.claims : null;
+    // MFA challenge tickets and guest tokens are NOT access tokens. This
+    // middleware guards onboarding, account deletion, /me and billing;
+    // accepting a pre-MFA ticket here would bypass the second factor.
+    if (decoded && (decoded.type !== 'access' || decoded.isGuest)) {
+      return res.status(401).json({
+        success: false,
+        error: decoded.type === 'mfa_challenge' ? 'MFA_REQUIRED' : 'INVALID_TOKEN',
+        message: 'A full sign-in session is required.'
+      });
+    }
     if (!decoded || (!decoded.userId && !decoded.sub && !decoded.id)) {
       return res.status(401).json({
         success: false,
@@ -1076,6 +1088,28 @@ router.post('/onboarding', requireAuth, async (req, res) => {
 router.delete('/account', requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
+    // Reauthentication required: a stolen access token alone must not be
+    // able to permanently delete the account.
+    const userRow = (await db.query(
+      'SELECT password_hash FROM identity.users WHERE id = $1 LIMIT 1', [userId]
+    )).rows[0];
+    if (!userRow) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND' });
+    if (userRow.password_hash) {
+      const password = req.body?.password;
+      if (!password || !(await verifyPassword(password, userRow.password_hash))) {
+        return res.status(401).json({
+          success: false,
+          error: 'REAUTHENTICATION_REQUIRED',
+          message: 'Enter your current password to delete your account.'
+        });
+      }
+    } else if (req.body?.confirmation !== 'DELETE') {
+      return res.status(401).json({
+        success: false,
+        error: 'REAUTHENTICATION_REQUIRED',
+        message: 'Type DELETE to confirm account deletion.'
+      });
+    }
     await revokeAllUserSessions(userId).catch(() => {});
     await db.query(`DELETE FROM identity.users WHERE id = $1`, [userId]);
 

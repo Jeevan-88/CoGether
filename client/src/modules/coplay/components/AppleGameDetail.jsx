@@ -10,6 +10,8 @@ export default function AppleGameDetail({
   onOpenInviteModal 
 }) {
   const data = getGameLandingData(game?.id || '2048');
+  const playable = Boolean(game && game.ok && (game.launchUrl || game.id === 'ttt'));
+  const playLabel = playable ? 'PLAY NOW' : 'COMING SOON';
   const [isScrolledPastHero, setIsScrolledPastHero] = useState(false);
 
   useEffect(() => {
@@ -55,10 +57,10 @@ export default function AppleGameDetail({
           <button
             type="button"
             className="apple-fixed-play-btn"
-            onClick={() => onLaunchPlay(game)}
+            onClick={() => playable && onLaunchPlay(game)}
           >
             <Play size={13} fill="#1d1d1f" />
-            <span>PLAY NOW</span>
+            <span>{playLabel}</span>
           </button>
         </div>
       </header>
@@ -94,10 +96,10 @@ export default function AppleGameDetail({
                   <button
                     type="button"
                     className="apple-btn-play-hero"
-                    onClick={() => onLaunchPlay(game)}
+                    onClick={() => playable && onLaunchPlay(game)}
                   >
                     <Play size={18} fill="#1d1d1f" />
-                    <span>PLAY NOW</span>
+                    <span>{playLabel}</span>
                   </button>
                   {onOpenInviteModal && (
                     <button
@@ -197,10 +199,10 @@ export default function AppleGameDetail({
               <button
                 type="button"
                 className="apple-btn-play-hero apple-btn-play-large"
-                onClick={() => onLaunchPlay(game)}
+                onClick={() => playable && onLaunchPlay(game)}
               >
                 <Play size={20} fill="#1d1d1f" />
-                <span>PLAY NOW</span>
+                <span>{playLabel}</span>
               </button>
               <button
                 type="button"

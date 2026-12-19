@@ -124,14 +124,16 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
-    // Check for Google OAuth callback token
+    // Google OAuth callback returns with ?auth=success only. Access tokens
+    // must never be accepted from the URL (login-CSRF / token leakage);
+    // the HttpOnly refresh cookie restores the session instead.
     const params = new URLSearchParams(window.location.search);
-    const tokenParam = params.get('token');
-    if (tokenParam) {
-      localStorage.setItem('cogether_access_token', tokenParam);
+    if (params.get('auth') === 'success') {
       restoreSession();
-      const cleanUrl = window.location.pathname;
-      window.history.replaceState({}, document.title, cleanUrl);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('token')) {
+      // Strip any legacy/injected token parameter without using it.
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
 
     const handleRouteChange = (route) => {
@@ -311,9 +313,9 @@ function MainApp() {
 
     const knownPaths = [
       '/', '/coshop', '/shop', '/coplay', '/games', '/play', '/cowatch', '/watch', '/cinema', '/costudy', '/study',
-      '/login', '/signup', '/verify-email', '/dashboard', '/forgot-password', '/reset-password', '/privacy', '/terms', '/admin', '/admin/coshop', '/404'
+      '/login', '/signup', '/verify-email', '/dashboard', '/forgot-password', '/reset-password', '/privacy', '/terms', '/admin', '/admin/coshop', '/404', '/invite'
     ];
-    if (!knownPaths.includes(currentPath) && !currentPath.startsWith('/room/')) {
+    if (!knownPaths.includes(currentPath) && !currentPath.startsWith('/room/') && !currentPath.startsWith('/invite/')) {
       return <NotFoundPage onNavigate={handleNavigate} onSelectService={handleSelectCogetherService} />;
     }
     // ── INVITE LANDING SCREEN ──

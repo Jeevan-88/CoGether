@@ -1,7 +1,17 @@
 -- Migration 007: Production-Oriented Real Identity, Profile & Invite Foundation
 
 -- 1. Ensure extensions
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+-- pgcrypto is optional: gen_random_uuid() is core PostgreSQL 13+, and no
+-- migration or application query uses pgcrypto functions. Tolerate minimal
+-- PostgreSQL builds that do not ship the contrib extension.
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+EXCEPTION
+  WHEN feature_not_supported OR undefined_file THEN
+    RAISE NOTICE 'pgcrypto extension unavailable; continuing (gen_random_uuid is core in PG13+)';
+END
+$$;
 
 -- 2. Enhance or update identity.users
 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active';

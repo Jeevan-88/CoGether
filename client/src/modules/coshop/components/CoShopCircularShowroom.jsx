@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { SHOWROOM_CATEGORIES, SHOWROOM_BY_ID } from '../coshopRoomCatalog';
 import { API_URL } from '../../../config/api.js';
+import { outboundHref } from '../affiliate.js';
 
 function damp(current, target, lambda, dt) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
@@ -121,9 +122,9 @@ export function CoShopCircularShowroom({
 
   const handleAffiliateBuy = useCallback((prod) => {
     if (!prod) return;
-    const targetUrl =
-      prod.affiliateUrl ||
-      `https://www.amazon.in/s?k=${encodeURIComponent(prod.title || prod.brand || 'coshop')}&tag=cogether-21&linkCode=ll1`;
+    // /go/<slug> once server redirect exists; direct merchant link until then
+    // (no affiliate tag configured yet — see ../affiliate.js).
+    const targetUrl = outboundHref(prod, 'showroom');
     fetch(`${API_URL}/api/coshop/click`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -905,9 +906,10 @@ export function CoShopCircularShowroom({
                     data-testid="coshop-affiliate-buy-btn"
                     onClick={() => handleAffiliateBuy(activeCompartment.product)}
                   >
-                    <span>Buy Direct / Product Page</span>
+                    <span>Check price on retailer</span>
                     <ExternalLink size={14} />
                   </button>
+                  <span className="coshop-affiliate-link-label" style={{ fontSize: '11px', color: '#6b7280', alignSelf: 'center' }}>Affiliate link · checkout on retailer</span>
                   <button
                     type="button"
                     className="coshop-btn-secondary-dock"

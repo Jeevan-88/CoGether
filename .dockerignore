@@ -5,3 +5,17 @@ client/dist
 .git
 .gitignore
 *.log
+# Secrets and local state must never enter an image
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.test_last_otp.json
+backups/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+# 286 MB of static assets are not needed in the server image
+client/public

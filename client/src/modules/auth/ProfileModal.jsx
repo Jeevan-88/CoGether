@@ -33,7 +33,10 @@ export default function ProfileModal({ onClose }) {
   const handleDeleteAccount = async () => {
     setIsDeleting(true);
     try {
-      const res = await deleteAccount();
+      const password = window.prompt('Enter your password to permanently delete your account (leave blank and type DELETE next if you sign in with Google):');
+      const confirmation = password ? undefined : window.prompt('Type DELETE to confirm permanent account deletion:');
+      if (!password && confirmation !== 'DELETE') { setIsDeleting(false); return; }
+      const res = await deleteAccount(password || undefined, confirmation || undefined);
       if (res && res.success) {
         if (onClose) onClose();
         window.location.href = '/';

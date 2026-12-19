@@ -6,6 +6,11 @@ import {
 import { API_URL } from '../config/api.js';
 import './AuthStyles.css';
 
+const adminHeaders = (extra = {}) => {
+  const token = localStorage.getItem('cogether_access_token');
+  return { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+};
+
 export default function AdminPublisherPage({ onNavigate }) {
   const [activeTab, setActiveTab] = useState('scrape'); // 'scrape' | 'manual' | 'live' | 'script'
   
@@ -34,7 +39,7 @@ export default function AdminPublisherPage({ onNavigate }) {
   const fetchLiveProducts = async () => {
     setLoadingLive(true);
     try {
-      const res = await fetch(`${API_URL}/api/coshop/admin/products`);
+      const res = await fetch(`${API_URL}/api/coshop/admin/products`, { headers: adminHeaders() });
       const data = await res.json();
       if (data.success) {
         setLiveProducts(data.products || []);
@@ -58,7 +63,7 @@ export default function AdminPublisherPage({ onNavigate }) {
     try {
       const res = await fetch(`${API_URL}/api/coshop/admin/scrape`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ url: scrapeUrl.trim() })
       });
       const data = await res.json();
@@ -79,7 +84,7 @@ export default function AdminPublisherPage({ onNavigate }) {
     try {
       const res = await fetch(`${API_URL}/api/coshop/admin/publish`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(scrapedData)
       });
       const data = await res.json();
@@ -115,7 +120,7 @@ export default function AdminPublisherPage({ onNavigate }) {
     try {
       const res = await fetch(`${API_URL}/api/coshop/admin/publish`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(item)
       });
       const data = await res.json();
@@ -139,7 +144,7 @@ export default function AdminPublisherPage({ onNavigate }) {
   const handleDeleteProduct = async (id) => {
     if (!window.confirm('Remove this product from CoShop live catalog?')) return;
     try {
-      await fetch(`${API_URL}/api/coshop/admin/products/${id}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/coshop/admin/products/${id}`, { method: 'DELETE', headers: adminHeaders() });
       fetchLiveProducts();
     } catch (_e) {}
   };

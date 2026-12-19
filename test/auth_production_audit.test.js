@@ -311,7 +311,10 @@ async function runAuthAuditSuite() {
   // ── 5. CORS Origin Configuration ─────────────────────────────────────────
   console.log('\n── [5/5] CORS Dynamic Origin & Cross-Origin Credentials ──');
 
-  await check('M. CORS allows Vercel preview domain with credentials: true', async () => {
+  await check('M. CORS denies arbitrary Vercel preview domains (explicit allowlist only)', async () => {
+    // Anyone can deploy to *.vercel.app, so credentialed CORS must not trust
+    // the whole suffix (Phase 1 fix). A preview origin is allowed only when
+    // it is explicitly listed in CORS_ORIGIN.
     const res = await fetch(`${SERVER_URL}/api/v1/auth/session`, {
       method: 'OPTIONS',
       headers: {
@@ -320,8 +323,11 @@ async function runAuthAuditSuite() {
       }
     });
 
-    assert.strictEqual(res.headers.get('access-control-allow-origin'), 'https://cogether-frontend-preview-123.vercel.app');
-    assert.strictEqual(res.headers.get('access-control-allow-credentials'), 'true');
+    assert.notStrictEqual(
+      res.headers.get('access-control-allow-origin'),
+      'https://cogether-frontend-preview-123.vercel.app',
+      'Arbitrary *.vercel.app origin must not receive credentialed CORS'
+    );
     assert.notStrictEqual(res.headers.get('access-control-allow-origin'), '*', 'CORS origin must never be wildcard with credentials');
   });
 

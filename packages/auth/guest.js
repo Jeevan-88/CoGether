@@ -35,6 +35,7 @@ function createGuestSession({ displayName = 'Guest', expiresInSeconds = GUEST_SE
 
   const claims = {
     sub: guestId,
+    type: 'guest',
     displayName: safeName,
     isGuest: true,
     tier: PlanTiers.FREE,

@@ -22,6 +22,7 @@ class DatabaseClient {
       entitlements: new Map(),
       verification_tokens: new Map(),
       sessions: new Map(),
+      guest_sessions: new Map(),
       costudy_progress: new Map(),
       telemetry_events: []
     };
@@ -48,7 +49,12 @@ class DatabaseClient {
           connectionString: config.database.url,
           max: config.database.poolMax,
           idleTimeoutMillis: config.database.poolIdleTimeoutMs,
-          ssl: config.database.ssl ? { rejectUnauthorized: false } : false
+          ssl: config.database.ssl
+            ? {
+                rejectUnauthorized: config.database.sslRejectUnauthorized !== false,
+                ...(config.database.sslCa ? { ca: config.database.sslCa } : {})
+              }
+            : false
         });
 
         this.pool.on('error', (err) => {
@@ -497,6 +503,33 @@ class DatabaseClient {
           }
         }
         return { rows: [], rowCount: 1 };
+      }
+    }
+
+    // ── GUEST SESSIONS TABLE ──
+    // Without this, simulation mode minted guest tokens that
+    // validateGuestSession could never find, so every authenticated guest
+    // request failed 401 in local dev. Simulation is already fatal in
+    // staging/production (see query()), so this cannot weaken real auth.
+    if (cleanSql.includes('identity.guest_sessions')) {
+      if (cleanSql.startsWith('INSERT')) {
+        const record = {
+          id: crypto.randomUUID(),
+          guest_id: params[0],
+          display_name: params[1],
+          expires_at: params[2],
+          created_at: new Date()
+        };
+        this._simulatedTables.guest_sessions.set(record.guest_id, record);
+        return { rows: [record], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const record = this._simulatedTables.guest_sessions.get(params[0]);
+        return { rows: record ? [record] : [], rowCount: record ? 1 : 0 };
+      }
+      if (cleanSql.startsWith('DELETE')) {
+        const existed = this._simulatedTables.guest_sessions.delete(params[0]);
+        return { rows: [], rowCount: existed ? 1 : 0 };
       }
     }
 

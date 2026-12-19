@@ -11,11 +11,10 @@
  *    - `suggestions`: strictly segregated companion items belonging ONLY to that compartment
  */
 
-const AMZ_TAG = 'cogether-21';
-const amzLink = (query, asin = null) =>
-  asin
-    ? `https://www.amazon.in/dp/${asin}?tag=${AMZ_TAG}&linkCode=ll1`
-    : `https://www.amazon.in/s?k=${encodeURIComponent(query)}&tag=${AMZ_TAG}&linkCode=ll1`;
+// No affiliate tag is configured yet (see affiliate.js placeholder config):
+// links are plain Amazon.in links and earn no commission until Jeevan's
+// approved Associates tag is added there.
+import { amazonLink as amzLink } from './affiliate.js';
 
 export const SHOWROOM_CATEGORIES = [
   {

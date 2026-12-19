@@ -45,6 +45,13 @@ function authenticateToken(req, res, next) {
   const token = parts[1];
   const result = verifyToken(token);
 
+  // A pre-MFA challenge ticket is not an access token.
+  if (result.valid && result.claims && !['access', 'guest'].includes(result.claims.type || 'access')) {
+    return res.status(401).json({
+      error: { code: 'MFA_REQUIRED', message: 'Complete multi-factor authentication to continue', requestId: req.id }
+    });
+  }
+
   if (!result.valid) {
     const isExpiredGuest = result.expired && token.includes('isGuest');
     return res.status(401).json({
@@ -87,16 +94,10 @@ function authenticateToken(req, res, next) {
         next();
       })
       .catch(() => {
-        req.user = {
-          id: result.claims.sub,
-          sub: result.claims.sub,
-          username: result.claims.displayName || 'Guest',
-          displayName: result.claims.displayName || 'Guest',
-          isGuest: true,
-          tier: PlanTiers.FREE
-        };
-        req.claims = result.claims;
-        next();
+        // Fail closed: if guest expiry cannot be verified, do not authenticate.
+        return res.status(401).json({
+          error: { code: 'GUEST_SESSION_UNVERIFIED', message: 'Guest session could not be verified. Please sign in.', requestId: req.id }
+        });
       });
     return;
   }

@@ -1,14 +1,16 @@
 const crypto = require('crypto');
-const {
-  SecretsManagerClient,
-  GetSecretValueCommand
-} = require('@aws-sdk/client-secrets-manager');
 
+// AWS Secrets Manager is opt-in only (SECRETS_PROVIDER=aws-secrets-manager).
+// AWS use is not authorized for CoGether by default: staging must boot from
+// plain environment variables on a non-AWS host without touching AWS, and
+// the AWS SDK is only loaded when explicitly opted in. There are no
+// hard-coded default secret IDs.
 const REGION = process.env.AWS_REGION || 'ap-south-2';
-const PRIMARY_APP_SECRET_ID = process.env.APP_SECRET_ID || 'cogether/stage/app';
-const FALLBACK_APP_SECRET_ID = process.env.APP_SECRET_FALLBACK_ID || 'cogether/staging/app';
-const R2_SECRET_ID = process.env.R2_SECRET_ID || 'cogether/stage/r2';
+const PRIMARY_APP_SECRET_ID = process.env.APP_SECRET_ID || null;
+const FALLBACK_APP_SECRET_ID = process.env.APP_SECRET_FALLBACK_ID || null;
+const R2_SECRET_ID = process.env.R2_SECRET_ID || null;
 const RDS_SECRET_ID = process.env.RDS_SECRET_ID || null;
+let GetSecretValueCommand = null;
 
 async function getSecret(client, secretId) {
   const response = await client.send(
@@ -27,7 +29,11 @@ async function getSecret(client, secretId) {
 }
 
 async function loadStagingSecrets() {
+  if (process.env.SECRETS_PROVIDER !== 'aws-secrets-manager') return;
   if (process.env.NODE_ENV !== 'staging') return;
+  const { SecretsManagerClient, GetSecretValueCommand: Gsvc } =
+    require('@aws-sdk/client-secrets-manager');
+  GetSecretValueCommand = Gsvc;
 
   if (!PRIMARY_APP_SECRET_ID) {
     throw new Error('FATAL: APP_SECRET_ID environment variable is required in staging environment');

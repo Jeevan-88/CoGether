@@ -1,9 +1,15 @@
 name: Deploy to Staging
 
+# AWS deployment is NOT authorized for CoGether (no AWS credits may be used).
+# This workflow is retained as reference only: it no longer runs on push and
+# requires a manual dispatch with an explicit typed confirmation.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY-AWS-STAGING to confirm AWS use is authorized'
+        required: true
+        default: ''
 
 permissions:
   id-token: write   # Required for AWS OIDC authentication
@@ -15,6 +21,7 @@ concurrency:
 
 jobs:
   test-and-build:
+    if: github.event.inputs.confirm == 'DEPLOY-AWS-STAGING'
     name: Staging Acceptance & Image Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -51,7 +58,7 @@ jobs:
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             package-lock.json

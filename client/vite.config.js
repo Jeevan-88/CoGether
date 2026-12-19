@@ -5,11 +5,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    host: true,
-    cors: true,
-    headers: {
-      'Access-Control-Allow-Origin': '*'
-    },
+    // Localhost only by default: a network-exposed Vite dev server is an
+    // RCE/file-read risk. Opt in explicitly with VITE_DEV_HOST=0.0.0.0 on a
+    // trusted network only.
+    host: process.env.VITE_DEV_HOST || '127.0.0.1',
+    cors: false,
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
