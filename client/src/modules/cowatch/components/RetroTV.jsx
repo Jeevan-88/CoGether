@@ -38,42 +38,33 @@ export default function RetroTV({ channel, solo, chat, onChannel, onExit, invite
           <button className="cw2-btn ghost" onClick={() => stageRef.current?.requestFullscreen?.()}>⛶ Fullscreen</button>
         </div>
 
-        <div className="cw2-wall">
-          <div className="cw2-frame-art" aria-hidden="true" />
-          <div className="cw2-cabinet">
-            <div className="cw2-tv">
-              <div className="cw2-screen">
-                {power ? (
-                  <iframe key={channel.id} ref={frameRef} title={channel.name}
-                    allow="autoplay; encrypted-media; fullscreen" allowFullScreen
-                    src={liveEmbedUrl(channel)} />
-                ) : <div className="cw2-static" aria-label="TV off" />}
-                {power && <span className="cw2-osd">CH {channel.num} · {channel.name}</span>}
-              </div>
-              <div className="cw2-tv-foot"><i className={power ? 'on' : ''} /><span>{era === '1990s' ? 'CRT · 1990s' : 'LED · 2010s'}</span></div>
-            </div>
-            <div className="cw2-shelf" aria-hidden="true"><i /><i /><i /></div>
+        <div className="cw2-wall cw2-room-photo">
+          <img className="cw2-room-img" src="/cowatch/retro-room.webp" alt="1990s Indian living room with CRT TV" />
+          <div className="cw2-tv-screen-overlay">
+            {power ? (
+              <iframe key={channel.id} ref={frameRef} title={channel.name}
+                allow="autoplay; encrypted-media; fullscreen" allowFullScreen
+                src={liveEmbedUrl(channel)} />
+            ) : <div className="cw2-static" aria-label="TV off" />}
+            {power && <span className="cw2-osd">CH {channel.num} · {channel.name}</span>}
           </div>
-          <div className="cw2-plant" aria-hidden="true">🪴</div>
-          <div className="cw2-clock" aria-hidden="true">🕰️</div>
+          <div className="cw2-remote cw2-remote-photo" aria-label="TV remote">
+            <button className="power" aria-label="Power" onClick={() => setPower(!power)}>⏻</button>
+            <button aria-label="Mute" onClick={() => { cmd(muted ? 'unMute' : 'mute'); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
+            <div className="cw2-remote-col"><span>CH</span>
+              <button aria-label="Channel up" onClick={() => step(1)}>+</button>
+              <button aria-label="Channel down" onClick={() => step(-1)}>−</button></div>
+            <div className="cw2-remote-col"><span>VOL</span>
+              <button aria-label="Volume up" onClick={() => setVolume(vol + 10)}>+</button>
+              <button aria-label="Volume down" onClick={() => setVolume(vol - 10)}>−</button></div>
+            <button className="cw2-chlist-btn" onClick={() => setShowList(!showList)}>CH LIST</button>
+          </div>
         </div>
 
         <p className="cw2-retro-note">
           🔴 LIVE · {channel.rights}. Stream not starting? It may have restarted —
           {' '}<a href={liveFallbackUrl(channel)} target="_blank" rel="noreferrer">open current live on YouTube</a>.
         </p>
-
-        <div className="cw2-remote" aria-label="TV remote">
-          <button className="power" aria-label="Power" onClick={() => setPower(!power)}>⏻</button>
-          <button aria-label="Mute" onClick={() => { cmd(muted ? 'unMute' : 'mute'); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
-          <div className="cw2-remote-col"><span>CH</span>
-            <button aria-label="Channel up" onClick={() => step(1)}>+</button>
-            <button aria-label="Channel down" onClick={() => step(-1)}>−</button></div>
-          <div className="cw2-remote-col"><span>VOL</span>
-            <button aria-label="Volume up" onClick={() => setVolume(vol + 10)}>+</button>
-            <button aria-label="Volume down" onClick={() => setVolume(vol - 10)}>−</button></div>
-          <button className="cw2-chlist-btn" onClick={() => setShowList(!showList)}>CH LIST</button>
-        </div>
 
         {showList && (
           <div className="cw2-chlist" role="menu" aria-label="Channel list">

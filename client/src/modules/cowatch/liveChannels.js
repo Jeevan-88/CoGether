@@ -20,8 +20,9 @@ export const LIVE_CHANNELS = [
   // no official 24/7 embeddable live (event streams only), so they live in
   // the Anime catalog as episodes, not fake "live" channels.
   { id: 'total-drama', num: 10, name: 'Total Drama', group: 'Cartoon', lang: 'English', youtubeId: 'M6jPwufjeq0', handle: 'TotalDramaOfficial', rights: 'Official Total Drama YouTube' },
+  { id: 'popeye-live', num: 11, name: 'Popeye 24/7', group: 'Cartoon', lang: 'English', youtubeId: 'H3uNIvTive4', handle: 'popeyeandfriendsofficial', rights: 'Official Popeye and Friends YouTube' },
   // Music
-  { id: 'lofi-girl', num: 11, name: 'Lofi Girl Radio', group: 'Music', lang: 'Music', youtubeId: 'inmtIsvuLQ0', handle: 'LofiGirl', rights: 'Official Lofi Girl YouTube' },
+  { id: 'lofi-girl', num: 12, name: 'Lofi Girl Radio', group: 'Music', lang: 'Music', youtubeId: 'inmtIsvuLQ0', handle: 'LofiGirl', rights: 'Official Lofi Girl YouTube' },
 ];
 export const CHANNEL_GROUPS = ['News', 'Sports', 'Cartoon', 'Music'];
 export const channelById = (id) => LIVE_CHANNELS.find((c) => c.id === id) || null;

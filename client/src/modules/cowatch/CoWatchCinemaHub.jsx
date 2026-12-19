@@ -2,43 +2,40 @@ import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useWebRTC } from '../../core/useWebRTC.js';
 import { getSignalingUrl } from '../../core/signalingConfig.js';
-import { MOVIE_CATALOG } from './movieCatalog.js';
-import { YOUTUBE_LEGAL, ytPoster } from './legalCatalog.js';
+import { YOUTUBE_LEGAL, ytPoster, ytPosterFallback } from './legalCatalog.js';
+import { EXPANSION } from './catalogExpansion.js';
 import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
 import RetroTV from './components/RetroTV.jsx';
 import { LIVE_CHANNELS, channelById, seriesOf } from './liveChannels.js';
+import { tmdbPoster } from './tmdb.js';
 import './CoWatchClean.css';
 
 // Clean CoWatch: poster shelf only. Legal sources only — official
 // rights-holder YouTube embeds + public-domain archive films. Licensed
-// titles are not listed as playable. No ratings, no fake claims.
-const CLASSICS = MOVIE_CATALOG.filter((m) => m.playableStatus === 'verified_playable').map((m) => ({
-  id: m.id, title: m.title, year: m.year, language: 'Classics',
-  genres: (m.genres || []).filter((g) => !['All Movies', 'Free to Watch'].includes(g)).slice(0, 1),
-  poster: m.posterUrl, streamUrl: m.mediaUrl, rights: 'Public domain · Internet Archive',
-  synopsis: m.synopsis,
-}));
 const classify = (m) => {
   const episodic = /\bEp \d|Marathon|S\d Ep/.test(m.title);
   if (m.language === 'Anime') return { ...m, types: episodic ? ['Anime', 'Series'] : ['Anime'],
     lang: m.title.includes('(Hindi)') ? 'Hindi' : 'Japanese' };
+  if (m.language === 'Short') return { ...m, types: ['Short'], lang: 'English' };
+  if (m.language === 'Cartoon') return { ...m, types: ['Cartoon', 'Series'], lang: 'English' };
   if (m.language === 'Classics') return { ...m, types: ['Movie'], lang: 'English', classic: true };
   return { ...m, types: ['Movie'], lang: m.language };
 };
-const ALL = [
-  ...YOUTUBE_LEGAL.map((m) => classify({ ...m, poster: ytPoster(m.youtubeId) })),
-  ...CLASSICS.map(classify),
-];
-const TYPES = ['All', 'Movie', 'Anime', 'Series'];
-const LANGS = ['All', 'Telugu', 'Hindi', 'English', 'Japanese'];
+// Top content only: public-domain classics have weak 180px archive thumbs,
+// so they are excluded from the shelf until HD posters exist.
+const seen = new Set();
+const ALL = [...YOUTUBE_LEGAL, ...EXPANSION].filter((m) => !seen.has(m.youtubeId) && seen.add(m.youtubeId)).map((m) => classify({ ...m, poster: ytPoster(m.youtubeId) }));
+const TYPES = ['All', 'Movie', 'Anime', 'Cartoon', 'Series', 'Short'];
+const LANGS = ['All', ...new Set(ALL.map((m) => m.lang))];
 const GENRES = ['All', ...new Set(ALL.flatMap((m) => m.genres))];
 // Trending = newest + big official titles first (no fake ratings/views).
-const TRENDING = [...ALL].sort((a, b) => b.year - a.year).slice(0, 8);
+const TRENDING = ALL.filter((m) => m.types.includes('Movie') || m.types.includes('Anime')).sort((a, b) => b.year - a.year).slice(0, 8);
 const ROWS = [
   ['Trending Now', TRENDING],
   ['Action', ALL.filter((m) => m.genres.includes('Action'))],
   ['Anime', ALL.filter((m) => m.types.includes('Anime'))],
+  ['Cartoons', ALL.filter((m) => m.types.includes('Cartoon'))],
   ['Telugu', ALL.filter((m) => m.lang === 'Telugu')],
   ['Hindi', ALL.filter((m) => m.lang === 'Hindi' && !m.types.includes('Anime'))],
   ['Comedy', ALL.filter((m) => m.genres.includes('Comedy'))],
@@ -57,7 +54,9 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [q, setQ] = useState('');
   const [detail, setDetail] = useState(null);
   const [room, setRoom] = useState(null); // {movie, code, solo}
-  const [live, setLive] = useState(null); // {channel, code, solo}
+  const [live, setLive] = useState(null);
+  const [shorts, setShorts] = useState(false);
+  const [tmdb, setTmdb] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const videoRef = useRef(null);
@@ -98,6 +97,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     return () => clearInterval(t);
   }, [heroPaused, filtering, detail, room]);
 
+  useEffect(() => { setTmdb(null); if (detail) tmdbPoster(detail.title, detail.year).then(setTmdb); }, [detail]);
   const openRoom = (movie, solo) => {
     const code = Math.random().toString(36).slice(2, 8);
     setDetail(null);
@@ -188,13 +188,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             <span>{rtc.connected ? '● Live' : '○ Connecting…'}</span>
           </>}
         </div>
-        <div className="cw2-room">
+        <div className={`cw2-room ${room.solo ? "solo" : ""}`}>
           <div className="cw2-stage">
             {m.youtubeId ? (
               <iframe ref={ytRef} title={m.title} allow="autoplay; encrypted-media; fullscreen" allowFullScreen
-                src={`https://www.youtube-nocookie.com/embed/${m.youtubeId}?enablejsapi=1&rel=0`} />
+                src={`https://www.youtube-nocookie.com/embed/${m.youtubeId}?enablejsapi=1&rel=0&vq=hd1080&modestbranding=1&iv_load_policy=3&playsinline=1`} />
             ) : (
-              <video ref={videoRef} src={m.streamUrl} controls
+              <video ref={videoRef} src={m.streamUrl} controls preload="auto" playsInline
                 onPlay={(e) => emit('play', e.target.currentTime)}
                 onPause={(e) => emit('pause', e.target.currentTime)}
                 onSeeked={(e) => emit('seek', e.target.currentTime)} />
@@ -234,14 +234,31 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     );
   }
 
+  if (shorts) {
+    const list = ALL.filter((m) => m.types.includes('Short')).sort((a, b) => (b.vertical || 0) - (a.vertical || 0));
+    return (
+      <div className="cw2-shorts">
+        <button className="cw2-btn ghost cw2-shorts-exit" onClick={() => setShorts(false)}>← CoWatch</button>
+        {list.map((m) => (
+          <section key={m.id} className="cw2-short">
+            <iframe title={m.title} allow="autoplay; encrypted-media" allowFullScreen loading="lazy"
+              src={`https://www.youtube-nocookie.com/embed/${m.youtubeId}?autoplay=0&mute=1&loop=1&playlist=${m.youtubeId}&controls=0&modestbranding=1&rel=0&playsinline=1&vq=hd1080`} />
+            <div className="cw2-short-copy"><b>{m.title}</b><span>{m.channel} · free</span>
+              <button className="cw2-btn red" onClick={() => { setShorts(false); openRoom(m, false); }}>Watch with friend</button></div>
+          </section>
+        ))}
+        {list.length === 0 && <p style={{ color: '#fff', padding: 40 }}>Shorts coming soon.</p>}
+      </div>
+    );
+  }
   if (detail) {
     return (
       <div className="cw2"><div className="cw2-main"><div className="cw2-detail">
         <button className="cw2-btn ghost" onClick={() => setDetail(null)}>← All movies</button>
         <h1 style={{ margin: '14px 0 4px' }}>{detail.title}</h1>
         <p style={{ color: '#bbb', marginTop: 0 }}>{detail.year} · {detail.types.join(' / ')} · {detail.lang} · {detail.genres.join(', ')}</p>
-        <img src={detail.poster} alt={detail.title} />
-        {detail.synopsis && <p>{detail.synopsis}</p>}
+        <img src={tmdb?.poster || detail.poster} alt={detail.title} onError={ytPosterFallback} />
+        {(tmdb?.overview || detail.synopsis) && <p>{tmdb?.overview || detail.synopsis}</p>}
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
           <button className="cw2-btn red" onClick={() => openRoom(detail, false)}>Watch with friend</button>
           <button className="cw2-btn" onClick={() => openRoom(detail, true)}>Solo</button>
@@ -251,10 +268,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <div className="cw2-eps"><h2>{ser.title} — Seasons & Episodes</h2>
             {Object.entries(ser.seasons).map(([sNum, eps]) => (
               <div key={sNum}><h3>Season {sNum}</h3><div className="cw2-epgrid">
-                {eps.map((ep) => (
+                {eps.map((ep, i) => (
                   <button key={ep.id} className="cw2-ep" onClick={() => setDetail(ep)}>
-                    <img src={ep.poster} alt={ep.title} loading="lazy" />
-                    <div><b>{ep.label}</b><span>{ep.title} · {ep.lang}</span></div>
+                    <img src={ep.poster} alt={ep.title} loading="lazy" onError={ytPosterFallback} />
+                    <div><span className="cw2-epnum">{ep.episode || i + 1}</span><b>{ep.label}</b><span>{ep.title} · {ep.lang}</span></div>
                   </button>
                 ))}
               </div></div>
@@ -267,7 +284,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const count = (fn) => ALL.filter(fn).length;
   const card = (m) => (
     <button key={m.id} className="cw2-card" onClick={() => setDetail(m)}>
-      <img src={m.poster} alt={m.title} loading="lazy" />
+      <img src={m.poster} alt={m.title} loading="lazy" onError={ytPosterFallback} />
       <div><b>{m.title}</b><span>{m.year} · {m.types[0]} · {m.lang}</span><span className="cw2-chip">FREE</span></div>
     </button>
   );
@@ -296,10 +313,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <input className="cw2-search" placeholder="Search movies, anime, series…" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="cw2-live-btn" onClick={() => openLive(LIVE_CHANNELS[0], false)}>🔴 LIVE TV · CH LIST</button>
           <button className="cw2-btn ghost" onClick={() => openLive(LIVE_CHANNELS[0], true)}>Retro TV Solo</button>
+          <button className="cw2-btn ghost" onClick={() => setShorts(true)}>▶ Shorts</button>
         </div>
         {!filtering && (
           <section className="cw2-hero" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
-            <img key={heroMovie.id} src={heroMovie.poster} alt={heroMovie.title} />
+            <img key={heroMovie.id} src={heroMovie.poster} alt={heroMovie.title} onError={ytPosterFallback} />
             <div className="cw2-hero-shade" />
             <div className="cw2-hero-copy">
               <span className="cw2-hero-tag">🔥 TRENDING #{hero + 1}</span>

@@ -1,5 +1,5 @@
 // Legal CoWatch catalog: official rights-holder YouTube channels / CC open movies.
-// IDs verified via YouTube oEmbed (embeddable) 2026-12-20. No pirated uploads.
+// Every ID re-verified 2026-12-20 via oEmbed: embeddable AND author_name matches channel (official rights holder). Non-official re-uploads removed.
 export const YOUTUBE_LEGAL = [
   { id: "yt-1DIrsAOkx1c", title: "Magadheera", year: 2009, language: "Telugu", genres: ["Action"], youtubeId: "1DIrsAOkx1c", channel: "Geetha Arts", rights: "Official Geetha Arts YouTube" },
   { id: "yt-78yCIaykqao", title: "Badrinath", year: 2011, language: "Telugu", genres: ["Romance"], youtubeId: "78yCIaykqao", channel: "Geetha Arts", rights: "Official Geetha Arts YouTube" },
@@ -27,12 +27,28 @@ export const YOUTUBE_LEGAL = [
   { id: "yt-B6h-kQLQqec", title: "Sarrainodu (Hindi)", year: 2016, language: "Hindi", genres: ["Action"], youtubeId: "B6h-kQLQqec", channel: "Goldmines", rights: "Official Goldmines YouTube" },
   { id: "yt-Z-2JYWXH2uE", title: "Kochadaiiyaan (Hindi)", year: 2014, language: "Hindi", genres: ["Action"], youtubeId: "Z-2JYWXH2uE", channel: "Shemaroo", rights: "Official Shemaroo YouTube" },
   { id: "yt-QjJ4iPOQF_Y", title: "Attack on Titan Ep 1 (Hindi)", year: 2013, language: "Anime", genres: ["Action"], youtubeId: "QjJ4iPOQF_Y", channel: "Muse India", rights: "Official Muse India YouTube" },
-  { id: "yt-_2ZzvjXOZS0", title: "DAN DA DAN Ep 1 (Hindi)", year: 2024, language: "Anime", genres: ["Comedy"], youtubeId: "_2ZzvjXOZS0", channel: "Muse India", rights: "Official Muse India YouTube" },
-  { id: "yt-ikqQyFZRjm8", title: "Tokyo Revengers Marathon (Hindi)", year: 2021, language: "Anime", genres: ["Action"], youtubeId: "ikqQyFZRjm8", channel: "Muse India", rights: "Official Muse India YouTube" },
-  { id: "yt-fLOdWnQkIq0", title: "Mushoku Tensei Marathon (Hindi)", year: 2021, language: "Anime", genres: ["Fantasy"], youtubeId: "fLOdWnQkIq0", channel: "Muse India", rights: "Official Muse India YouTube" },
   { id: "yt-WdwoYpZdstk", title: "Ao Haru Ride Ep 1", year: 2014, language: "Anime", genres: ["Romance"], youtubeId: "WdwoYpZdstk", channel: "Ani-One India", rights: "Official Ani-One India YouTube" },
   { id: "yt-yrngElQjSqY", title: "Nagatoro S2 Ep 1", year: 2023, language: "Anime", genres: ["Comedy"], youtubeId: "yrngElQjSqY", channel: "Ani-One India", rights: "Official Ani-One India YouTube" },
   { id: "yt-R6MlUcmOul8", title: "Tears of Steel", year: 2012, language: "English", genres: ["Sci-Fi"], youtubeId: "R6MlUcmOul8", channel: "Blender", rights: "Official Blender YouTube" },
-  { id: "yt-M4yCwlDxPtY", title: "Sintel", year: 2010, language: "English", genres: ["Animation"], youtubeId: "M4yCwlDxPtY", channel: "Blender", rights: "Official Blender YouTube" },
+  { id: "yt-eRsGyueVLvQ", title: "Sintel", year: 2010, language: "English", genres: ["Animation"], youtubeId: "eRsGyueVLvQ", channel: "Blender", rights: "Official Blender YouTube" },
+  // Cartoons — official channels, oEmbed author-verified 2026-12-20.
+  { id: "yt-3VbpnU8SCOo", title: "Pink Panther S1 Ep 1", year: 1964, language: "Cartoon", genres: ["Comedy"], youtubeId: "3VbpnU8SCOo", channel: "Official Pink Panther", rights: "Official Pink Panther (MGM) YouTube" },
+  { id: "yt-73GlUbWJZJY", title: "Pink Panther S1 Ep 2", year: 1964, language: "Cartoon", genres: ["Comedy"], youtubeId: "73GlUbWJZJY", channel: "Official Pink Panther", rights: "Official Pink Panther (MGM) YouTube" },
+  { id: "yt-9zrXOfPHCag", title: "Pink Panther S1 Ep 3", year: 1964, language: "Cartoon", genres: ["Comedy"], youtubeId: "9zrXOfPHCag", channel: "Official Pink Panther", rights: "Official Pink Panther (MGM) YouTube" },
+  { id: "yt-Ffs_eaN1-Co", title: "Pink Panther S1 Ep 4", year: 1964, language: "Cartoon", genres: ["Comedy"], youtubeId: "Ffs_eaN1-Co", channel: "Official Pink Panther", rights: "Official Pink Panther (MGM) YouTube" },
+  { id: "yt-ExflU8gg8Ww", title: "Pink Panther S1 Ep 5", year: 1964, language: "Cartoon", genres: ["Comedy"], youtubeId: "ExflU8gg8Ww", channel: "Official Pink Panther", rights: "Official Pink Panther (MGM) YouTube" },
+  { id: "yt-EQtO5xXc5Zw", title: "Popeye S1 Ep 1", year: 1933, language: "Cartoon", genres: ["Comedy"], youtubeId: "EQtO5xXc5Zw", channel: "Popeye And Friends Official", rights: "Official Popeye and Friends YouTube" },
+  { id: "yt-ZRcVchTjiMg", title: "Popeye S1 Ep 2", year: 1933, language: "Cartoon", genres: ["Comedy"], youtubeId: "ZRcVchTjiMg", channel: "Popeye And Friends Official", rights: "Official Popeye and Friends YouTube" },
+  { id: "yt-VkJhO4A7HTs", title: "Popeye S1 Ep 3", year: 1933, language: "Cartoon", genres: ["Comedy"], youtubeId: "VkJhO4A7HTs", channel: "Popeye And Friends Official", rights: "Official Popeye and Friends YouTube" },
+  { id: "yt-LNyaeBXvK9Q", title: "Mr Bean Animated S1 Ep 1", year: 2002, language: "Cartoon", genres: ["Comedy"], youtubeId: "LNyaeBXvK9Q", channel: "Mr Bean", rights: "Official Mr Bean YouTube" },
+  { id: "yt-LeIm73XFN0I", title: "Mr Bean Animated S1 Ep 2", year: 2002, language: "Cartoon", genres: ["Comedy"], youtubeId: "LeIm73XFN0I", channel: "Mr Bean World", rights: "Official Mr Bean World YouTube" },
+  { id: "yt-gV2GdhI4RuQ", title: "Mr Bean Animated S2 Ep 35", year: 2004, language: "Cartoon", genres: ["Comedy"], youtubeId: "gV2GdhI4RuQ", channel: "Mr Bean", rights: "Official Mr Bean YouTube" },
+  { id: "yt-byQQuOV3X-Y", title: "Mr Bean Animated S4 Ep 1", year: 2025, language: "Cartoon", genres: ["Comedy"], youtubeId: "byQQuOV3X-Y", channel: "Mr Bean World", rights: "Official Mr Bean World YouTube" },
 ];
-export const ytPoster = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+// Highest-res thumbnail first; onError chain falls back sd -> hq.
+export const ytPoster = (id) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+export const ytPosterFallback = (e) => {
+  const img = e.currentTarget;
+  if (img.src.includes('maxresdefault')) img.src = img.src.replace('maxresdefault', 'sddefault');
+  else if (img.src.includes('sddefault')) img.src = img.src.replace('sddefault', 'hqdefault');
+};

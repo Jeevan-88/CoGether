@@ -11,7 +11,7 @@ test('cowatch v2 black trending catalog', async ({ page }) => {
   // Type filter: Anime
   await page.locator('.cw2-side button', { hasText: /^Anime/ }).first().click();
   await expect(page.locator('.cw2-hero')).toHaveCount(0);
-  expect(await page.locator('.cw2-card').count()).toBeGreaterThan(3);
+  expect(await page.locator('.cw2-card').count()).toBeGreaterThanOrEqual(3);
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-v2-anime.png' });
   await page.locator('.cw2-card').first().click();
   await expect(page.getByRole('button', { name: 'Watch with friend' })).toBeVisible();
