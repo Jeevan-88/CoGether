@@ -559,7 +559,6 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   }, [user, profile]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState(new Set());
 
   // Global Modals
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -978,16 +977,6 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     return MASTER_GAMES.find((g) => g.id === selectedGameId) || MASTER_GAMES[0];
   }, [selectedGameId]);
 
-  // Sidebar toggle collapsed
-  const toggleGroup = (grp) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(grp)) next.delete(grp);
-      else next.add(grp);
-      return next;
-    });
-  };
-
   // Transition coordination state
   const [isTransitioningToGame, setIsTransitioningToGame] = useState(false);
 
@@ -1054,10 +1043,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
         </div>
 
         {/* Categories Group */}
-        <div className={`coplay-sg ${collapsedGroups.has('cat') ? 'collapsed' : ''}`}>
-          <div className="coplay-sec-hdr" onClick={() => toggleGroup('cat')}>
+        <div className="coplay-sg">
+          <div className="coplay-sec-hdr">
             <span>CATEGORIES</span>
-            <i></i>
           </div>
           <div className="coplay-sgi">
             {CATS.map(([cId, label]) => {
