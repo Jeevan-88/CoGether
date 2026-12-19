@@ -1,11 +1,18 @@
 import { test, expect } from '@playwright/test';
-test('cowatch clean shelf', async ({ page }) => {
+test('cowatch v2 black trending catalog', async ({ page }) => {
   await page.goto('/?mode=cowatch');
-  await expect(page.locator('.cw2-card').first()).toBeVisible({ timeout: 15000 });
-  const count = await page.locator('.cw2-card').count();
-  expect(count).toBeGreaterThan(40);
-  await expect(page.getByText('Licensed · No Free Source Yet')).toHaveCount(0);
-  await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-clean.png', fullPage: false });
+  await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('TRENDING #')).toBeVisible();
+  expect(await page.locator('.cw2-card').count()).toBeGreaterThan(40);
+  for (const t of ['TYPE','LANGUAGE','GENRE','Anime','Series','Japanese','Telugu']) {
+    await expect(page.locator('.cw2-side').getByText(t, { exact: false }).first()).toBeVisible();
+  }
+  await page.waitForTimeout(3000); await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-v2.png' });
+  // Type filter: Anime
+  await page.locator('.cw2-side button', { hasText: /^Anime/ }).first().click();
+  await expect(page.locator('.cw2-hero')).toHaveCount(0);
+  expect(await page.locator('.cw2-card').count()).toBeGreaterThan(3);
+  await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-v2-anime.png' });
   await page.locator('.cw2-card').first().click();
   await expect(page.getByRole('button', { name: 'Watch with friend' })).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-detail.png' });

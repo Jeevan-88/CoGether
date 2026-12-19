@@ -17,17 +17,40 @@ const CLASSICS = MOVIE_CATALOG.filter((m) => m.playableStatus === 'verified_play
   poster: m.posterUrl, streamUrl: m.mediaUrl, rights: 'Public domain · Internet Archive',
   synopsis: m.synopsis,
 }));
+const classify = (m) => {
+  const episodic = /\bEp \d|Marathon|S\d Ep/.test(m.title);
+  if (m.language === 'Anime') return { ...m, types: episodic ? ['Anime', 'Series'] : ['Anime'],
+    lang: m.title.includes('(Hindi)') ? 'Hindi' : 'Japanese' };
+  if (m.language === 'Classics') return { ...m, types: ['Movie'], lang: 'English', classic: true };
+  return { ...m, types: ['Movie'], lang: m.language };
+};
 const ALL = [
-  ...YOUTUBE_LEGAL.map((m) => ({ ...m, poster: ytPoster(m.youtubeId) })),
-  ...CLASSICS,
+  ...YOUTUBE_LEGAL.map((m) => classify({ ...m, poster: ytPoster(m.youtubeId) })),
+  ...CLASSICS.map(classify),
 ];
-const LANGS = ['All', 'Telugu', 'Hindi', 'Anime', 'English', 'Classics'];
-const GENRES = ['All', ...new Set(ALL.flatMap((m) => m.genres))].slice(0, 14);
+const TYPES = ['All', 'Movie', 'Anime', 'Series'];
+const LANGS = ['All', 'Telugu', 'Hindi', 'English', 'Japanese'];
+const GENRES = ['All', ...new Set(ALL.flatMap((m) => m.genres))];
+// Trending = newest + big official titles first (no fake ratings/views).
+const TRENDING = [...ALL].sort((a, b) => b.year - a.year).slice(0, 8);
+const ROWS = [
+  ['Trending Now', TRENDING],
+  ['Action', ALL.filter((m) => m.genres.includes('Action'))],
+  ['Anime', ALL.filter((m) => m.types.includes('Anime'))],
+  ['Telugu', ALL.filter((m) => m.lang === 'Telugu')],
+  ['Hindi', ALL.filter((m) => m.lang === 'Hindi' && !m.types.includes('Anime'))],
+  ['Comedy', ALL.filter((m) => m.genres.includes('Comedy'))],
+  ['Romance', ALL.filter((m) => m.genres.includes('Romance'))],
+  ['Classics', ALL.filter((m) => m.classic)],
+].filter(([, list]) => list.length >= 3);
 
 export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAuth }) {
   const { user, profile, accessToken } = useAuth();
   const name = profile?.displayName || profile?.username || (user && !user.isGuest ? 'Member' : 'Guest');
   const [lang, setLang] = useState('All');
+  const [type, setType] = useState('All');
+  const [hero, setHero] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
   const [genre, setGenre] = useState('All');
   const [q, setQ] = useState('');
   const [detail, setDetail] = useState(null);
@@ -54,10 +77,17 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const filtering = lang !== 'All' || type !== 'All' || genre !== 'All' || q.trim() !== '';
   const items = useMemo(() => ALL.filter((m) =>
-    (lang === 'All' || m.language === lang) &&
+    (lang === 'All' || m.lang === lang) &&
+    (type === 'All' || m.types.includes(type)) &&
     (genre === 'All' || m.genres.includes(genre)) &&
-    m.title.toLowerCase().includes(q.toLowerCase())), [lang, genre, q]);
+    m.title.toLowerCase().includes(q.toLowerCase())), [lang, type, genre, q]);
+  useEffect(() => {
+    if (heroPaused || filtering || detail || room) return;
+    const t = setInterval(() => setHero((h) => (h + 1) % TRENDING.length), 5000);
+    return () => clearInterval(t);
+  }, [heroPaused, filtering, detail, room]);
 
   const openRoom = (movie, solo) => {
     const code = Math.random().toString(36).slice(2, 8);
@@ -119,7 +149,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                 <button className="cw2-btn ghost" onClick={() => emit('pause', 0)}>⏸ Sync pause</button>
               </div>
             )}
-            <p style={{ color: '#888', fontSize: 13 }}>{m.rights}</p>
+            <p style={{ color: '#aaa', fontSize: 13 }}>{m.rights}</p>
           </div>
           {!room.solo && (
             <div className="cw2-chat">
@@ -153,48 +183,77 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       <div className="cw2"><div className="cw2-main"><div className="cw2-detail">
         <button className="cw2-btn ghost" onClick={() => setDetail(null)}>← All movies</button>
         <h1 style={{ margin: '14px 0 4px' }}>{detail.title}</h1>
-        <p style={{ color: '#777', marginTop: 0 }}>{detail.year} · {detail.language} · {detail.genres.join(', ')}</p>
+        <p style={{ color: '#bbb', marginTop: 0 }}>{detail.year} · {detail.types.join(' / ')} · {detail.lang} · {detail.genres.join(', ')}</p>
         <img src={detail.poster} alt={detail.title} />
         {detail.synopsis && <p>{detail.synopsis}</p>}
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
           <button className="cw2-btn red" onClick={() => openRoom(detail, false)}>Watch with friend</button>
           <button className="cw2-btn" onClick={() => openRoom(detail, true)}>Solo</button>
         </div>
-        <p style={{ color: '#999', fontSize: 13 }}>{detail.rights} · free</p>
+        <p style={{ color: '#aaa', fontSize: 13 }}>{detail.rights} · free</p>
       </div></div></div>
     );
   }
 
+  const count = (fn) => ALL.filter(fn).length;
+  const card = (m) => (
+    <button key={m.id} className="cw2-card" onClick={() => setDetail(m)}>
+      <img src={m.poster} alt={m.title} loading="lazy" />
+      <div><b>{m.title}</b><span>{m.year} · {m.types[0]} · {m.lang}</span><span className="cw2-chip">FREE</span></div>
+    </button>
+  );
+  const heroMovie = TRENDING[hero % TRENDING.length];
   return (
     <div className="cw2">
       <aside className="cw2-side">
         <div className="cw2-logo">Co<b>Watch</b></div>
+        <h4>TYPE</h4>
+        {TYPES.map((t) => <button key={t} className={`cw2-cat ${type === t ? 'on' : ''}`} onClick={() => setType(t)}>{t === 'All' ? 'All Types' : t}<em>{t === 'All' ? ALL.length : count((m) => m.types.includes(t))}</em></button>)}
         <h4>LANGUAGE</h4>
-        {LANGS.map((l) => <button key={l} className={`cw2-cat ${lang === l ? 'on' : ''}`} onClick={() => setLang(l)}>{l}</button>)}
+        {LANGS.map((l) => <button key={l} className={`cw2-cat ${lang === l ? 'on' : ''}`} onClick={() => setLang(l)}>{l === 'All' ? 'All Languages' : l}<em>{l === 'All' ? ALL.length : count((m) => m.lang === l)}</em></button>)}
         <h4>GENRE</h4>
-        {GENRES.map((g) => <button key={g} className={`cw2-cat ${genre === g ? 'on' : ''}`} onClick={() => setGenre(g)}>{g}</button>)}
+        {GENRES.map((g) => <button key={g} className={`cw2-cat ${genre === g ? 'on' : ''}`} onClick={() => setGenre(g)}>{g === 'All' ? 'All Genres' : g}<em>{g === 'All' ? ALL.length : count((m) => m.genres.includes(g))}</em></button>)}
         <h4>YOU</h4>
         <button className="cw2-cat" onClick={onOpenProfile}>{name}</button>
         <button className="cw2-cat" onClick={onBackToHome}>← Home</button>
       </aside>
       <main className="cw2-main">
         <div className="cw2-top">
-          <input className="cw2-search" placeholder="Search movies…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="cw2-search" placeholder="Search movies, anime, series…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="cw2-title">Co<b>Watch</b></div>
-        <p className="cw2-sub">Free movies, together. Pick one, invite a friend.</p>
-        <div className="cw2-grid">
-          {items.map((m) => (
-            <button key={m.id} className="cw2-card" onClick={() => setDetail(m)}>
-              <img src={m.poster} alt={m.title} loading="lazy" />
-              <div><b>{m.title}</b><span>{m.year} · {m.language}</span><span className="cw2-chip">FREE</span></div>
-            </button>
-          ))}
-          {items.length === 0 && <p>No movies found.</p>}
-        </div>
+        {!filtering && (
+          <section className="cw2-hero" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+            <img key={heroMovie.id} src={heroMovie.poster} alt={heroMovie.title} />
+            <div className="cw2-hero-shade" />
+            <div className="cw2-hero-copy">
+              <span className="cw2-hero-tag">🔥 TRENDING #{hero + 1}</span>
+              <h1>{heroMovie.title}</h1>
+              <p>{heroMovie.year} · {heroMovie.types.join(' / ')} · {heroMovie.lang} · {heroMovie.genres.join(', ')}</p>
+              <div className="cw2-hero-btns">
+                <button className="cw2-btn red" onClick={() => openRoom(heroMovie, false)}>▶ Watch with friend</button>
+                <button className="cw2-btn ghost" onClick={() => openRoom(heroMovie, true)}>Solo</button>
+                <button className="cw2-btn ghost" onClick={() => setDetail(heroMovie)}>More info</button>
+              </div>
+            </div>
+            <button className="cw2-hero-arrow left" aria-label="Previous trending" onClick={() => setHero((hero - 1 + TRENDING.length) % TRENDING.length)}>‹</button>
+            <button className="cw2-hero-arrow right" aria-label="Next trending" onClick={() => setHero((hero + 1) % TRENDING.length)}>›</button>
+            <div className="cw2-dots">{TRENDING.map((m, i) => <button key={m.id} aria-label={`Trending ${i + 1}`} className={i === hero ? 'on' : ''} onClick={() => setHero(i)} />)}</div>
+          </section>
+        )}
+        {filtering ? (
+          <>
+            <h2 className="cw2-rowtitle">{items.length} result{items.length === 1 ? '' : 's'}{type !== 'All' ? ` · ${type}` : ''}{lang !== 'All' ? ` · ${lang}` : ''}{genre !== 'All' ? ` · ${genre}` : ''}</h2>
+            <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
+          </>
+        ) : ROWS.map(([title, list]) => (
+          <section key={title} className="cw2-row">
+            <h2 className="cw2-rowtitle">{title}</h2>
+            <div className="cw2-rowscroll">{list.map(card)}</div>
+          </section>
+        ))}
         <div className="cw2-ext">
           <b>Watch your own streaming together</b>
-          <p style={{ color: '#555' }}>Use the CoGether extension on your own account — it only syncs play / pause / seek. No DRM bypass.</p>
+          <p>Use the CoGether extension on your own account — it only syncs play / pause / seek. No DRM bypass.</p>
           <ExtensionTokenPanel accessToken={accessToken} isGuest={!user || user.isGuest} onOpenAuth={onOpenAuth} />
         </div>
       </main>
