@@ -16,6 +16,7 @@ import {
 import { API_URL, parseApiResponse, formatNetworkError } from '../config/api.js';
 import { useAuth } from '../core/AuthContext.jsx';
 import './AuthStyles.css';
+import { getAccessToken, clearSession } from '../core/tokenStore.js';
 
 export default function DashboardPage({ onNavigate, onSelectService }) {
   const { logout: contextLogout, accessToken } = useAuth();
@@ -42,7 +43,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
 
     async function fetchUserProfile() {
       try {
-        const token = localStorage.getItem('cogether_access_token');
+        const token = getAccessToken();
         const headers = { 'Content-Type': 'application/json' };
         if (token) {
           headers['Authorization'] = `Bearer ${token}`;
@@ -57,8 +58,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
         if (!res.ok) {
           // Token expired or invalid
           if (mounted) {
-            localStorage.removeItem('cogether_access_token');
-            localStorage.removeItem('cogether_refresh_token');
+            clearSession();
             navigateTo('/login');
           }
           return;
@@ -93,7 +93,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
       const password = window.prompt('Enter your password to permanently delete your account (leave blank and type DELETE next if you sign in with Google):');
       const confirmation = password ? undefined : window.prompt('Type DELETE to confirm permanent account deletion:');
       if (!password && confirmation !== 'DELETE') { setIsDeleting(false); setShowDeleteConfirm(false); return; }
-      const token = localStorage.getItem('cogether_access_token');
+      const token = getAccessToken();
       const res = await fetch(`${API_URL}/api/v1/auth/account`, {
         method: 'DELETE',
         headers: {
@@ -104,8 +104,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
         body: JSON.stringify({ password: password || undefined, confirmation: confirmation || undefined })
       });
       if (!res.ok) throw new Error('Password confirmation failed');
-      localStorage.removeItem('cogether_access_token');
-      localStorage.removeItem('cogether_refresh_token');
+      clearSession();
       sessionStorage.clear();
       navigateTo('/');
     } catch (err) {
@@ -122,7 +121,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
       if (contextLogout) {
         await contextLogout();
       } else {
-        const token = localStorage.getItem('cogether_access_token');
+        const token = getAccessToken();
         const headers = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
         await fetch(`${API_URL}/api/v1/auth/logout`, {
@@ -134,8 +133,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
     } catch (err) {
       console.warn('Logout error:', err);
     } finally {
-      localStorage.removeItem('cogether_access_token');
-      localStorage.removeItem('cogether_refresh_token');
+      clearSession();
       navigateTo('/login');
     }
   };
@@ -212,7 +210,7 @@ export default function DashboardPage({ onNavigate, onSelectService }) {
                       setResendFeedback('');
                       try {
                         const headers = { 'Content-Type': 'application/json' };
-                        const tok = accessToken || localStorage.getItem('cogether_access_token');
+                        const tok = accessToken || getAccessToken();
                         if (tok) headers.Authorization = `Bearer ${tok}`;
                         const r = await fetch(`${API_URL}/api/v1/auth/resend-verification`, {
                           method: 'POST',

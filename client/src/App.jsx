@@ -1,36 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { CreditCard } from 'lucide-react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './core/AuthContext.jsx';
 import Navbar from './components/common/Navbar.jsx';
 import LandingPage from './modules/landing/LandingPage.jsx';
-import VideoRoom from './modules/videoroom/VideoRoom.jsx';
-import WatchPartyRoom from './modules/cowatch/WatchPartyRoom.jsx';
-import CoWatchCinemaHub from './modules/cowatch/CoWatchCinemaHub.jsx';
-import CoPlayGamesHub from './modules/coplay/CoPlayGamesHub.jsx';
-import CoShopHub from './modules/coshop/CoShopHub.jsx';
-import CoStudyWorld from './modules/costudy/CoStudyWorld.jsx';
-import MergedCameraView from './modules/costudy/MergedCameraView.jsx';
-import AuthModal from './modules/auth/AuthModal.jsx';
-import ProfileModal from './modules/auth/ProfileModal.jsx';
-import CogetherAvatarRenderer from './modules/auth/CogetherAvatarRenderer.jsx';
-import InviteLandingView from './modules/invites/InviteLandingView.jsx';
-import PricingModal from './modules/pricing/PricingModal.jsx';
-import SignupPage from './pages/SignupPage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
-import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import NotFoundPage from './pages/NotFoundPage.jsx';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage.jsx';
-import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
-import OnboardingModal from './modules/auth/OnboardingModal.jsx';
-import TermsPage from './pages/TermsPage.jsx';
-import AdminPublisherPage from './pages/AdminPublisherPage.jsx';
 import ErrorBoundary from './core/errorTracker.jsx';
 import analytics from './core/analytics.js';
 
 import { SocialProvider, useSocial } from './core/SocialContext.jsx';
-import FriendsModal from './modules/social/FriendsModal.jsx';
 import IncomingGameInviteBanner from './modules/social/IncomingGameInviteBanner.jsx';
 import {
   parseCurrentRoute,
@@ -39,6 +14,52 @@ import {
   navigateBackSafe,
   subscribeToRoute
 } from './core/navigationHistory.js';
+
+// Route/modal-level code splitting: division hubs (three.js, MediaPipe,
+// catalogs), rooms, auth/profile/pricing modals and standalone pages load
+// on demand instead of in the initial bundle. Landing + Navbar stay eager
+// so the home page paints immediately. WatchPartyRoom/SignupPage/LoginPage
+// were imported but never rendered here and are no longer pulled in.
+const VideoRoom = lazy(() => import('./modules/videoroom/VideoRoom.jsx'));
+const CoWatchCinemaHub = lazy(() => import('./modules/cowatch/CoWatchCinemaHub.jsx'));
+const CoPlayGamesHub = lazy(() => import('./modules/coplay/CoPlayGamesHub.jsx'));
+const CoShopHub = lazy(() => import('./modules/coshop/CoShopHub.jsx'));
+const CoStudyWorld = lazy(() => import('./modules/costudy/CoStudyWorld.jsx'));
+const MergedCameraView = lazy(() => import('./modules/costudy/MergedCameraView.jsx'));
+const AuthModal = lazy(() => import('./modules/auth/AuthModal.jsx'));
+const ProfileModal = lazy(() => import('./modules/auth/ProfileModal.jsx'));
+const OnboardingModal = lazy(() => import('./modules/auth/OnboardingModal.jsx'));
+const InviteLandingView = lazy(() => import('./modules/invites/InviteLandingView.jsx'));
+const PricingModal = lazy(() => import('./modules/pricing/PricingModal.jsx'));
+const FriendsModal = lazy(() => import('./modules/social/FriendsModal.jsx'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.jsx'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.jsx'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.jsx'));
+const TermsPage = lazy(() => import('./pages/TermsPage.jsx'));
+const AdminPublisherPage = lazy(() => import('./pages/AdminPublisherPage.jsx'));
+
+const routeFallback = (
+  <div
+    role="status"
+    aria-label="Loading"
+    style={{
+      minHeight: '100vh',
+      display: 'grid',
+      placeItems: 'center',
+      background: 'var(--bg-page, #ffffff)',
+      color: '#64748b',
+      fontFamily: 'inherit',
+      fontSize: '14px',
+      fontWeight: 600,
+      letterSpacing: '0.04em'
+    }}
+  >
+    Loading…
+  </div>
+);
 
 function MainApp() {
   const { user, profile, preferences, isAuthenticated, restoreSession, logout, isGuestExpired } = useAuth();
@@ -209,68 +230,6 @@ function MainApp() {
     }
     setActiveTab(targetTab);
     pushRoute({ tab: targetTab });
-  };
-
-  // PART 8: Persistent Member Pass & Custom Avatar Pill across CoPlay, CoShop, CoWatch & CoStudy
-  const renderGlobalServiceMemberPill = () => {
-    if (activeTab === 'home' || (!profile && !user)) return null;
-    const displayName =
-      profile?.displayName ||
-      profile?.display_name ||
-      [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') ||
-      profile?.username ||
-      user?.email?.split('@')[0] ||
-      'Member';
-    const handle = profile?.username ? `@${profile.username.replace(/^@+/, '')}` : '';
-    const avatarCfg = profile?.avatarConfig || profile?.avatar_config;
-
-    return (
-      <button
-        type="button"
-        onClick={() => setShowProfile(true)}
-        data-testid="global-member-pass-pill"
-        title="Open CoGether Member Card & Profile"
-        style={{
-          position: 'fixed',
-          bottom: '18px',
-          left: '18px',
-          zIndex: 940,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '10px',
-          padding: '6px 14px 6px 8px',
-          borderRadius: '999px',
-          background: 'linear-gradient(135deg, rgba(226, 232, 240, 0.94) 0%, rgba(184, 194, 208, 0.94) 100%)',
-          border: '1.5px solid rgba(255, 255, 255, 0.9)',
-          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
-          color: '#0F172A',
-          cursor: 'pointer',
-          fontFamily: 'inherit',
-          textAlign: 'left'
-        }}
-      >
-        <div
-          style={{
-            width: '30px',
-            height: '30px',
-            borderRadius: '50%',
-            overflow: 'hidden',
-            flexShrink: 0,
-            border: '1.5px solid rgba(15, 23, 42, 0.25)',
-            background: '#0F172A'
-          }}
-        >
-          <CogetherAvatarRenderer config={avatarCfg} size={30} animated={false} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-          <span style={{ fontSize: '12px', fontWeight: 800, color: '#0F172A' }}>{displayName}</span>
-          <span style={{ fontSize: '10px', fontWeight: 700, color: '#334155' }}>
-            {handle || 'Member Card'}
-          </span>
-        </div>
-        <CreditCard size={14} style={{ color: '#C8102E', marginLeft: '2px' }} />
-      </button>
-    );
   };
 
   // Render active view content while keeping global modals (AuthModal, ProfileModal, PricingModal) mounted
@@ -543,10 +502,11 @@ function MainApp() {
 
   return (
     <>
-      {renderMainContent()}
+      <Suspense fallback={routeFallback}>{renderMainContent()}</Suspense>
       <IncomingGameInviteBanner onAcceptInvite={() => setActiveTab('gamesHub')} />
 
       {showAuth && (
+        <Suspense fallback={null}>
         <AuthModal
           initialMode={authModalMode}
           onClose={() => {
@@ -566,9 +526,14 @@ function MainApp() {
           }}
           onSelectService={handleSelectCogetherService}
         />
+        </Suspense>
       )}
 
-      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
+      {showProfile && (
+        <Suspense fallback={null}>
+          <ProfileModal onClose={() => setShowProfile(false)} />
+        </Suspense>
+      )}
 
       {isGuestExpired && (!user || user.isGuest) && !showAuth && !['/login', '/signup', '/verify-email', '/reset-password', '/forgot-password', '/privacy', '/terms', '/admin', '/admin/coshop'].includes(currentPath) && (
         <div
@@ -677,13 +642,16 @@ function MainApp() {
       )}
 
       {showPricing && (
-        <PricingModal
-          onClose={() => setShowPricing(false)}
-          onSuccess={() => restoreSession()}
-        />
+        <Suspense fallback={null}>
+          <PricingModal
+            onClose={() => setShowPricing(false)}
+            onSuccess={() => restoreSession()}
+          />
+        </Suspense>
       )}
 
-      <OnboardingModal
+      <Suspense fallback={null}>
+        <OnboardingModal
         isOpen={Boolean(
           user &&
           !user.isGuest &&
@@ -692,10 +660,12 @@ function MainApp() {
           !['/verify-email', '/reset-password', '/forgot-password', '/privacy', '/terms', '/admin', '/admin/coshop'].includes(currentPath)
         )}
         onComplete={() => restoreSession()}
-        onSelectService={(svc) => handleSelectCogetherService(svc)}
-      />
+          onSelectService={(svc) => handleSelectCogetherService(svc)}
+        />
+      </Suspense>
 
       {isSocialModalOpen && (
+        <Suspense fallback={null}>
         <FriendsModal
           onClose={() => setIsSocialModalOpen(false)}
           onLaunchGameDuel={() => {
@@ -703,6 +673,7 @@ function MainApp() {
             setIsSocialModalOpen(false);
           }}
         />
+        </Suspense>
       )}
     </>
   );

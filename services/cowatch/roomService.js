@@ -5,6 +5,12 @@
 
 const { db } = require('../../packages/database/client');
 const crypto = require('crypto');
+const { gateSnakeCaseSourceFields } = require('../../server/services/cowatch/rightsGate');
+const {
+  MAX_POSITION_SECONDS,
+  MIN_PLAYBACK_RATE,
+  MAX_PLAYBACK_RATE
+} = require('../../server/services/cowatch/playbackState');
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -56,6 +62,8 @@ async function getWatchRoomByCode(roomCode) {
       c.playback_mode AS content_playback_mode,
       c.video_stream_url,
       c.external_url,
+      c.license_status AS content_license_status,
+      c.embed_allowed AS content_embed_allowed,
       c.duration AS content_duration,
       p.name AS provider_name,
       p.embed_capability AS provider_embed_capability,
@@ -83,8 +91,10 @@ async function getWatchRoomByCode(roomCode) {
     [room.room_code]
   );
 
+  // Rights gating: never hand out a playable source for licensed or
+  // rights-unverified content, even inside a room.
   return {
-    ...room,
+    ...gateSnakeCaseSourceFields(room),
     members: membersRes.rows
   };
 }
@@ -127,7 +137,7 @@ async function leaveWatchRoom({ roomCode, userId }) {
   return { success: true };
 }
 
-async function updatePlaybackState({ roomCode, userId, playbackState, position, playbackRate = 1.0, sequenceNumber }) {
+async function updatePlaybackState({ roomCode, userId, playbackState, position, playbackRate, sequenceNumber }) {
   const room = await getWatchRoomByCode(roomCode);
   if (!room) {
     const error = new Error('Watch room not found');
@@ -142,8 +152,37 @@ async function updatePlaybackState({ roomCode, userId, playbackState, position, 
     throw error;
   }
 
+  // Validate before writing the anchor late joiners will extrapolate from.
+  if (playbackState !== undefined && playbackState !== null
+      && !['PLAYING', 'PAUSED'].includes(String(playbackState).toUpperCase())) {
+    const error = new Error('playbackState must be PLAYING or PAUSED');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (position !== undefined && position !== null
+      && (!Number.isFinite(Number(position)) || Number(position) < 0 || Number(position) > MAX_POSITION_SECONDS)) {
+    const error = new Error('position out of range');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (playbackRate !== undefined && playbackRate !== null
+      && (!Number.isFinite(Number(playbackRate))
+        || Number(playbackRate) < MIN_PLAYBACK_RATE
+        || Number(playbackRate) > MAX_PLAYBACK_RATE)) {
+    const error = new Error('playbackRate out of range');
+    error.statusCode = 400;
+    throw error;
+  }
+
   const serverTimeMs = Date.now();
-  const nextSeq = sequenceNumber !== undefined ? sequenceNumber : (parseInt(room.sequence_number || 0, 10) + 1);
+  const currentSeq = parseInt(room.sequence_number || 0, 10) || 0;
+  const requestedSeq = sequenceNumber !== undefined && sequenceNumber !== null
+    ? parseInt(sequenceNumber, 10)
+    : NaN;
+  // Sequence numbers only move forward so stale clients cannot rewind state.
+  const nextSeq = Number.isInteger(requestedSeq) && requestedSeq > currentSeq
+    ? requestedSeq
+    : currentSeq + 1;
 
   const updateSql = `
     UPDATE cowatch.watch_rooms SET
@@ -158,9 +197,11 @@ async function updatePlaybackState({ roomCode, userId, playbackState, position, 
   `;
 
   const { rows } = await db.query(updateSql, [
-    playbackState,
-    position !== undefined ? position : null,
-    playbackRate,
+    playbackState ? String(playbackState).toUpperCase() : null,
+    position !== undefined && position !== null ? Number(position) : null,
+    // Undefined rate keeps the room's current rate (COALESCE), instead of
+    // silently resetting to 1.0 on every play/pause/seek.
+    playbackRate !== undefined && playbackRate !== null ? Number(playbackRate) : null,
     serverTimeMs,
     nextSeq,
     roomCode
@@ -223,7 +264,7 @@ async function getFavorites(userId) {
     ORDER BY f.created_at DESC
   `;
   const { rows } = await db.query(sql, [userId]);
-  return rows;
+  return rows.map((row) => gateSnakeCaseSourceFields(row));
 }
 
 async function addFavorite({ userId, contentId }) {

@@ -4,10 +4,14 @@
  */
 
 const { db } = require('../../packages/database/client');
+const { gateContentRecord } = require('../../server/services/cowatch/rightsGate');
 
 function mapContentRow(row) {
   if (!row) return null;
-  return {
+  // Rights gating: playable sources only for verified-license,
+  // embed-allowed, non-external content; everything else is gated
+  // metadata (see server/services/cowatch/rightsGate.js).
+  return gateContentRecord({
     id: row.id,
     title: row.title,
     description: row.description,
@@ -36,7 +40,7 @@ function mapContentRow(row) {
     isFeatured: row.is_featured,
     isTrending: row.is_trending,
     createdAt: row.created_at
-  };
+  });
 }
 
 function mapProviderRow(row) {
@@ -198,5 +202,7 @@ module.exports = {
   getAllContent,
   getContentById,
   getAllProviders,
-  getProviderById
+  getProviderById,
+  mapContentRow,
+  mapProviderRow
 };

@@ -4,6 +4,7 @@ import { API_URL, parseApiResponse, formatNetworkError } from '../config/api.js'
 import { useAuth } from '../core/AuthContext.jsx';
 import { analytics } from '../core/analytics.js';
 import './AuthStyles.css';
+import { setAccessToken, setRefreshToken } from '../core/tokenStore.js';
 
 export default function LoginPage({ onNavigate, onLoginSuccess }) {
   const { restoreSession } = useAuth();
@@ -67,10 +68,10 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
       }
 
       if (data.accessToken) {
-        localStorage.setItem('cogether_access_token', data.accessToken);
+        setAccessToken(data.accessToken);
       }
       if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
+        setRefreshToken(data.refreshToken);
       }
 
       analytics.trackEvent('login_completed', { method: 'password' });

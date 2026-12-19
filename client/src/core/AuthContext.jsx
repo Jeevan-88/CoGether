@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { API_URL, parseApiResponse, formatNetworkError } from '../config/api.js';
+import { getAccessToken, getRefreshToken, storeSession, clearSession } from './tokenStore.js';
 
 const AuthContext = createContext(null);
 
@@ -10,7 +11,7 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [preferences, setPreferences] = useState(null);
   const [entitlement, setEntitlement] = useState({ tier: 'free' });
-  const [accessToken, setAccessToken] = useState(() => localStorage.getItem('cogether_access_token') || null);
+  const [accessToken, setAccessToken] = useState(() => getAccessToken() || null);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
   const [guestRemainingSeconds, setGuestRemainingSeconds] = useState(null);
@@ -19,13 +20,14 @@ export function AuthProvider({ children }) {
   // Restore authenticated session on mount
   const restoreSession = useCallback(async () => {
     setIsLoading(true);
-    const storedToken = localStorage.getItem('cogether_access_token');
-    const storedRefreshToken = localStorage.getItem('cogether_refresh_token');
+    const storedToken = getAccessToken();
+    const storedRefreshToken = getRefreshToken();
 
-    if (!storedToken && !storedRefreshToken) {
-      setIsLoading(false);
-      return;
-    }
+    // No early return when storage is empty: a session may exist only in
+    // the HttpOnly refresh cookie (e.g. returning from Google OAuth, which
+    // deliberately never puts tokens in the URL or localStorage). The
+    // refresh attempt below sends credentials:'include' and the server
+    // accepts the cookie alone; anonymous visitors just get a 401.
 
     if (storedToken) {
       try {
@@ -42,8 +44,7 @@ export function AuthProvider({ children }) {
             const remaining = Math.max(0, Math.floor((new Date(guestExp).getTime() - Date.now()) / 1000));
             if (remaining <= 0) {
               setIsGuestExpired(true);
-              localStorage.removeItem('cogether_access_token');
-              localStorage.removeItem('cogether_refresh_token');
+              clearSession();
               setAccessToken(null);
               setUser(null);
               setProfile(null);
@@ -91,10 +92,7 @@ export function AuthProvider({ children }) {
 
       if (refreshRes.ok) {
         const refreshData = await refreshRes.json();
-        localStorage.setItem('cogether_access_token', refreshData.accessToken);
-        if (refreshData.refreshToken) {
-          localStorage.setItem('cogether_refresh_token', refreshData.refreshToken);
-        }
+        storeSession({ accessToken: refreshData.accessToken, refreshToken: refreshData.refreshToken });
         setAccessToken(refreshData.accessToken);
         setUser(refreshData.user);
         setProfile(refreshData.profile);
@@ -102,8 +100,7 @@ export function AuthProvider({ children }) {
         setEntitlement(refreshData.entitlement || { tier: 'free' });
       } else if (refreshRes.status === 401 || refreshRes.status === 400 || refreshRes.status === 404) {
         // Session invalid or expired on server
-        localStorage.removeItem('cogether_access_token');
-        localStorage.removeItem('cogether_refresh_token');
+        clearSession();
         setAccessToken(null);
         setUser(null);
         setProfile(null);
@@ -167,8 +164,7 @@ export function AuthProvider({ children }) {
       if (diff <= 0) {
         setIsGuestExpired(true);
         if (user?.isGuest) {
-          localStorage.removeItem('cogether_access_token');
-          localStorage.removeItem('cogether_refresh_token');
+          clearSession();
           setAccessToken(null);
           setUser(null);
           setProfile(null);
@@ -197,8 +193,7 @@ export function AuthProvider({ children }) {
         return { success: false, ...data };
       }
 
-      localStorage.setItem('cogether_access_token', data.token);
-      localStorage.removeItem('cogether_refresh_token');
+      storeSession({ accessToken: data.token, clearRefreshToken: true });
       setAccessToken(data.token);
       setUser({
         id: data.user.id,
@@ -274,10 +269,7 @@ export function AuthProvider({ children }) {
       if (data.mfaRequired) {
         return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
       }
-      localStorage.setItem('cogether_access_token', data.accessToken);
-      if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
-      }
+      storeSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       setAccessToken(data.accessToken);
       setUser(data.user);
       setProfile(data.profile);
@@ -338,14 +330,7 @@ export function AuthProvider({ children }) {
       if (data.mfaRequired) {
         return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
       }
-
-      if (data.mfaRequired) {
-        return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
-      }
-      localStorage.setItem('cogether_access_token', data.accessToken);
-      if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
-      }
+      storeSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       setAccessToken(data.accessToken);
       setUser(data.user);
       setProfile(data.profile);
@@ -391,12 +376,7 @@ export function AuthProvider({ children }) {
         };
       }
 
-      if (data.accessToken) {
-        localStorage.setItem('cogether_access_token', data.accessToken);
-      }
-      if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
-      }
+      storeSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       setAccessToken(data.accessToken);
       setUser(data.user);
       setProfile(data.profile);
@@ -431,10 +411,7 @@ export function AuthProvider({ children }) {
       if (data.mfaRequired) {
         return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
       }
-      localStorage.setItem('cogether_access_token', data.accessToken);
-      if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
-      }
+      storeSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       setAccessToken(data.accessToken);
       setUser(data.user);
       setProfile(data.profile);
@@ -487,7 +464,7 @@ export function AuthProvider({ children }) {
 
   // Set or update password for authenticated user
   const setPassword = async (newPassword, currentPassword = null) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/password/set`, {
@@ -510,7 +487,7 @@ export function AuthProvider({ children }) {
 
   // MFA Management APIs
   const getMfaStatus = async () => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { enabled: false };
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/mfa/status`, {
@@ -523,7 +500,7 @@ export function AuthProvider({ children }) {
   };
 
   const enrollMfa = async () => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/mfa/enroll`, {
@@ -540,7 +517,7 @@ export function AuthProvider({ children }) {
   };
 
   const confirmMfa = async (code) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/mfa/confirm`, {
@@ -558,7 +535,7 @@ export function AuthProvider({ children }) {
   };
 
   const disableMfa = async (passwordOrCode) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/mfa/disable`, {
@@ -595,10 +572,7 @@ export function AuthProvider({ children }) {
       if (data.mfaRequired) {
         return { success: true, mfaRequired: true, mfaTicket: data.mfaTicket };
       }
-      localStorage.setItem('cogether_access_token', data.accessToken);
-      if (data.refreshToken) {
-        localStorage.setItem('cogether_refresh_token', data.refreshToken);
-      }
+      storeSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       setAccessToken(data.accessToken);
       setUser(data.user);
       setProfile(data.profile);
@@ -615,7 +589,7 @@ export function AuthProvider({ children }) {
 
   // Update Profile details (username, displayName, firstName, lastName, bio, avatarConfig)
   const updateProfile = async (updates) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/me/profile`, {
@@ -657,7 +631,7 @@ export function AuthProvider({ children }) {
   // Check username availability & get suggestions
   const checkUsername = async (rawUsername, { suggest = false } = {}) => {
     try {
-      const token = accessToken || localStorage.getItem('cogether_access_token');
+      const token = accessToken || getAccessToken();
       const headers = {};
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
@@ -688,7 +662,7 @@ export function AuthProvider({ children }) {
 
   // Upload and persist avatar image
   const uploadAvatar = async (base64Image, mimeType = 'image/jpeg') => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/me/avatar`, {
@@ -714,7 +688,7 @@ export function AuthProvider({ children }) {
 
   // Update Preferences (interests, timezone, language)
   const updatePreferences = async (updates) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/me/preferences`, {
@@ -740,7 +714,7 @@ export function AuthProvider({ children }) {
 
   // Create an opaque invite link
   const createInvite = async ({ resourceType = 'platform', resourceId = null, maxUses = 10, expiresInDays = 7 } = {}) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     if (!token) return { success: false, error: 'UNAUTHORIZED' };
     try {
       const res = await fetch(`${API_BASE}/api/v1/invites`, {
@@ -766,7 +740,7 @@ export function AuthProvider({ children }) {
       if (accessToken) {
         headers['Authorization'] = `Bearer ${accessToken}`;
       }
-      const refreshToken = localStorage.getItem('cogether_refresh_token');
+      const refreshToken = getRefreshToken();
       await fetch(`${API_BASE}/api/v1/auth/logout`, {
         method: 'POST',
         headers,
@@ -775,8 +749,7 @@ export function AuthProvider({ children }) {
       });
     } catch (e) {}
 
-    localStorage.removeItem('cogether_access_token');
-    localStorage.removeItem('cogether_refresh_token');
+    clearSession();
     try {
       sessionStorage.removeItem('cogether_signup_draft_v1');
     } catch (_e) {}
@@ -787,7 +760,7 @@ export function AuthProvider({ children }) {
   };
 
   const deleteAccount = async (password, confirmation) => {
-    const token = accessToken || localStorage.getItem('cogether_access_token');
+    const token = accessToken || getAccessToken();
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/account`, {
         method: 'DELETE',
@@ -802,8 +775,7 @@ export function AuthProvider({ children }) {
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'DELETE_FAILED', message: data.message || 'Failed to delete account' };
       }
-      localStorage.removeItem('cogether_access_token');
-      localStorage.removeItem('cogether_refresh_token');
+      clearSession();
       sessionStorage.clear();
       setAccessToken(null);
       setUser(null);
@@ -821,7 +793,7 @@ export function AuthProvider({ children }) {
     preferences,
     entitlement,
     accessToken,
-    getAccessToken: () => accessToken || localStorage.getItem('cogether_access_token') || null,
+    getAccessToken: () => accessToken || getAccessToken() || null,
     isAuthenticated: !!user && !!accessToken,
     isLoading,
     authError,

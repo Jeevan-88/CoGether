@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import { getAccessToken, getLegacyGuestToken, setLegacyGuestToken, clearLegacyGuestToken } from './tokenStore.js';
 
 const DEFAULT_ICE_SERVERS = {
   iceServers: [
@@ -186,7 +187,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       }
 
       // 3. Ensure Authenticated JWT Token Exists (prefer verified member token)
-      let authToken = localStorage.getItem('cogether_access_token') || localStorage.getItem('cogether_jwt');
+      let authToken = getAccessToken() || getLegacyGuestToken();
       if (!authToken) {
         try {
           const authRes = await fetch(`${signalingUrl}/api/v1/auth/guest`, {
@@ -197,7 +198,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
           if (authRes.ok) {
             const authData = await authRes.json();
             authToken = authData.token;
-            localStorage.setItem('cogether_jwt', authToken);
+            setLegacyGuestToken(authToken);
           }
         } catch (e) {
           console.warn('Could not obtain guest session token:', e);
@@ -216,7 +217,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       socket.on('connect_error', async (err) => {
         if (err.message && err.message.includes('AUTHENTICATION')) {
           console.warn('Socket auth expired or invalid, refreshing token...');
-          localStorage.removeItem('cogether_jwt');
+          clearLegacyGuestToken();
           try {
             const authRes = await fetch(`${signalingUrl}/api/v1/auth/guest`, {
               method: 'POST',
@@ -226,7 +227,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
             if (authRes.ok) {
               const authData = await authRes.json();
               socket.auth = { token: authData.token };
-              localStorage.setItem('cogether_jwt', authData.token);
+              setLegacyGuestToken(authData.token);
               socket.connect();
             }
           } catch (e) {}

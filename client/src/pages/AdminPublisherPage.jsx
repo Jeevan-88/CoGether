@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import { API_URL } from '../config/api.js';
 import './AuthStyles.css';
+import { getAccessToken } from '../core/tokenStore.js';
 
 const adminHeaders = (extra = {}) => {
-  const token = localStorage.getItem('cogether_access_token');
+  const token = getAccessToken();
   return { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
 };
 

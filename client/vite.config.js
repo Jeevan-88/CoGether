@@ -22,7 +22,19 @@ export default defineConfig({
     minify: 'esbuild', // Heavy minification and identifier mangling
     rollupOptions: {
       output: {
-        manualChunks: undefined
+        // Stable vendor chunks: long-lived browser caching across deploys,
+        // and heavy division-only libraries (three, MediaPipe) stay out of
+        // the initial bundle behind the React.lazy route boundaries in
+        // src/App.jsx. App code itself is split by those lazy imports.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+          if (id.includes('node_modules/socket.io-client') || id.includes('node_modules/engine.io-client')) return 'vendor-socket';
+          if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) return 'vendor-three';
+          if (id.includes('node_modules/@mediapipe')) return 'vendor-mediapipe';
+          if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
+          return undefined;
+        }
       }
     }
   },
