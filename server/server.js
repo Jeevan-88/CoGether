@@ -7,7 +7,7 @@ const { Server } = require('socket.io');
 const { getConfig, getSanitizedConfig } = require('../packages/config');
 const { logger, correlationMiddleware, metrics } = require('../packages/observability');
 const { 
-  authenticateToken, requireEntitlement, createGuestSession, verifyToken, signToken,
+  authenticateToken, requireEntitlement, requireMember, createGuestSession, verifyToken, signToken,
   validateAndRotateSession, revokeSession, revokeAllUserSessions, getGoogleAuthUrl, exchangeCodeForTokens, validateGuestSession
 } = require('../packages/auth');
 const { db } = require('../packages/database');
@@ -72,27 +72,41 @@ app.use((req, res, next) => {
   next();
 });
 
-// Credentialed CORS must be an explicit allowlist. In particular, do NOT
-// allow every *.vercel.app origin: anyone can deploy there. Preview origins
-// must be added explicitly via CORS_ORIGIN. Localhost is development-only.
+// Credentialed CORS must be an explicit allowlist of EXACT origins
+// (auth audit §9/§12): no *.cogether.tech wildcard — a compromised or
+// claimed subdomain must not become a credentialed origin — and no
+// *.vercel.app either. Staging/preview origins are added explicitly via
+// CLIENT_URL / ALLOWED_ORIGINS / CORS_ORIGIN (comma-separated exact
+// origins; '*' entries are ignored, never honoured with credentials).
+// Localhost is non-production only. Socket.IO reuses isOriginAllowed.
 const isProdLikeEnv = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
-const allowedOriginRegexes = [
-  ...(isProdLikeEnv ? [] : [
-    /^http:\/\/localhost:(?:3000|3001|5173|5174)$/,
-    /^http:\/\/127\.0\.0\.1:(?:3000|3001|5173|5174)$/
-  ]),
-  /^https:\/\/(?:[a-zA-Z0-9_-]+\.)?cogether\.tech$/
+const EXACT_ALLOWED_ORIGINS = new Set([
+  'https://www.cogether.tech',
+  'https://cogether.tech'
+]);
+const localhostOriginRegexes = isProdLikeEnv ? [] : [
+  /^http:\/\/localhost:(?:3000|3001|5173|5174)$/,
+  /^http:\/\/127\.0\.0\.1:(?:3000|3001|5173|5174)$/
 ];
+
+function configuredExactOrigins() {
+  const origins = new Set();
+  for (const value of [process.env.CLIENT_URL, process.env.ALLOWED_ORIGINS, process.env.CORS_ORIGIN]) {
+    if (!value) continue;
+    for (const entry of String(value).split(',')) {
+      const origin = entry.trim().replace(/\/+$/, '');
+      if (origin && origin !== '*') origins.add(origin);
+    }
+  }
+  return origins;
+}
 
 function isOriginAllowed(origin) {
   if (!origin) return true; // Non-browser / server-to-server / curl
-  if (allowedOriginRegexes.some((re) => re.test(origin))) return true;
-  if (process.env.CLIENT_URL && origin === process.env.CLIENT_URL) return true;
-  if (process.env.CORS_ORIGIN) {
-    const configuredOrigins = process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
-    if (configuredOrigins.includes(origin)) return true;
-  }
-  return false;
+  const normalized = String(origin).replace(/\/+$/, '');
+  if (EXACT_ALLOWED_ORIGINS.has(normalized)) return true;
+  if (configuredExactOrigins().has(normalized)) return true;
+  return localhostOriginRegexes.some((re) => re.test(normalized));
 }
 
 app.use(cors({
@@ -1508,7 +1522,7 @@ app.post('/api/v1/auth/password/reset', async (req, res) => {
 });
 
 // Set or update password for authenticated user
-app.post('/api/v1/auth/password/set', authenticateToken, async (req, res) => {
+app.post('/api/v1/auth/password/set', authenticateToken, requireMember, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
     const { newPassword, currentPassword } = req.body || {};
@@ -1526,7 +1540,7 @@ app.post('/api/v1/auth/password/set', authenticateToken, async (req, res) => {
 });
 
 // Query MFA status for authenticated user
-app.get('/api/v1/auth/mfa/status', authenticateToken, async (req, res) => {
+app.get('/api/v1/auth/mfa/status', authenticateToken, requireMember, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
     const status = await userService.getMfaStatus(userId);
@@ -1538,7 +1552,7 @@ app.get('/api/v1/auth/mfa/status', authenticateToken, async (req, res) => {
 });
 
 // Enroll MFA for authenticated user (returns secret, QR code data URL, recovery codes)
-app.post('/api/v1/auth/mfa/enroll', authenticateToken, async (req, res) => {
+app.post('/api/v1/auth/mfa/enroll', authenticateToken, requireMember, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
     if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
@@ -1556,7 +1570,7 @@ app.post('/api/v1/auth/mfa/enroll', authenticateToken, async (req, res) => {
 });
 
 // Confirm MFA enrollment with TOTP passcode
-app.post('/api/v1/auth/mfa/confirm', authenticateToken, async (req, res) => {
+app.post('/api/v1/auth/mfa/confirm', authenticateToken, requireMember, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
     if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
@@ -1605,7 +1619,7 @@ app.post('/api/v1/auth/mfa/verify', async (req, res) => {
 });
 
 // Disable MFA for authenticated user
-app.post('/api/v1/auth/mfa/disable', authenticateToken, async (req, res) => {
+app.post('/api/v1/auth/mfa/disable', authenticateToken, requireMember, async (req, res) => {
   try {
     const userId = req.user?.id || req.user?.sub;
     if (!userId || req.user?.isGuest) return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
@@ -1633,9 +1647,10 @@ app.post('/api/v1/auth/mfa/disable', authenticateToken, async (req, res) => {
 // NOT dead: the router deliberately next()s into it for the strict OTP
 // challenge flow (requireOtpChallenge / OTP-registered accounts).
 
-// Google OAuth initiation. State + PKCE verifier are stored in short-lived
-// HttpOnly cookies and validated on callback (login-CSRF / code-injection
-// defence); previously state was generated and never checked.
+// Google OAuth initiation. State + PKCE verifier + OIDC nonce are stored
+// in short-lived HttpOnly cookies and validated on callback (login-CSRF /
+// code-injection / ID-token replay defence, auth audit §5/§12); previously
+// state was generated and never checked, and the nonce was never stored.
 function oauthCookieOptions() {
   const isProdLike = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
   return {
@@ -1655,26 +1670,35 @@ app.get('/api/v1/auth/google', (req, res) => {
       message: authUrlData.error
     });
   }
+  if (!authUrlData.nonce) {
+    // Fail closed: never start a flow whose ID token we cannot bind to
+    // this browser via the nonce.
+    return res.status(503).json({ error: 'GOOGLE_OAUTH_NOT_CONFIGURED', message: 'Google OAuth nonce unavailable' });
+  }
   res.cookie('cogether_oauth_state', authUrlData.state, oauthCookieOptions());
   res.cookie('cogether_oauth_verifier', authUrlData.codeVerifier, oauthCookieOptions());
+  res.cookie('cogether_oauth_nonce', authUrlData.nonce, oauthCookieOptions());
   res.redirect(authUrlData.url);
 });
 
 // Google OAuth callback
 app.get('/api/v1/auth/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
+  const expectedState = req.cookies?.cogether_oauth_state;
+  const codeVerifier = req.cookies?.cogether_oauth_verifier;
+  const expectedNonce = req.cookies?.cogether_oauth_nonce;
+  // Single-use: clear all three on every exit path, success or failure.
+  res.clearCookie('cogether_oauth_state', { path: '/api/v1/auth/google' });
+  res.clearCookie('cogether_oauth_verifier', { path: '/api/v1/auth/google' });
+  res.clearCookie('cogether_oauth_nonce', { path: '/api/v1/auth/google' });
   if (error) {
     return res.status(400).json({ error: 'GOOGLE_AUTH_FAILED', details: error });
   }
   if (!code) {
     return res.status(400).json({ error: 'CODE_REQUIRED' });
   }
-  const expectedState = req.cookies?.cogether_oauth_state;
-  const codeVerifier = req.cookies?.cogether_oauth_verifier;
-  res.clearCookie('cogether_oauth_state', { path: '/api/v1/auth/google' });
-  res.clearCookie('cogether_oauth_verifier', { path: '/api/v1/auth/google' });
   const stateOk = Boolean(
-    state && expectedState && codeVerifier &&
+    state && expectedState && codeVerifier && expectedNonce &&
     state.length === expectedState.length &&
     require('crypto').timingSafeEqual(Buffer.from(state), Buffer.from(expectedState))
   );
@@ -1687,10 +1711,12 @@ app.get('/api/v1/auth/google/callback', async (req, res) => {
     return res.status(400).json({ error: 'TOKEN_EXCHANGE_FAILED', details: exchange.error });
   }
 
+  // expectedNonce: verifyGoogleIdToken timing-safely rejects an ID token
+  // whose nonce claim differs (or is absent) — fail closed on mismatch.
   const result = await userService.authenticateGoogle(exchange.tokens.id_token, {
     userAgent: req.headers['user-agent'],
     ipAddress: req.ip
-  });
+  }, expectedNonce);
 
   if (!result.success) {
     return res.status(400).json(result);
@@ -1791,7 +1817,7 @@ const activeSession = await db.query(
 // 2026-12-19. GET /api/v1/me above is a different, live endpoint.
 
 // Update profile details (username, display name, avatar, bio)
-app.patch('/api/v1/me/profile', authenticateToken, async (req, res) => {
+app.patch('/api/v1/me/profile', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated', requestId: req.id } });
@@ -1819,7 +1845,7 @@ app.patch('/api/v1/me/profile', authenticateToken, async (req, res) => {
 });
 
 // Upload and update avatar image
-app.post('/api/v1/me/avatar', authenticateToken, async (req, res) => {
+app.post('/api/v1/me/avatar', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated', requestId: req.id } });
@@ -1845,7 +1871,7 @@ app.post('/api/v1/me/avatar', authenticateToken, async (req, res) => {
 });
 
 // Update user preferences (interests, timezone, language)
-app.patch('/api/v1/me/preferences', authenticateToken, async (req, res) => {
+app.patch('/api/v1/me/preferences', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated', requestId: req.id } });
@@ -1860,7 +1886,7 @@ app.patch('/api/v1/me/preferences', authenticateToken, async (req, res) => {
 });
 
 // Create secure opaque invite token
-app.post('/api/v1/invites', authenticateToken, async (req, res) => {
+app.post('/api/v1/invites', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated', requestId: req.id } });
@@ -1889,7 +1915,7 @@ app.get('/api/v1/invites/:token', async (req, res) => {
 });
 
 // Redeem invite token and join destination
-app.post('/api/v1/invites/:token/redeem', authenticateToken, async (req, res) => {
+app.post('/api/v1/invites/:token/redeem', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Not authenticated', requestId: req.id } });
@@ -1964,7 +1990,7 @@ app.post('/api/v1/telemetry/webrtc', (req, res) => {
 // ==========================================
 
 // Query friends list with real-time online presence status
-app.get('/api/v1/social/friends', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/friends', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -1982,7 +2008,7 @@ app.get('/api/v1/social/friends', authenticateToken, async (req, res) => {
 });
 
 // Query pending friend requests (both incoming and outgoing)
-app.get('/api/v1/social/friends/requests', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/friends/requests', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -1996,7 +2022,7 @@ app.get('/api/v1/social/friends/requests', authenticateToken, async (req, res) =
 });
 
 // Search users by @username or display name
-app.get('/api/v1/social/users/search', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/users/search', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   const q = req.query.q || '';
   try {
@@ -2013,7 +2039,7 @@ app.get('/api/v1/social/users/search', authenticateToken, async (req, res) => {
 });
 
 // Send a friend request
-app.post('/api/v1/social/friends/request', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/friends/request', authenticateToken, requireMember, async (req, res) => {
   if (req.user?.isGuest) {
     return res.status(403).json({ error: { code: 'GUEST_RESTRICTED', message: 'Guests cannot send friend requests. Please create an account.' } });
   }
@@ -2046,7 +2072,7 @@ app.post('/api/v1/social/friends/request', authenticateToken, async (req, res) =
 });
 
 // Respond to a friend request (accept or reject)
-app.post('/api/v1/social/friends/respond', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/friends/respond', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
   const requesterId = req.body?.requesterId || req.body?.targetUserId || req.body?.friendshipId;
@@ -2076,7 +2102,7 @@ app.post('/api/v1/social/friends/respond', authenticateToken, async (req, res) =
 });
 
 // Cancel an outgoing friend request
-app.post('/api/v1/social/friends/cancel', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/friends/cancel', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
   const { recipientId } = req.body || {};
@@ -2094,7 +2120,7 @@ app.post('/api/v1/social/friends/cancel', authenticateToken, async (req, res) =>
 });
 
 // Remove a friend
-app.delete('/api/v1/social/friends/:friendUserId', authenticateToken, async (req, res) => {
+app.delete('/api/v1/social/friends/:friendUserId', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -2110,7 +2136,7 @@ app.delete('/api/v1/social/friends/:friendUserId', authenticateToken, async (req
 });
 
 // Block / unblock user
-app.post('/api/v1/social/users/block', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/users/block', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
   const { targetUserId } = req.body || {};
@@ -2122,7 +2148,7 @@ app.post('/api/v1/social/users/block', authenticateToken, async (req, res) => {
   }
 });
 
-app.post('/api/v1/social/users/unblock', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/users/unblock', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
   const { targetUserId } = req.body || {};
@@ -2135,7 +2161,7 @@ app.post('/api/v1/social/users/unblock', authenticateToken, async (req, res) => 
 });
 
 // Batch presence query
-app.get('/api/v1/social/presence', authenticateToken, (req, res) => {
+app.get('/api/v1/social/presence', authenticateToken, requireMember, (req, res) => {
   const userIds = req.query.userIds ? req.query.userIds.split(',') : [];
   const presence = {};
   for (const id of userIds) {
@@ -2289,7 +2315,7 @@ app.post('/api/v1/coplay/invitations/:id/cancel', authenticateToken, async (req,
 // ==========================================
 
 // Register client ECDH P-256 public key (JWK)
-app.post('/api/v1/social/keys', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/keys', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
   const { keyId, publicKeyJwk } = req.body || {};
@@ -2304,7 +2330,7 @@ app.post('/api/v1/social/keys', authenticateToken, async (req, res) => {
 });
 
 // Retrieve friend's public key (JWK)
-app.get('/api/v1/social/keys/:targetUserId', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/keys/:targetUserId', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -2320,7 +2346,7 @@ app.get('/api/v1/social/keys/:targetUserId', authenticateToken, async (req, res)
 });
 
 // Store & route end-to-end encrypted direct message (ciphertext + IV only)
-app.post('/api/v1/social/messages', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/messages', authenticateToken, requireMember, async (req, res) => {
   if (req.user?.isGuest) {
     return res.status(403).json({ error: { code: 'GUEST_RESTRICTED', message: 'Guests cannot send direct messages. Please create an account.' } });
   }
@@ -2358,7 +2384,7 @@ app.post('/api/v1/social/messages', authenticateToken, async (req, res) => {
 });
 
 // Fetch direct message conversation history
-app.get('/api/v1/social/messages/:friendUserId', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/messages/:friendUserId', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -2371,7 +2397,7 @@ app.get('/api/v1/social/messages/:friendUserId', authenticateToken, async (req, 
 });
 
 // Mark direct messages as read
-app.post('/api/v1/social/messages/:friendUserId/read', authenticateToken, async (req, res) => {
+app.post('/api/v1/social/messages/:friendUserId/read', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
@@ -2390,7 +2416,7 @@ app.post('/api/v1/social/messages/:friendUserId/read', authenticateToken, async 
 });
 
 // Get unread counts summary across all conversations
-app.get('/api/v1/social/messages/unread/summary', authenticateToken, async (req, res) => {
+app.get('/api/v1/social/messages/unread/summary', authenticateToken, requireMember, async (req, res) => {
   const userId = req.user?.id || req.user?.sub;
   if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
