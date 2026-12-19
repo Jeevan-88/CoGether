@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const b=await chromium.launch(); const p=await b.newPage({viewport:{width:1440,height:900}});
+await p.goto('http://localhost:4173/coplay',{waitUntil:'networkidle'}); await p.waitForTimeout(1500);
+await p.screenshot({path:'/home/hatch/workspace/coplay-screenshots/thumb-shelf.png'});
+console.log('cards',await p.locator('.coplay-thumb-card').count(),'toggle',await p.locator('.coplay-sidebar-toggle').count());
+await p.hover('.coplay-sidebar-toggle'); await p.waitForTimeout(600);
+await p.screenshot({path:'/home/hatch/workspace/coplay-screenshots/thumb-shelf-sidebar.png'});
+await p.mouse.move(900,400); await p.waitForTimeout(500);
+await p.locator('.coplay-thumb-card').first().click(); await p.waitForTimeout(1200);
+console.log('detail thumbs',await p.locator('.game-detail-thumbs button').count());
+await p.screenshot({path:'/home/hatch/workspace/coplay-screenshots/game-detail.png'});
+await b.close();

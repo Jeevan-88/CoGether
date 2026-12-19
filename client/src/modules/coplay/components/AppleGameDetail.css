@@ -599,3 +599,22 @@
     transition: none !important;
   }
 }
+.game-detail-page{background:#fff;color:#1d1d1f;padding:22px clamp(16px,4vw,48px) 64px;max-width:1080px;margin:0 auto}
+.game-detail-back{background:#fff;border:2px solid #111;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.game-detail-back:hover{border-color:#e3262e;color:#c8102e}
+.game-detail-hero{margin-top:18px;border:3px solid #111;border-radius:30px;overflow:hidden;aspect-ratio:21/10;background:#111}
+.game-detail-hero img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.game-detail-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.game-detail-thumbs button{padding:0;border:3px solid #ddd;border-radius:18px;overflow:hidden;background:#111;cursor:pointer;position:relative;aspect-ratio:16/10}
+.game-detail-thumbs button.active{border-color:#f5c400;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.game-detail-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.game-detail-thumbs span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px}
+.game-detail-body h1{font-size:clamp(34px,5vw,54px);font-weight:900;color:#c8102e;margin:26px 0 8px}
+.game-detail-desc{font-size:19px;line-height:1.55;color:#333;max-width:760px}
+.game-detail-how{line-height:1.7;color:#444;max-width:760px}
+.game-detail-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.game-detail-friend{background:#ffe500;border:3px solid #111;color:#111;font-weight:900;font-size:17px;padding:14px 26px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;box-shadow:0 4px 0 #111}
+.game-detail-friend:hover{transform:translateY(-2px)}
+.game-detail-solo{background:#fff;border:3px solid #e3262e;color:#c8102e;font-weight:900;font-size:17px;padding:14px 30px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.game-detail-note{color:#777;margin-top:14px}
+@media(max-width:640px){.game-detail-thumbs{grid-template-columns:repeat(2,1fr)}}

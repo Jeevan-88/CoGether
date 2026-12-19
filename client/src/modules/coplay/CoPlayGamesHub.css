@@ -2009,3 +2009,20 @@
 .coplay-shelf-empty{text-align:center;padding:48px 16px;border:2px dashed #f3c2c7;border-radius:18px}
 .coplay-sidebar .coplay-nav-link.active{background:#e3262e!important;color:#fff!important}
 @media(max-width:640px){.coplay-shelf-grid{grid-template-columns:1fr}}
+/* Neal-style thumbnail shelf: image-only wide ovalish cards */
+.coplay-shelf-grid{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
+.coplay-thumb-card{padding:0;border:3px solid #111;border-radius:28px;overflow:hidden;background:#111;cursor:pointer;aspect-ratio:21/10;box-shadow:0 2px 0 #111;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.coplay-thumb-card:nth-child(3n+2){border-color:#f5c400}
+.coplay-thumb-card:nth-child(3n){border-color:#e3262e}
+.coplay-thumb-card:hover,.coplay-thumb-card:focus-visible{transform:translateY(-6px) scale(1.015);box-shadow:0 20px 38px rgba(0,0,0,.28);outline:none}
+.coplay-thumb-img{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:640px){.coplay-shelf-grid{grid-template-columns:1fr}.coplay-thumb-card{border-radius:22px}}
+/* Collapsible outline sidebar: hidden, opens on hover/click of oval button */
+.coplay-sidebar.collapsible{transform:translateX(-105%);border:3px solid #111;border-left:none;border-radius:0 28px 28px 0;box-shadow:12px 0 34px rgba(0,0,0,.16);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.coplay-sidebar.collapsible.open{transform:translateX(0)}
+.coplay-sidebar-toggle{position:fixed;left:14px;top:88px;z-index:95;width:52px;height:52px;border-radius:18px;border:3px solid #111;background:#ffe500;color:#111;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #111;transition:transform .18s,opacity .18s}
+.coplay-sidebar-toggle:hover{transform:scale(1.08) rotate(-3deg);border-color:#e3262e}
+.coplay-sidebar-toggle.hidden{opacity:0;pointer-events:none}
+.coplay-main-viewport{margin-left:0!important}
+.coplay-shelf{padding-left:clamp(76px,7vw,96px)}
+@media(max-width:640px){.coplay-shelf{padding-left:18px;padding-top:76px}.coplay-sidebar-toggle{top:74px}}

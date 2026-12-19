@@ -611,7 +611,7 @@ export default function MetroRush() {
     renderer.domElement.style.height = '100%';
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x2a1e3f, 0.011);
+    scene.fog = new THREE.FogExp2(0xf6c9b8, 0.011);
     const camera = new THREE.PerspectiveCamera(64, 1, 0.1, 260);
 
     // Gradient sky dome (sunset) + sun glow + clouds.

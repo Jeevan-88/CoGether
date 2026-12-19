@@ -148,7 +148,7 @@ function buildPen({ body, cap, accent }) {
 }
 
 function buildScene(scene) {
-  scene.background = new THREE.Color(0x1e2a4a);
+  scene.background = new THREE.Color(0xfdf3e3);
   scene.fog = new THREE.Fog(0x1e2a4a, 26, 46);
 
   scene.add(new THREE.HemisphereLight(0xfff2d9, 0x33406e, 0.95));

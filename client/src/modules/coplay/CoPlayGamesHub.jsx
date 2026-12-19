@@ -186,7 +186,7 @@ const MASTER_GAMES = [
     h: ['#FF8A3D', '#2B1B4D'],
     sh: 'ci',
     d: 'Original endless runner on a lantern-lit pier. Leap crates, slide under festival banners, dodge stone pillars and gather floating lanterns as the speed climbs.',
-    ok: 1, thumb: '/games/covers/lantern-dash.svg'
+    ok: 1, thumb: '/games/covers/lantern-dash.webp'
   },
   {
     id: 'monsoon-circuit',
@@ -197,7 +197,7 @@ const MASTER_GAMES = [
     h: ['#34D399', '#12291F'],
     sh: 'hex',
     d: 'Original top-down racing: three laps of a rain-slick circuit against five AI rivals. Keep it on the tarmac — wet grass is slow.',
-    ok: 1, thumb: '/games/covers/monsoon-circuit.svg'
+    ok: 1, thumb: '/games/covers/monsoon-circuit.webp'
   },
   {
     id: 'prism-pop',
@@ -296,7 +296,7 @@ const MASTER_GAMES = [
     h: ['#FF8A3D', '#2B1B4D'],
     sh: 'ci',
     d: 'Flagship 3D endless runner on a sunset metro line. Switch lanes, leap barriers, slide under gantries, ride train roofs off ramps and grab coins as the speed climbs.',
-    ok: 1, thumb: '/games/covers/metro-rush.svg'
+    ok: 1, thumb: '/games/covers/metro-rush.webp'
   },
   {
     id: 'ember-vale',
@@ -351,7 +351,7 @@ const MASTER_GAMES = [
     h: ['#FFB02E', '#1D1438'],
     sh: 'ci',
     d: 'Discovery game: combine Ember, Rain, Stone and Breeze into fifty discoveries, from Steam to Dawn. Your collection saves; three hourly goals reset for the whole room to race.',
-    ok: 1, thumb: '/games/covers/kindred-elements.svg'
+    ok: 1, thumb: '/games/covers/kindred-elements.webp'
   },
   {
     id: 'rulebound',
@@ -368,19 +368,19 @@ const MASTER_GAMES = [
     id: 'pen-fight-3d', n: 'Pen Fight 3D', s: 'custom', c: ['3d','multiplayer','casual'], p: 2,
     h: ['#E3262E','#FFFFFF'], sh: 'sq',
     d: 'School-desk classic in 3D. Drag to aim, flick to strike, and knock the rival pen clean off the table. Best of five rounds.',
-    ok: 1, thumb: '/games/covers/pen-fight-3d.svg'
+    ok: 1, thumb: '/games/covers/pen-fight-3d.webp'
   },
   {
     id: 'penguin-knockout', n: 'Penguin Knockout', s: 'custom', c: ['multiplayer','casual'], p: 2,
     h: ['#7CC7E8','#E3262E'], sh: 'ci',
     d: 'Slippery penguins, shrinking ice. Dash into rivals and bump everyone else into the sea — last penguin standing wins.',
-    ok: 1, thumb: '/games/covers/penguin-knockout.svg'
+    ok: 1, thumb: '/games/covers/penguin-knockout.webp'
   },
   {
     id: 'seven-stones', n: 'Seven Stones', s: 'custom', c: ['casual','multiplayer'], p: 2,
     h: ['#FFB02E','#E3262E'], sh: 'hex',
     d: 'Lagori, the street classic. Smash the seven-stone stack with one throw, then rebuild it before the fielder tags you.',
-    ok: 1, thumb: '/games/covers/seven-stones.svg'
+    ok: 1, thumb: '/games/covers/seven-stones.webp'
   },
   {
     id: 'drift',
@@ -554,6 +554,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     }
   }, [user, profile]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState(new Set());
 
   // Global Modals
@@ -999,7 +1000,10 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           1. FIXED APPLE GALLERY SIDEBAR
           ────────────────────────────────────────────────────────────────── */}
       {showSidebar && (
-        <aside className={`coplay-sidebar ${mobileMenuOpen ? 'open' : ''} ${isTransitioningToGame ? 'sliding-out' : ''}`}>
+        <>
+        <button type="button" aria-label="Open categories" className={`coplay-sidebar-toggle ${sidebarOpen ? 'hidden' : ''}`}
+          onMouseEnter={() => setSidebarOpen(true)} onClick={() => setSidebarOpen(true)}>☰</button>
+        <aside onMouseLeave={() => setSidebarOpen(false)} className={`coplay-sidebar collapsible ${sidebarOpen || mobileMenuOpen ? 'open' : ''} ${isTransitioningToGame ? 'sliding-out' : ''}`}>
         <div 
           className="coplay-sidebar-logo-area" 
           onClick={() => { setActiveView('home'); setMobileMenuOpen(false); }}
@@ -1131,7 +1135,8 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             </button>
           )}
         </div>
-      </aside>
+        </aside>
+        </>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────
@@ -1229,22 +1234,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             ) : (
               <section className="coplay-shelf-grid" aria-label="Games">
                 {filteredCatalog.map((game) => (
-                  <article key={game.id} className="coplay-rect-card" onClick={() => openGameDetail(game.id)}>
-                    <div className="coplay-rect-art">
-                      <RenderGameSvg game={game} className="coplay-rect-img" />
-                      <span className="coplay-rect-badge">{getCategoryLabel(game)}</span>
-                    </div>
-                    <div className="coplay-rect-body">
-                      <h2>{game.n}</h2>
-                      <p>{game.d}</p>
-                      <div className="coplay-rect-actions">
-                        <button type="button" className="btn-coplay-yellow" onClick={(e) => { e.stopPropagation(); launchGamePlay(game.id, 2); }}>
-                          <Play size={15} /> Play with friend
-                        </button>
-                        <button type="button" className="btn-coplay-ghost" onClick={(e) => { e.stopPropagation(); launchGamePlay(game.id, 1); }}>Solo</button>
-                      </div>
-                    </div>
-                  </article>
+                  <button key={game.id} type="button" className="coplay-thumb-card" onClick={() => openGameDetail(game.id)} aria-label={game.n}>
+                    <img src={game.thumb} alt={game.n} className="coplay-thumb-img" loading="lazy" />
+                  </button>
                 ))}
               </section>
             )}
@@ -1259,7 +1251,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           <AppleGameDetail
             game={activeGame}
             onBackToCatalog={handleBackToCatalog}
-            onLaunchPlay={(g) => launchGamePlay(g ? g.id : activeGame.id)}
+            onLaunchPlay={(g, mode) => launchGamePlay(g ? g.id : activeGame.id, mode || 1)}
             onOpenInviteModal={() => launchGamePlay(activeGame.id, 2)}
           />
         )}

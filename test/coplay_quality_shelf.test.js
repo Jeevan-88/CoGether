@@ -16,7 +16,8 @@ for (const id of ids) {
   t(`builtin ${id}`, reg.includes(`'${id}'`));
   t(`lazy ${id}`, lazy.includes(`'${id}':`));
 }
-t('grid cards', hub.includes('coplay-shelf-grid') && hub.includes('coplay-rect-card'));
+t('grid cards', hub.includes('coplay-shelf-grid') && hub.includes('coplay-thumb-card'));
+t('webp covers', ['metro-rush','pen-fight-3d','penguin-knockout','seven-stones','lantern-dash','monsoon-circuit','kindred-elements'].every(id=>hub.includes(`/games/covers/${id}.webp`)));
 t('categories', ['3d','multiplayer','casual','racing'].every(c=>hub.includes(`['${c}',`)));
 t('search filters featured only', hub.includes('FEATURED_GAMES.filter'));
 console.log(`quality_shelf: ${p} passed, ${f} failed`);

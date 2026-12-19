@@ -14,6 +14,7 @@ export default function AppleGameDetail({
   const playable = Boolean(game && game.ok && (game.launchUrl || isBuiltinGame(game.id)));
   const playLabel = playable ? 'PLAY NOW' : 'COMING SOON';
   const [isScrolledPastHero, setIsScrolledPastHero] = useState(false);
+  const [shot, setShot] = useState(0);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -32,6 +33,52 @@ export default function AppleGameDetail({
   const howToPlay = data.howToPlay || [];
   const features = data.features || [];
   const modes = data.modes || [];
+
+
+  if (game?.thumb?.endsWith('.webp')) {
+    const shots = [
+      { pos: '50% 50%', scale: 1, label: 'Cover' },
+      { pos: '78% 45%', scale: 1.65, label: 'Action' },
+      { pos: '22% 40%', scale: 1.8, label: 'Title art' },
+      { pos: '58% 78%', scale: 1.7, label: 'World' },
+    ];
+    const cur = shots[shot];
+    return (
+      <div className="game-detail-page">
+        <button type="button" className="game-detail-back" onClick={onBackToCatalog}><ArrowLeft size={16} /> All games</button>
+        <div className="game-detail-hero">
+          <img src={game.thumb} alt={data.title} style={{ objectPosition: cur.pos, transform: `scale(${cur.scale})` }} />
+        </div>
+        <div className="game-detail-thumbs" role="tablist" aria-label="Game screenshots">
+          {shots.map((sh, i) => (
+            <button key={sh.label} type="button" className={i === shot ? 'active' : ''} onClick={() => setShot(i)} aria-label={sh.label}>
+              <img src={game.thumb} alt="" style={{ objectPosition: sh.pos, transform: `scale(${sh.scale})` }} />
+              <span>{sh.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="game-detail-body">
+          <h1>{data.title}</h1>
+          <p className="game-detail-desc">{game.d || data.subtitle}</p>
+          {about.desc1 && <p>{about.desc1}</p>}
+          {howToPlay.length > 0 && (
+            <ol className="game-detail-how">
+              {howToPlay.slice(0, 3).map((h, i) => <li key={i}><b>{h.title}</b> — {h.desc}</li>)}
+            </ol>
+          )}
+          <div className="game-detail-actions">
+            <button type="button" className="game-detail-friend" onClick={() => playable && (onOpenInviteModal ? onOpenInviteModal() : onLaunchPlay(game, 2))}>
+              <Users size={18} /> Play with friend
+            </button>
+            <button type="button" className="game-detail-solo" onClick={() => playable && onLaunchPlay(game, 1)}>
+              <Play size={18} /> Solo
+            </button>
+          </div>
+          <p className="game-detail-note">Invite a friend into the same room — camera, mic and chat stay with you while you play.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="apple-cinematic-page-root">
