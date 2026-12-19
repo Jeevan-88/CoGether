@@ -31,7 +31,7 @@
     "test:e2e:camera": "playwright test e2e/camera-fake-media.spec.js"
   },
   "dependencies": {
-    "argon2": "^0.45.1",
+    "argon2": "^0.45.3",
     "lucide-react": "^0.380.0",
     "otplib": "^13.5.0",
     "qrcode": "^1.5.4",
