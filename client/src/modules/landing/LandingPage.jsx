@@ -3,35 +3,63 @@ import { Tv, Gamepad2, Sparkles, Play, Lock, CheckCircle2, ArrowRight, Video, Sh
 import { useAuth } from '../../core/AuthContext.jsx';
 import './LandingPage.css';
 
-// Honest CoWatch sources only: public-domain / open-licensed titles play
-// in-room; licensed titles need each viewer's own provider account,
-// the CoGether extension, or screen share. No third-party branding.
 const MOVIE_STREAMING_APPS = [
-  'Public-domain classics', 'Open-licensed films', 'Classic cinema',
-  'Family favourites (public domain)', 'Short films', 'Documentaries (open licence)'
-].map((name) => ({ name }));
+  { name: 'Netflix', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg' },
+  { name: 'Disney+ Hotstar', logo: 'https://upload.wikimedia.org/wikipedia/commons/1/1e/Disney%2B_Hotstar_logo.svg' },
+  { name: 'Prime Video', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/f1/Prime_Video.png' },
+  { name: 'HBO Max', logo: 'https://upload.wikimedia.org/wikipedia/commons/1/17/HBO_Max_Logo.svg' },
+  { name: 'Apple TV+', logo: 'https://upload.wikimedia.org/wikipedia/commons/2/28/Apple_TV_Plus_Logo.svg' },
+  { name: 'Hulu', logo: 'https://upload.wikimedia.org/wikipedia/commons/e/e4/Hulu_Logo.svg' },
+  { name: 'Sony LIV', logo: 'https://upload.wikimedia.org/wikipedia/en/7/7b/SonyLIV_logo.png' },
+  { name: 'Zee5', logo: 'https://upload.wikimedia.org/wikipedia/commons/5/5a/ZEE5_logo.svg' }
+];
 
 const SPORTS_CHANNELS = [
-  'Your own provider account', 'CoGether extension sync', 'Screen share',
-  'Watch together, each on your own subscription'
-].map((name) => ({ name }));
+  { name: 'ESPN+', logo: 'https://upload.wikimedia.org/wikipedia/commons/a/a2/ESPN%2B_logo.svg' },
+  { name: 'Sky Sports', logo: 'https://upload.wikimedia.org/wikipedia/commons/3/37/Sky_Sports_logo_2020.svg' },
+  { name: 'DAZN', logo: 'https://upload.wikimedia.org/wikipedia/commons/a/a4/DAZN_Logo_Master_RGB_2018.svg' },
+  { name: 'Sony Sports', logo: 'https://upload.wikimedia.org/wikipedia/en/7/7b/SonyLIV_logo.png' },
+  { name: 'Star Sports', logo: 'https://upload.wikimedia.org/wikipedia/commons/1/1e/Disney%2B_Hotstar_logo.svg' },
+  { name: 'Eurosport', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/06/Eurosport_logo.svg' },
+  { name: 'NBA TV', logo: 'https://upload.wikimedia.org/wikipedia/commons/7/7a/NBA_TV.svg' },
+  { name: 'Willow HD', logo: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Willow_TV_logo.svg' }
+];
 
 const ANIME_NETWORKS = [
-  'Public-domain animation', 'Open-licensed anime', 'Classic cartoons',
-  'Indie animation', 'Short-form animation'
-].map((name) => ({ name }));
+  { name: 'Crunchyroll', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Crunchyroll_Logo.svg' },
+  { name: 'Funimation', logo: 'https://upload.wikimedia.org/wikipedia/commons/b/b7/Funimation_Logo.svg' },
+  { name: 'HiDive', logo: 'https://upload.wikimedia.org/wikipedia/commons/3/36/HiDive_logo.svg' },
+  { name: 'Ani-One Asia', logo: 'https://upload.wikimedia.org/wikipedia/commons/1/14/Ani-One_Asia.png' },
+  { name: 'Muse Asia', logo: 'https://upload.wikimedia.org/wikipedia/commons/5/52/Muse_Asia_Logo.png' },
+  { name: 'Netflix Anime', logo: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg' },
+  { name: 'Toonami', logo: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Toonami_2012_logo.png' },
+  { name: 'Tubi Anime', logo: 'https://upload.wikimedia.org/wikipedia/commons/d/db/Tubi_logo.svg' }
+];
 
-// CoPlay cube tiles: original CoGether game/genre names as text tiles
-// (no third-party game artwork or branding).
+// FAMOUS HIGH-RES ONLINE GAME LOGOS FOR 3D CUBE FACES
 const FAMOUS_GAME_TILES_FACE1 = [
-  'Kindred Elements', 'Rulebound', 'Mosaic Slide', 'City Runner',
-  'Puzzle Rooms', 'Racing Rooms', 'Board Battles', 'Trivia Duels', 'Co-Play Rooms'
-].map((name) => ({ name }));
+  { name: 'Subway Surfers', img: 'https://img.gamemonetize.com/tmhj9i3trg8ot0u7h9qahh6flzn9zkjp/512x384.jpg' },
+  { name: 'Temple Run 2', img: 'https://img.gamemonetize.com/q6u8ghlmkx9rhy48udltwan4cqmmoxxm/512x384.jpg' },
+  { name: 'Smash Karts', img: 'https://img.gamemonetize.com/rrflwl9gzd8jw3wpk6mzgwfzi32pvnlp/512x384.jpg' },
+  { name: 'Shell Shockers', img: 'https://img.gamemonetize.com/ou0bfqy1ejiobw4yb4ozvj23t85x2xxj/512x384.jpg' },
+  { name: 'Moto X3M', img: 'https://img.gamemonetize.com/5q7rgv3nxbtcx1doq963t8t8ax6sc0ss/512x384.jpg' },
+  { name: 'Car Stunt Master', img: 'https://img.gamemonetize.com/gixytcyqjodb9t1bd6z6c2bhuc0n2zqi/512x384.jpg' },
+  { name: 'Retro Bowl', img: 'https://img.gamemonetize.com/zo8ocq9uu0gjavl3iazgiessapj6ov6n/512x384.jpg' },
+  { name: 'Drive Mad', img: 'https://img.gamemonetize.com/fz2a4g1h9hdohgcyd7em6c6n3wggsfw0/512x384.jpg' },
+  { name: 'Tuk Tuk Auto', img: 'https://img.gamemonetize.com/e3nqbd83zbz64dri00qtgftk6ke4reds/512x384.jpg' }
+];
 
 const FAMOUS_GAME_TILES_FACE2 = [
-  'Solo Play', 'Play With Friends', 'Shared Scores', 'Room Invites',
-  'Daily Challenges', 'Arcade Classics', 'Strategy', 'Reflex Games', 'CoGether Originals'
-].map((name) => ({ name }));
+  { name: 'Shifted Realms', img: 'https://img.gamemonetize.com/ou0bfqy1ejiobw4yb4ozvj23t85x2xxj/512x384.jpg' },
+  { name: 'Police Car Parking', img: 'https://img.gamemonetize.com/zo8ocq9uu0gjavl3iazgiessapj6ov6n/512x384.jpg' },
+  { name: 'Mud Truck', img: 'https://img.gamemonetize.com/fz2a4g1h9hdohgcyd7em6c6n3wggsfw0/512x384.jpg' },
+  { name: 'Season Change', img: 'https://img.gamemonetize.com/6xui5nnxg3d3r3frxs2003f38hjeig7r/512x384.jpg' },
+  { name: 'Heroes Beware', img: 'https://img.gamemonetize.com/5q7rgv3nxbtcx1doq963t8t8ax6sc0ss/512x384.jpg' },
+  { name: 'Subway Surfers', img: 'https://img.gamemonetize.com/tmhj9i3trg8ot0u7h9qahh6flzn9zkjp/512x384.jpg' },
+  { name: 'Car Evolution', img: 'https://img.gamemonetize.com/rrflwl9gzd8jw3wpk6mzgwfzi32pvnlp/512x384.jpg' },
+  { name: 'Offroad Jeep', img: 'https://img.gamemonetize.com/q6u8ghlmkx9rhy48udltwan4cqmmoxxm/512x384.jpg' },
+  { name: 'Car Stunt', img: 'https://img.gamemonetize.com/gixytcyqjodb9t1bd6z6c2bhuc0n2zqi/512x384.jpg' }
+];
 
 // AUTOMATIC DIAGONAL 3D ROTATABLE GAME RUBIK'S CUBE COMPONENT
 function AutomaticDiagonal3DRubiksCube() {
@@ -43,7 +71,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-front">
           {FAMOUS_GAME_TILES_FACE1.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -52,7 +80,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-back">
           {FAMOUS_GAME_TILES_FACE2.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -61,7 +89,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-right">
           {FAMOUS_GAME_TILES_FACE1.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -70,7 +98,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-left">
           {FAMOUS_GAME_TILES_FACE2.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -79,7 +107,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-top">
           {FAMOUS_GAME_TILES_FACE1.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -88,7 +116,7 @@ function AutomaticDiagonal3DRubiksCube() {
         <div className="cube-face face-bottom">
           {FAMOUS_GAME_TILES_FACE2.map((g, idx) => (
             <div key={idx} className="cube-tile-cell">
-              <span className="cube-tile-label">{g.name}</span>
+              <img src={g.img} alt={g.name} />
             </div>
           ))}
         </div>
@@ -100,29 +128,8 @@ function AutomaticDiagonal3DRubiksCube() {
   );
 }
 
-export default function LandingPage({ onStartWatchParty, onStartGames, onStartMergedCam, onOpenPricing, onOpenGamesHub, onOpenCinemaHub, onNavigate, onOpenAuth, onOpenSignup }) {
-  const { profile, user, startGuestSession } = useAuth();
-  const [guestNote, setGuestNote] = useState('');
-  const [guestLoading, setGuestLoading] = useState(false);
-  const handleHeroGuest = async () => {
-    if (guestLoading) return;
-    setGuestLoading(true);
-    try {
-      const res = await startGuestSession?.('Guest');
-      if (res?.localPreview) {
-        setGuestNote('Sign-in service unreachable — local guest preview started (no account).');
-        setTimeout(() => { if (onOpenGamesHub) onOpenGamesHub(); }, 1200);
-      } else if (res?.success) {
-        if (onOpenGamesHub) onOpenGamesHub();
-      } else {
-        setGuestNote(res?.message || 'Guest preview unavailable right now — please sign up or log in.');
-      }
-    } catch (_e) {
-      setGuestNote('Guest preview unavailable right now — please sign up or log in.');
-    } finally {
-      setGuestLoading(false);
-    }
-  };
+export default function LandingPage({ onStartWatchParty, onStartGames, onStartMergedCam, onOpenPricing, onOpenGamesHub, onOpenCinemaHub, onNavigate }) {
+  const { profile } = useAuth();
   const [roomCode, setRoomCode] = useState('');
   const [username, setUsername] = useState(profile?.displayName || profile?.username || '');
   const [isMuted, setIsMuted] = useState(true);
@@ -199,47 +206,145 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
 
   const [activeMsgIdx, setActiveMsgIdx] = useState(0);
 
-  // Scroll is never hijacked: native wheel/keyboard/touch scrolling only.
-  // Section progress follows scroll position directly (no velocity caps,
-  // no trapping). With prefers-reduced-motion, sections render in their
-  // final, fully-visible state instead of animating through pinned stages.
+  // ─────────────────────────────────────────────────────────────────────────────
+  // MASTER SCROLL RATE LIMITER — Intercepts wheel events and caps scroll speed.
+  // No matter how fast the user scrolls, the PAGE ITSELF moves slowly so every
+  // sticky animation section has enough time to fully play through.
+  // ─────────────────────────────────────────────────────────────────────────────
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      setHeroScroll(0);
-      setScrollProgress(1);
-      setCoplayScrollProgress(1);
-      setCoshopScrollProgress(1);
-      setCostudyScrollProgress(1);
-      return undefined;
-    }
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const vh = window.innerHeight;
-      setHeroScroll(Math.min(window.scrollY / (vh * 0.65), 1));
-      const progressOf = (selector, setter) => {
-        const el = document.querySelector(selector);
-        if (!el) return;
-        const total = el.clientHeight - vh;
-        const rect = el.getBoundingClientRect();
-        setter(total > 0 ? Math.min(Math.max(-rect.top / total, 0), 1) : 1);
-      };
-      progressOf('.sticky-pinned-red-stage-wrapper', setScrollProgress);
-      progressOf('.sticky-pinned-coplay-stage-wrapper', setCoplayScrollProgress);
-      progressOf('.sticky-pinned-coshop-stage-wrapper', setCoshopScrollProgress);
-      progressOf('.sticky-pinned-costudy-stage-wrapper', setCostudyScrollProgress);
+    let targetScrollY = window.scrollY;
+    let currentScrollY = window.scrollY;
+    let scrollRafId;
+
+    const onWheel = (e) => {
+      e.preventDefault(); // Block native scroll entirely
+
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+
+      // Cap each wheel tick to 60px max (prevents trackpad inertia from flying)
+      // Then apply 0.45 sensitivity multiplier (45% of normal scroll speed)
+      const cappedDelta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 60) * 0.45;
+      targetScrollY = Math.max(0, Math.min(maxScroll, targetScrollY + cappedDelta));
     };
-    const onScroll = () => {
-      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+
+    const onKeyDown = (e) => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        targetScrollY = Math.min(maxScroll, targetScrollY + 120);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        targetScrollY = Math.max(0, targetScrollY - 120);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        targetScrollY = maxScroll;
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        targetScrollY = 0;
+      }
     };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+
+    const scrollLoop = () => {
+      // Smooth lerp: page glides slowly toward target (factor 0.07 = silky glide)
+      currentScrollY += (targetScrollY - currentScrollY) * 0.07;
+
+      // Snap when very close to avoid floating-point jitter
+      if (Math.abs(targetScrollY - currentScrollY) < 0.5) {
+        currentScrollY = targetScrollY;
+      }
+
+      window.scrollTo({ top: currentScrollY, behavior: 'instant' });
+      scrollRafId = requestAnimationFrame(scrollLoop);
+    };
+
+    document.addEventListener('wheel', onWheel, { passive: false });
+    document.addEventListener('keydown', onKeyDown, { passive: false });
+    scrollLoop();
+
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      document.removeEventListener('wheel', onWheel);
+      document.removeEventListener('keydown', onKeyDown);
+      cancelAnimationFrame(scrollRafId);
     };
+  }, []);
+
+  // SCROLL SPEED LIMITER — animations always play at full pace regardless of how fast user scrolls
+  useEffect(() => {
+    let animId;
+    let currStageVal = 0;
+    let currHeroVal = 0;
+    let currCoplayVal = 0;
+    let currCoshopVal = 0;
+    let currCostudyVal = 0;
+
+    // MAX STEP PER FRAME: controls how fast each section's animation plays at 60fps
+    // Lower = slower max animation speed. At 60fps, full 0→1 range:
+    //   0.002 = ~8s minimum | 0.003 = ~5.5s | 0.004 = ~4s
+    const HERO_MAX_STEP    = 0.008; // Hero tagline — quick fade
+    const STAGE_MAX_STEP   = 0.003; // Pistol/bullet reveal — cinematic slow
+    const COPLAY_MAX_STEP  = 0.003; // Co-Play door/cube — cinematic slow
+    const COSHOP_MAX_STEP  = 0.002; // Co-Shop Pac-Man devour — very slow, full detail
+
+    const clampedStep = (current, target, maxStep) => {
+      const diff = target - current;
+      if (Math.abs(diff) <= maxStep) return target;
+      return current + maxStep * Math.sign(diff);
+    };
+
+    const loop = () => {
+      const scrollY = window.scrollY;
+      const vh = window.innerHeight;
+
+      // 1. Hero Scroll — velocity capped
+      const targetHero = Math.min(scrollY / (vh * 0.65), 1);
+      currHeroVal = clampedStep(currHeroVal, targetHero, HERO_MAX_STEP);
+      setHeroScroll(currHeroVal);
+
+      // 2. Stage Section (Pistol/Bullet Reveal) — velocity capped
+      const stageWrapper = document.querySelector('.sticky-pinned-red-stage-wrapper');
+      if (stageWrapper) {
+        const rect = stageWrapper.getBoundingClientRect();
+        const totalScroll = stageWrapper.clientHeight - vh;
+        const targetStage = Math.min(Math.max(-rect.top / totalScroll, 0), 1);
+        currStageVal = clampedStep(currStageVal, targetStage, STAGE_MAX_STEP);
+        setScrollProgress(currStageVal);
+      }
+
+      // 3. Co-Play Section (Door Spin / Cube Zoom) — velocity capped
+      const coplayWrapper = document.querySelector('.sticky-pinned-coplay-stage-wrapper');
+      if (coplayWrapper) {
+        const rect = coplayWrapper.getBoundingClientRect();
+        const totalScroll = coplayWrapper.clientHeight - vh;
+        const targetCoplay = Math.min(Math.max(-rect.top / totalScroll, 0), 1);
+        currCoplayVal = clampedStep(currCoplayVal, targetCoplay, COPLAY_MAX_STEP);
+        setCoplayScrollProgress(currCoplayVal);
+      }
+
+      // 4. Co-Shop Section (HD Pause → Pac-Man Devour → Diagonal Split) — velocity capped
+      const coshopWrapper = document.querySelector('.sticky-pinned-coshop-stage-wrapper');
+      if (coshopWrapper) {
+        const rect = coshopWrapper.getBoundingClientRect();
+        const totalScroll = coshopWrapper.clientHeight - vh;
+        const targetCoshop = Math.min(Math.max(-rect.top / totalScroll, 0), 1);
+        currCoshopVal = clampedStep(currCoshopVal, targetCoshop, COSHOP_MAX_STEP);
+        setCoshopScrollProgress(currCoshopVal);
+      }
+
+      // 5. Co-Study Section (NOTHIN'-style Typography + Cards Reveal) — velocity capped
+      const costudyWrapper = document.querySelector('.sticky-pinned-costudy-stage-wrapper');
+      if (costudyWrapper) {
+        const rect = costudyWrapper.getBoundingClientRect();
+        const totalScroll = costudyWrapper.clientHeight - vh;
+        const targetCostudy = Math.min(Math.max(-rect.top / totalScroll, 0), 1);
+        currCostudyVal = clampedStep(currCostudyVal, targetCostudy, 0.003);
+        setCostudyScrollProgress(currCostudyVal);
+      }
+
+      animId = requestAnimationFrame(loop);
+    };
+
+    loop();
+    return () => cancelAnimationFrame(animId);
   }, []);
 
   useEffect(() => {
@@ -329,7 +434,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
   const gameboyBlendOpacity = Math.min(Math.max((coplayScrollProgress - 0.35) * 4.35, 0), 1);
   const coplaySplitProgress = Math.min(Math.max((coplayScrollProgress - 0.58) * 5.0, 0), 1);
 
-  const COPLAY_TYPO_ITEMS = Array(4).fill('CO-PLAY');
+  const COPLAY_TYPO_ITEMS = Array(12).fill('CO-PLAY');
 
   // STEP 5: CO-SHOP INTERACTIVE SCROLL ANIMATION CALCULATIONS
   // Phase 1 (0.20 -> 0.60): Log slants, letters slide down one-by-one into cart, log falls behind!
@@ -420,63 +525,38 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
           <div className="genz-tagline-container">
             <p
               className="genz-tagline-text"
-              style={{ opacity: 1 }}
+              style={{
+                opacity: heroScroll < 0.80 ? 1 : 0,
+                filter: burstOpacity > 0 ? `brightness(${1 + burstOpacity * 3.5})` : 'none'
+              }}
             >
               WATCH • PLAY • SHOP • STUDY WITH YOUR INNER CIRCLE
             </p>
 
-            {!user && (
-              <div className="hero-auth-cta-row">
-                <button
-                  type="button"
-                  className="hero-cta-signup"
-                  onClick={() => (onOpenSignup ? onOpenSignup() : onNavigate && onNavigate('/signup'))}
-                  data-testid="hero-signup-btn"
-                >
-                  Sign Up Free
-                </button>
-                <button
-                  type="button"
-                  className="hero-cta-login"
-                  onClick={() => (onOpenAuth ? onOpenAuth() : onNavigate && onNavigate('/login'))}
-                  data-testid="hero-login-btn"
-                >
-                  Log In
-                </button>
-                <button
-                  type="button"
-                  className="hero-cta-guest"
-                  onClick={handleHeroGuest}
-                  disabled={guestLoading}
-                  data-testid="hero-guest-btn"
-                >
-                  {guestLoading ? 'Starting…' : 'Explore as Guest'}
-                </button>
+            {/* HORIZONTAL & VERTICAL CROSS LASER BEAMS + CENTER STARBURST FLARE */}
+            {isBurstActive && (
+              <div
+                className="procedural-lightburst-flare"
+                style={{
+                  opacity: burstOpacity,
+                  transform: `translate(-50%, -50%) scale(${0.7 + burstOpacity * 2.2})`,
+                  pointerEvents: 'none',
+                  display: 'block'
+                }}
+              >
+                <div className="flare-core-burst" />
+                <div className="horizontal-laser-beam" style={{ transform: `translateY(-50%) scaleX(${1 + crossScale * 2})` }} />
+                <div className="vertical-laser-beam" style={{ transform: `translateX(-50%) scaleY(${1 + crossScale * 2})` }} />
+                <div className="diagonal-laser-beam-1" />
+                <div className="diagonal-laser-beam-2" />
               </div>
             )}
-            <div className="hero-explore-row">
-              <button
-                type="button"
-                className="hero-cta-explore"
-                data-testid="hero-explore-btn"
-                onClick={() => document.querySelector('.sticky-pinned-red-stage-wrapper')?.scrollIntoView({ behavior: 'smooth' })}
-              >
-                Explore CoGether ↓
-              </button>
-            </div>
-            {guestNote && (
-              <p className="hero-guest-note" role="status" data-testid="hero-guest-note">{guestNote}</p>
-            )}
-            {user?.isLocalPreview && (
-              <p className="hero-guest-note" role="status">Guest (offline preview) — no account; sign in once the service is back.</p>
-            )}
-
           </div>
         </div>
       </section>
 
       {/* 2. STICKY PINNED RED CO-WATCH SECTION WITH 360-DEGREE INWARD ZIGZAG DOOR SPIN */}
-      <section className="sticky-pinned-red-stage-wrapper" style={{ height: '170vh', position: 'relative' }}>
+      <section className="sticky-pinned-red-stage-wrapper" style={{ height: '450vh', position: 'relative' }}>
         <div className={`sticky-pinned-red-stage-inner ${isFullyLockedYellow || isYellowStage ? 'bg-full-yellow' : ''}`}>
           {/* BACKGROUND VOID BOLD CONDENSED REVEAL TYPOGRAPHY */}
           <div
@@ -498,12 +578,12 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             {!isYellowCanvas ? (
               <div className="door-content-left-red">
                 <div className="watch-together-badge">CO-WATCH HUB</div>
-                <h2 className="red-section-headline">Watch Movies Together</h2>
+                <h2 className="red-section-headline">Synchronized Movies & TV Shows</h2>
                 <p className="red-section-sub">
-                  Public-domain and open-licensed movies play right in the room, kept in sync with your friends on a live video call. Licensed titles work with your own provider account, the CoGether extension, or screen share — quality is as provided by the source.
+                  Stream movies, TV shows, and videos synchronized to the exact millisecond with integrated real-time video calls.
                 </p>
                 <div className="how-it-works-switcher-box">
-                  <span className="switcher-label">Camera size in your room:</span>
+                  <span className="switcher-label">CAMERA RESIZER (CoGether Room):</span>
                   <div className="switcher-btns-row">
                     <button className={`switch-btn ${camBoxSize === 'sm' ? 'active-size' : ''}`} onClick={() => setCamBoxSize('sm')}>Small</button>
                     <button className={`switch-btn ${camBoxSize === 'md' ? 'active-size' : ''}`} onClick={() => setCamBoxSize('md')}>Medium</button>
@@ -577,50 +657,132 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             )}
           </div>
 
-          {/* YELLOW STAGE: HONEST CO-WATCH SOURCE BANNERS */}
+          {/* YELLOW STAGE WITH 3 CLEAN PISTOLS & 3 BULLETS */}
           {isFullyLockedYellow && (
             <div className="pistol-bullet-torn-paper-stage fade-in">
               <div className="ink-stage-header">
-                <span className="ink-eyebrow-stamp">CO-WATCH SOURCES</span>
-                <h2 className="ink-title-kanji">WHAT YOU CAN WATCH TOGETHER</h2>
+                <span className="ink-eyebrow-stamp">墨絵 • STREAMING HUBS</span>
+                <h2 className="ink-title-kanji">SELECT STREAMING DESTINATION</h2>
               </div>
 
               <div className="torn-banners-container-3">
+                {/* ROW 1 */}
                 <div className="pistol-banner-row row-left">
-                  <button type="button" className="torn-paper-white-banner" onClick={() => handleLaunch('watch')}>
-                    <span className="banner-content-inner">
-                      <span className="banner-badge-tag">🎬 IN-ROOM: PUBLIC-DOMAIN & OPEN-LICENSED MOVIES</span>
-                      <span className="marquee-track scroll-left">
+                  <div className="pistol-static-wrapper pistol-left" style={{ position: 'relative' }}>
+                    <img src="/pistol_artwork.png" alt="Pistol 1" className="pistol-ink-img facing-right" />
+                    <div
+                      className="bullet-flying-wrapper bullet-row-1"
+                      style={{
+                        position: 'absolute',
+                        left: `calc(190px + ${bulletProgress * 70}vw)`,
+                        top: '42px',
+                        transform: 'translateY(-50%)',
+                        opacity: bulletProgress > 0 && bulletProgress < 0.98 ? 1 : 0,
+                        zIndex: 100
+                      }}
+                    >
+                      <img src="/bullet_artwork.png" alt="Bullet 1" className="bullet-img facing-right" />
+                    </div>
+                  </div>
+                  <div
+                    className="torn-paper-white-banner"
+                    style={{
+                      clipPath: `polygon(0 0, ${bulletProgress * 100}% 0, ${bulletProgress * 100}% 100%, 0 100%)`
+                    }}
+                    onClick={() => handleLaunch('watch')}
+                  >
+                    <div className="banner-content-inner">
+                      <div className="banner-badge-tag">🎬 MOVIES & TV SHOWS</div>
+                      <div className="marquee-track scroll-left">
                         {[...MOVIE_STREAMING_APPS, ...MOVIE_STREAMING_APPS].map((app, idx) => (
-                          <span key={idx} className="marquee-app-item"><span>{app.name}</span></span>
+                          <div key={idx} className="marquee-app-item">
+                            <img src={app.logo} alt={app.name} onError={(e) => { e.target.style.display = 'none'; }} />
+                            <span>{app.name}</span>
+                          </div>
                         ))}
-                      </span>
-                    </span>
-                  </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+
+                {/* ROW 2 */}
                 <div className="pistol-banner-row row-right">
-                  <button type="button" className="torn-paper-white-banner" onClick={() => handleLaunch('watch')}>
-                    <span className="banner-content-inner">
-                      <span className="banner-badge-tag sports-tag">📺 LICENSED TITLES & SPORTS: YOUR OWN ACCOUNT + EXTENSION / SCREEN SHARE</span>
-                      <span className="marquee-track scroll-right">
+                  <div
+                    className="torn-paper-white-banner"
+                    style={{
+                      clipPath: `polygon(${100 - bulletProgress * 100}% 0, 100% 0, 100% 100%, ${100 - bulletProgress * 100}% 100%)`
+                    }}
+                    onClick={() => handleLaunch('watch')}
+                  >
+                    <div className="banner-content-inner">
+                      <div className="banner-badge-tag sports-tag">⚽ LIVE SPORTS CHANNELS</div>
+                      <div className="marquee-track scroll-right">
                         {[...SPORTS_CHANNELS, ...SPORTS_CHANNELS].map((app, idx) => (
-                          <span key={idx} className="marquee-app-item"><span>{app.name}</span></span>
+                          <div key={idx} className="marquee-app-item">
+                            <img src={app.logo} alt={app.name} onError={(e) => { e.target.style.display = 'none'; }} />
+                            <span>{app.name}</span>
+                          </div>
                         ))}
-                      </span>
-                    </span>
-                  </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pistol-static-wrapper pistol-right" style={{ position: 'relative' }}>
+                    <img src="/pistol_artwork.png" alt="Pistol 2" className="pistol-ink-img facing-left" />
+                    <div
+                      className="bullet-flying-wrapper bullet-row-2"
+                      style={{
+                        position: 'absolute',
+                        right: `calc(190px + ${bulletProgress * 70}vw)`,
+                        top: '42px',
+                        transform: 'translateY(-50%)',
+                        opacity: bulletProgress > 0 && bulletProgress < 0.98 ? 1 : 0,
+                        zIndex: 100
+                      }}
+                    >
+                      <img src="/bullet_artwork.png" alt="Bullet 2" className="bullet-img facing-left" />
+                    </div>
+                  </div>
                 </div>
+
+                {/* ROW 3 */}
                 <div className="pistol-banner-row row-left">
-                  <button type="button" className="torn-paper-white-banner" onClick={() => handleLaunch('watch')}>
-                    <span className="banner-content-inner">
-                      <span className="banner-badge-tag anime-tag">✨ ANIMATION: PUBLIC-DOMAIN & OPEN-LICENSED</span>
-                      <span className="marquee-track scroll-left">
+                  <div className="pistol-static-wrapper pistol-left" style={{ position: 'relative' }}>
+                    <img src="/pistol_artwork.png" alt="Pistol 3" className="pistol-ink-img facing-right" />
+                    <div
+                      className="bullet-flying-wrapper bullet-row-3"
+                      style={{
+                        position: 'absolute',
+                        left: `calc(190px + ${bulletProgress * 70}vw)`,
+                        top: '42px',
+                        transform: 'translateY(-50%)',
+                        opacity: bulletProgress > 0 && bulletProgress < 0.98 ? 1 : 0,
+                        zIndex: 100
+                      }}
+                    >
+                      <img src="/bullet_artwork.png" alt="Bullet 3" className="bullet-img facing-right" />
+                    </div>
+                  </div>
+
+                  <div
+                    className="torn-paper-white-banner"
+                    style={{
+                      clipPath: `polygon(0 0, ${bulletProgress * 100}% 0, ${bulletProgress * 100}% 100%, 0 100%)`
+                    }}
+                    onClick={() => handleLaunch('watch')}
+                  >
+                    <div className="banner-content-inner">
+                      <div className="banner-badge-tag anime-tag">🎬 MOVIES & TV SHOWS</div>
+                      <div className="marquee-track scroll-left">
                         {[...ANIME_NETWORKS, ...ANIME_NETWORKS].map((app, idx) => (
-                          <span key={idx} className="marquee-app-item"><span>{app.name}</span></span>
+                          <div key={idx} className="marquee-app-item">
+                            <img src={app.logo} alt={app.name} onError={(e) => { e.target.style.display = 'none'; }} />
+                            <span>{app.name}</span>
+                          </div>
                         ))}
-                      </span>
-                    </span>
-                  </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -648,16 +810,11 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
       </section>
 
       {/* ── PAUSE SPACER: 60vh breathing room before Co-Play ── */}
-      <div aria-hidden="true" style={{ height: '4vh', background: '#000000' }} />
+      <div style={{ height: '60vh', background: '#000000' }} />
 
       {/* 3. CO-PLAY: STICKY PINNED 3D ZOOM & VERTICAL SPLIT DOOR SECTION */}
-      <section className="sticky-pinned-coplay-stage-wrapper" style={{ height: '170vh', position: 'relative' }}>
+      <section className="sticky-pinned-coplay-stage-wrapper" style={{ height: '450vh', position: 'relative' }}>
         <div className="sticky-pinned-coplay-stage-inner">
-          <div className="section-stage-overlay">
-            <h2>CO-PLAY</h2>
-            <p>Original browser games, solo or with friends in a room.</p>
-            <button type="button" onClick={() => handleLaunch('games')}>Open CoPlay →</button>
-          </div>
           <div className="underlying-white-page-reveal">
             <div className="white-page-grid-split">
               
@@ -674,7 +831,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                 </div>
               </div>
 
-              {/* RIGHT HALF: ONLINE GAMES ARCADE HUB */}
+              {/* RIGHT HALF: VERIFIED ONLINE GAMES ARCADE HUB */}
               <div 
                 className="right-games-rubiks-hub" 
                 onClick={onOpenGamesHub || onStartGames}
@@ -710,7 +867,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                       boxShadow: '4px 4px 0px #000000'
                     }}
                   >
-                    🎮 OPEN THE ARCADE →
+                    🎮 OPEN VERIFIED ARCADE →
                   </button>
                 </div>
               </div>
@@ -820,10 +977,10 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
       </section>
 
       {/* ── PAUSE SPACER: 60vh breathing room before Co-Shop ── */}
-      <div aria-hidden="true" style={{ height: '4vh', background: '#11151c' }} />
+      <div style={{ height: '60vh', background: '#11151c' }} />
 
       {/* 4. PINNED CO-SHOP HUB SECTION (500VH STAGE: HD PAUSE -> PAC-MAN SWEEP -> SPLIT SCREEN HUB) */}
-      <div className="sticky-pinned-coshop-stage-wrapper" style={{ height: '170vh', position: 'relative' }}>
+      <div className="sticky-pinned-coshop-stage-wrapper" style={{ height: '500vh', position: 'relative' }}>
         <section
           className="static-coshop-canvas-section"
           style={{
@@ -834,11 +991,6 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             backgroundColor: coshopScrollProgress > 0.15 ? '#c4cbd2' : '#11151c'
           }}
         >
-          <div className="section-stage-overlay">
-            <h2>CO-SHOP</h2>
-            <p>Browse together and build a shared list. Checkout happens on the retailer's site; links may earn a commission at no extra cost to you.</p>
-            <button type="button" onClick={() => handleLaunch('shop')}>Open CoShop →</button>
-          </div>
           {(() => {
             // ── PIECEWISE PROGRESS MAPPER (with internal pauses between stages) ──
             const raw = coshopScrollProgress;
@@ -876,6 +1028,15 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             const revealProgress = Math.max(0, Math.min(1, (csp - 0.60) / 0.25));
 
             const roomBright = Math.min(csp * (1 / 0.25), 1);
+
+            const BRAND_LIST = [
+              { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.in&sz=64' },
+              { name: 'Myntra', logo: 'https://www.google.com/s2/favicons?domain=myntra.com&sz=64' },
+              { name: 'Flipkart', logo: 'https://www.google.com/s2/favicons?domain=flipkart.com&sz=64' },
+              { name: 'Blinkit', logo: 'https://www.google.com/s2/favicons?domain=blinkit.com&sz=64' },
+              { name: 'Ajio', logo: 'https://www.google.com/s2/favicons?domain=ajio.com&sz=64' },
+              { name: 'Nykaa', logo: 'https://www.google.com/s2/favicons?domain=nykaa.com&sz=64' },
+            ];
 
             return (
               <>
@@ -1029,10 +1190,10 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                         {/* HEADER BAR INSIDE TABLET DISPLAY */}
                         <div className="tablet-coshop-header-bar">
                           <div className="store-pill">
-                            <span className="live-red-dot" /> CoShop preview
+                            <span className="live-red-dot" /> Amazon.in | CO-LIVE 🔴
                           </div>
                           <div className="shared-cart-pill">
-                            🛒 Shared list preview
+                            🛒 Shared Cart (2 items • ₹2,598)
                           </div>
                         </div>
 
@@ -1062,17 +1223,17 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                               <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80" alt="Friend Preview" />
                               <span className="live-cam-badge">Friend Preview</span>
                             </div>
-                            <div className="reaction-bubble-pop">🛒 "Added to our shared list!"</div>
+                            <div className="reaction-bubble-pop">🛒 "Added to shared cart!"</div>
                           </div>
 
                           {/* BOTTOM SHOPPING ACTION CARD */}
                           <div className="tablet-product-bottom-card">
                             <div className="product-info-left">
-                              <span className="prod-title">🪴 Example item — Brass Jade Plant Pot</span>
+                              <span className="prod-title">🪴 Brass Jade Plant Pot — Premium</span>
                               <span className="prod-price">₹1,299 <s className="old-price">₹2,499</s></span>
                             </div>
                             <button className="btn-buy-together-now" onClick={() => handleLaunch('shop')}>
-                              Browse CoShop →
+                              Checkout Together →
                             </button>
                           </div>
                         </div>
@@ -1087,13 +1248,8 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
       </div>
 
       {/* 5. STICKY PINNED CO-STUDY SHOWCASE SECTION */}
-      <div className="sticky-pinned-costudy-stage-wrapper" style={{ height: '170vh', position: 'relative' }}>
+      <div className="sticky-pinned-costudy-stage-wrapper" style={{ height: '450vh', position: 'relative' }}>
         <section className="costudy-sticky-stage">
-          <div className="section-stage-overlay">
-            <h2>CO-STUDY</h2>
-            <p>Study desks, shared notes and courses — company and focus, no grade promises.</p>
-            <button type="button" onClick={() => handleLaunch('study')}>Open CoStudy →</button>
-          </div>
           {effectiveCostudyScroll < 0.65 && (
             <div
               className={`centered-costudy-headline-wrapper ${oTuner.showReticle ? 'clickable-target-active' : ''}`}
@@ -1133,7 +1289,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                   {activeNodeckSlide === 1 && '01 / THE PROBLEM'}
                   {activeNodeckSlide === 2 && '02 / THE MANIFESTO'}
                   {activeNodeckSlide === 3 && '03 / WHAT WE DON\'T DO'}
-                  {activeNodeckSlide === 4 && '04 / STUDY TOGETHER'}
+                  {activeNodeckSlide === 4 && '04 / WIN THE EXAM.'}
                 </span>
               </div>
 
@@ -1161,12 +1317,12 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                       <h2 className="nodeck-huge-headline text-left-aligned">
                         THE BEST STUDY SESSION IS A SHARED ONE.<sup>1</sup><br />
                         THE BEST DESK IS A CO-STUDY DESK.<sup>2</sup><br />
-                        <mark className="nodeck-highlighter-green">SHOWING UP TOGETHER BEATS STUDYING ALONE.<sup>3</sup></mark>
+                        <mark className="nodeck-highlighter-green">THE BEST EXAM SCORE IS A TOP ONE.<sup>3</sup></mark>
                       </h2>
                       <div className="nodeck-footnotes-row" style={{ justifyContent: 'flex-start' }}>
                         <span><sup>1</sup> YES, WE MEAN IT.</span>
                         <span><sup>2</sup> LIVE 2-WAY CAM & LO-FI BEATS.</span>
-                        <span><sup>3</sup> NO GRADE PROMISES — JUST COMPANY AND FOCUS.</span>
+                        <span><sup>3</sup> PRACTICE = DISTINCTIONS.</span>
                       </div>
                     </div>
                     <div className="nodeck-video-art-frame">
@@ -1230,9 +1386,9 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
                     <div className="nodeck-deck-card">
                       <span className="nodeck-card-tag">03 / LIVE CANVAS</span>
                       <div className="nodeck-card-body">
-                        SHARED NOTES.<br />
-                        GENTLE ACCOUNTABILITY.<br />
-                        STUDY AT YOUR PACE.
+                        MORE DISTINCTIONS.<br />
+                        FEWER DERAILS.<br />
+                        TOP MARKS.
                       </div>
                       <button className="nodeck-card-action-btn" onClick={() => handleLaunch('study')}>
                         Open Shared Desk <ArrowRight size={16} />
@@ -1269,7 +1425,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
 
               {/* SLIDE COUNTER BADGE */}
               <div className="nodeck-slide-badge">
-                SLIDE {activeNodeckSlide} / 4
+                SLIDE {activeNodeckSlide}/4
               </div>
             </div>
           )}
@@ -1284,7 +1440,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             THE MASTER KEYPASS.
           </h2>
           <p className="key-section-subtitle-mono">
-            An optional ₹49/month premium pass for CoGether rooms — watch, study, play and shop together. Free rooms stay free; cancel anytime. Quality depends on the source and your connection.
+            One pass. Millisecond-synced 4K cinema, private study desks, live game rooms & collective cart.
           </p>
 
           {/* STATIC CHROME KEY WITH SLEEK WHITE EDGE GLOW & MONOCHROME PRICE TAG */}
@@ -1299,7 +1455,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             className="btn-triangle-key-buy"
             onClick={onOpenPricing}
           >
-            SEE KEYPASS — ₹49/MONTH →
+            ACQUIRE KEYPASS - ₹49 →
           </button>
         </div>
 
@@ -1309,9 +1465,9 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
           <div
             className="side-psych-card left-card-red"
           >
-            <span className="side-card-badge">[ 01 // WHAT IT IS ]</span>
+            <span className="side-card-badge">[ 01 // PSYCHOLOGICAL REALITY ]</span>
             <p className="side-card-body">
-              <strong>Keypass is optional.</strong> It supports CoGether's running costs and unlocks premium room features as they ship. Nothing you already use for free is taken away.
+              <strong>Why would you not acquire this key?</strong> Do you really want your crush or partner studying and watching cinema with someone else while you scroll feeds alone in silence?
             </p>
           </div>
 
@@ -1319,9 +1475,9 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
           <div
             className="side-psych-card right-card-pink"
           >
-            <span className="side-card-badge">[ 02 // HONEST EXPECTATIONS ]</span>
+            <span className="side-card-badge">[ 02 // PERFORMANCE METRIC ]</span>
             <p className="side-card-body">
-              <strong>No grades, quality or sync guarantees.</strong> CoStudy is company and focus tools, movies are public-domain/open-licensed in-room, and video quality is as-is from the source.
+              <strong>Are you gonna let your circle hit straight A's</strong> in private 4K Co-Study rooms while you're locked out crying over laggy 480p screen shares?
             </p>
           </div>
         </div>
@@ -1330,15 +1486,15 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
         <div
           className="bottom-gold-truth-card"
         >
-          <span className="truth-mono-tag">[ 03 // YOUR CHOICE ]</span>
+          <span className="truth-mono-tag">[ 03 // THE VERDICT ]</span>
           <p className="truth-quote-text">
-            "₹49 A MONTH, ONLY IF IT IS USEFUL TO YOU. FREE ROOMS STAY FREE."
+            "I READ THE REALITY CHECK. THE ARCHITECTURE IS UNDENIABLE. TAKE THE ₹49 AND UNLOCK EVERYTHING."
           </p>
           <button
             className="btn-truth-claim-key"
             onClick={onOpenPricing}
           >
-            VIEW KEYPASS DETAILS →
+            CLAIM UNLIMITED ACCESS →
           </button>
         </div>
 
@@ -1347,14 +1503,14 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
           <div className="footer-watermark-row">
             <span className="creator-tag">COGETHER // DIRECTED BY JEEVAN YADAV</span>
             <div className="footer-links">
-              <a href="mailto:cogether.co@gmail.com">EMAIL</a>
+              <a href="mailto:jeevan@cogether.app">EMAIL</a>
               <a href="/privacy" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/privacy'); } }}>PRIVACY</a>
               <a href="/terms" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/terms'); } }}>TERMS</a>
               <a href="https://github.com/Jeevan-88/CoGether" target="_blank" rel="noopener noreferrer">GITHUB</a>
             </div>
           </div>
           <p className="copyright-text">
-            © 2026 CoGether. Built by Jeevan Yadav. CoShop links may earn a commission at no extra cost to you (affiliate disclosure); prices and availability are set by the retailer.
+            © 2026 COGETHER INC. ALL RIGHTS RESERVED. ARCHITECTURE BY JEEVAN YADAV.
           </p>
         </footer>
       </section>

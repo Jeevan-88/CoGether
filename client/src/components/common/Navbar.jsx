@@ -30,8 +30,8 @@ export default function Navbar({
 
   // Target navbar logo center coordinates inside 80px fixed header
   const containerOffset = Math.max((winW - 1440) / 2, 0);
-  const navPaddingLeft = winW <= 1100 ? 16 : 32;
-  const navLogoTargetHeight = winW <= 640 ? 30 : winW <= 1100 ? 52 : 62;
+  const navPaddingLeft = 32;
+  const navLogoTargetHeight = 70;
   const navLogoTargetWidth = navLogoTargetHeight / logoAspect; // ~357.5px wide
   const navLogoTargetX = containerOffset + navPaddingLeft + (navLogoTargetWidth / 2);
   const navLogoTargetY = 40; // center of 80px fixed header
@@ -77,8 +77,6 @@ export default function Navbar({
       <img
         src="/cogether-transparent-hd.png?v=11"
         alt="CoGether"
-        fetchpriority="high"
-        decoding="async"
         className="cogether-single-animated-logo"
         onClick={() => {
           if (scrollProgress > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -90,7 +88,7 @@ export default function Navbar({
           top: `${posY}px`,
           width: `${currentW}px`,
           height: `${currentH}px`,
-          zIndex: hideNavbar ? 0 : 1,
+          zIndex: hideNavbar ? 0 : 250,
           cursor: 'pointer',
           objectFit: 'contain',
           pointerEvents: hideNavbar ? 'none' : 'auto',
@@ -159,22 +157,13 @@ export default function Navbar({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
               <button
                 type="button"
                 className="btn-login-rect"
                 onClick={onOpenAuth}
-                data-testid="nav-login-btn"
               >
                 Log In
-              </button>
-              <button
-                type="button"
-                className="btn-signup-rect"
-                onClick={onOpenSignup || onOpenAuth}
-                data-testid="nav-signup-btn"
-              >
-                Sign Up
               </button>
             </div>
           )}
