@@ -296,8 +296,17 @@ prompt_value() { # name label secret(0/1) required(0/1) default
 }
 
 say "External values (paste from provider consoles; secret input is hidden):"
-prompt_value DATABASE_URL "Supabase DATABASE_URL (postgresql://... pooler/direct, sslmode=require)" 1 1
-case "${OUT[DATABASE_URL]}" in postgres://*|postgresql://*) ;; *) die "DATABASE_URL must start with postgresql:// (check the Supabase connection string)." ;; esac
+prompt_value DATABASE_URL "Supabase DATABASE_URL full string OR just database password" 1 1
+case "${OUT[DATABASE_URL]}" in
+  postgres://*|postgresql://*) ;;
+  *YOUR-DATABASE-PASSWORD*) die "DATABASE_URL still contains placeholder; enter full string with real password or just the password." ;;
+  *)
+    # Password-only shortcut for cogether-stage (known pooler host/user).
+    ENC_PW="$(printf '%s' "${OUT[DATABASE_URL]}" | python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.stdin.read(),safe=""))')"
+    set_out DATABASE_URL "postgresql://postgres.adwrschbsufuzdexrjjn:${ENC_PW}@aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    say "  DATABASE_URL: built from password-only input for cogether-stage pooler (not shown)"
+    ;;
+esac
 prompt_value REDIS_URL "Upstash REDIS_URL (rediss://default:...@...upstash.io:6379)" 1 1
 case "${OUT[REDIS_URL]}" in redis://*|rediss://*) ;; *) die "REDIS_URL must start with rediss:// (Upstash TLS URL)." ;; esac
 prompt_value RESEND_API_KEY "Resend API key" 1 1
