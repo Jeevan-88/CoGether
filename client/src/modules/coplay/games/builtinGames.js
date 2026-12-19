@@ -13,7 +13,9 @@ export const BUILTIN_GAME_IDS = new Set([
   'quad-line',         // connect four
   'echo-tiles',        // memory sequence
   'comet-catch',       // reaction tapper
-  'mosaic-slide',      // sliding puzzle
+  // 'mosaic-slide' gated 2026-12-19 (Sprint 4 quality audit): flat
+  // numbered tiles, no escalation — listed as Remastering, not playable.
+  // Component/logic kept for its remaster; re-add here when it returns.
   'tide-claim',        // disc-flipping strategy
   'vault-cipher',      // code deduction
   'metro-rush',        // flagship 3D endless runner (Three.js)
@@ -21,6 +23,8 @@ export const BUILTIN_GAME_IDS = new Set([
   'harbour-stack',     // crane timing stacker
   'letter-lantern',    // anagram rounds
   'serpent-trail',     // grid serpent
+  'kindred-elements',  // discovery / crafting tree
+  'rulebound',         // escalating-rule gatekeeper puzzle
 ]);
 
 export function isBuiltinGame(id) {

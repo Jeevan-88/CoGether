@@ -82,9 +82,9 @@ global.document = { createElement: () => fakeCanvas(0, 0) };
   const entries = [...hub.matchAll(/\{\s*\n\s*id: '([^']+)',([\s\S]*?)\n\s*\}/g)]
     .map((m) => ({ id: m[1], body: m[2] }))
     .filter((e) => e.body.includes("n: '"));
-  check('catalog parsed (30 games)', entries.length === 30);
+  check('catalog parsed (32 games)', entries.length === 32);
   const playable = entries.filter((e) => /\bok: 1/.test(e.body));
-  check('23 playable games', playable.length === 23);
+  check('24 playable games', playable.length === 24);
   for (const g of playable) {
     const url = g.body.match(/launchUrl: '([^']+)'/)?.[1];
     if (!url) {

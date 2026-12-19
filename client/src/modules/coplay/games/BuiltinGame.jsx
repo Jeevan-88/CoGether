@@ -13,7 +13,7 @@ const LAZY_GAMES = {
   'quad-line': lazy(() => import('./QuadLine.jsx')),
   'echo-tiles': lazy(() => import('./EchoTiles.jsx')),
   'comet-catch': lazy(() => import('./CometCatch.jsx')),
-  'mosaic-slide': lazy(() => import('./MosaicSlide.jsx')),
+  // 'mosaic-slide' gated for remaster (Sprint 4 quality audit).
   'tide-claim': lazy(() => import('./TideClaim.jsx')),
   'vault-cipher': lazy(() => import('./VaultCipher.jsx')),
   'metro-rush': lazy(() => import('./MetroRush.jsx')),
@@ -21,6 +21,8 @@ const LAZY_GAMES = {
   'harbour-stack': lazy(() => import('./HarbourStack.jsx')),
   'letter-lantern': lazy(() => import('./LetterLantern.jsx')),
   'serpent-trail': lazy(() => import('./SerpentTrail.jsx')),
+  'kindred-elements': lazy(() => import('./KindredElements.jsx')),
+  'rulebound': lazy(() => import('./Rulebound.jsx')),
 };
 
 export default function BuiltinGame({ gameId, currentUsername = 'You' }) {

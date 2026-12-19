@@ -239,19 +239,21 @@ function check(name, cond) {
     const entries = [...hub.matchAll(/\{\s*\n\s*id: '([^']+)',([\s\S]*?)\n\s*\}/g)]
       .map((m) => ({ id: m[1], body: m[2] }))
       .filter((e) => e.body.includes("n: '"));
-    check('catalog: 30 games listed (25 before + 5 wave-4)', entries.length === 30);
+    check('catalog: 32 games listed (30 + 2 wave-5)', entries.length === 32);
     const playable = entries.filter((e) => /\bok: 1/.test(e.body));
-    check('catalog: 23 playable (18 before + 5 wave-4)', playable.length === 23);
+    check('catalog: 24 playable (23 + 2 wave-5 - 1 gated)', playable.length === 24);
     const placeholders = entries.filter((e) => !/\bok: 1/.test(e.body));
-    check('catalog: 7 placeholders remain honestly gated',
-      placeholders.length === 7
+    check('catalog: 8 gated remain honestly gated (7 placeholders + mosaic remaster)',
+      placeholders.length === 8
       && placeholders.every((e) => !e.body.includes('launchUrl')
         && !registry.isBuiltinGame(e.id)));
 
+    // mosaic-slide gated in Sprint 4 quality audit (remastering) —
+    // its logic tests above stay; catalog/registry checks moved to
+    // test/coplay_wave5_games.test.js gating assertions.
     const newGames = {
       'echo-tiles': ['EchoTiles.jsx', 'Echo Tiles'],
       'comet-catch': ['CometCatch.jsx', 'Comet Catch'],
-      'mosaic-slide': ['MosaicSlide.jsx', 'Mosaic Slide'],
       'tide-claim': ['TideClaim.jsx', 'Tide Claim'],
       'vault-cipher': ['VaultCipher.jsx', 'Vault Cipher'],
     };

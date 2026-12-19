@@ -4,6 +4,7 @@ import {
 } from './wave3Logic.js';
 import { postGameSync } from './builtinGames.js';
 import { waveBtn, waveShell, waveHud, useBestScore } from './wave3Shared.jsx';
+import { ParticleBurst, copyResult, isMuted, sfx, toggleMuted, muteBtnStyle } from './juice.jsx';
 
 /**
  * Comet Catch — original CoPlay reaction game.
@@ -18,6 +19,9 @@ export default function CometCatch() {
   const [phase, setPhase] = useState('idle'); // idle | playing | over
   const [, setTick] = useState(0);
   const [best, recordBest] = useBestScore('cogether_best_comet-catch');
+  const [bursts, setBursts] = useState([]);
+  const [copied, setCopied] = useState(false);
+  const [mutedUi, setMutedUi] = useState(isMuted());
   const state = stateRef.current;
   const timeLeft = Math.max(0, Math.ceil(COMET.duration - state.time));
 
@@ -26,7 +30,9 @@ export default function CometCatch() {
     const id = setInterval(() => {
       const events = stepComet(stateRef.current, 0.05);
       setTick((t) => t + 1);
+      if (events.includes('expired')) sfx.thud();
       if (events.includes('over')) {
+        if (stateRef.current.score >= 2500) sfx.fanfare(); else sfx.chime(2);
         setPhase('over');
         recordBest(stateRef.current.score);
         postGameSync({
@@ -49,10 +55,23 @@ export default function CometCatch() {
     setPhase('playing');
   };
 
-  const tap = (id) => {
+  const tap = (target) => {
     if (phase !== 'playing') return;
-    cometTap(state, id);
+    const gained = cometTap(state, target.id);
+    if (gained > 0) {
+      sfx.pop(state.combo);
+      const burstId = `${target.id}-${Date.now()}`;
+      setBursts((b) => [...b.slice(-5), { id: burstId, x: target.x, y: target.y }]);
+    }
     setTick((t) => t + 1);
+  };
+
+  const share = async () => {
+    const ok = await copyResult(
+      `Comet Catch on CoGether: ${state.score.toLocaleString()} points, ${state.hits} comets, best combo x${state.bestCombo}. Beat my sky?`
+    );
+    setCopied(ok);
+    setTimeout(() => setCopied(false), 2200);
   };
 
   return (
@@ -63,6 +82,9 @@ export default function CometCatch() {
         <span>Time <b style={{ color: timeLeft <= 10 && phase === 'playing' ? '#F87171' : '#fff', fontSize: 20 }}>{timeLeft}s</b></span>
         <span>Combo <b style={{ color: '#7DD3FC', fontSize: 20 }}>×{state.combo}</b></span>
         <span style={{ opacity: 0.85 }}>Best {best.toLocaleString()}</span>
+        <button type="button" style={muteBtnStyle} onClick={() => setMutedUi(toggleMuted())}>
+          {mutedUi ? 'Sound off' : 'Sound on'}
+        </button>
       </div>
 
       <div
@@ -83,7 +105,7 @@ export default function CometCatch() {
             <button
               key={t.id} type="button"
               aria-label="Catch this comet"
-              onPointerDown={(e) => { e.preventDefault(); tap(t.id); }}
+              onPointerDown={(e) => { e.preventDefault(); tap(t); }}
               style={{
                 position: 'absolute', left: `${t.x}%`, top: `${t.y}%`,
                 width: size, height: size, borderRadius: '50%',
@@ -96,6 +118,16 @@ export default function CometCatch() {
             />
           );
         })}
+        {bursts.map((b) => (
+          <span key={b.id} style={{ position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, width: 1, height: 1 }}>
+            <ParticleBurst
+              burstKey={b.id}
+              colors={['#FFF7CC', '#FFD60A', '#F97316', '#7DD3FC']}
+              count={16}
+              onDone={() => setBursts((all) => all.filter((x) => x.id !== b.id))}
+            />
+          </span>
+        ))}
         {phase !== 'playing' && (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
@@ -107,9 +139,16 @@ export default function CometCatch() {
                 ? `Time! You caught ${state.hits} comets (best combo ×${state.bestCombo}) for ${state.score.toLocaleString()} points.`
                 : `Comets burn out in about a second. Tap them fast — speed and combos multiply your score. ${COMET.duration} seconds on the clock.`}
             </div>
-            <button type="button" style={waveBtn} onClick={start}>
-              {phase === 'over' ? 'Catch again' : 'Start catching'}
-            </button>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button type="button" style={waveBtn} onClick={start}>
+                {phase === 'over' ? 'Catch again' : 'Start catching'}
+              </button>
+              {phase === 'over' && (
+                <button type="button" style={waveBtn} onClick={share}>
+                  {copied ? 'Copied!' : 'Copy result'}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

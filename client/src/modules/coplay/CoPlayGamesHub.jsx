@@ -261,8 +261,8 @@ const MASTER_GAMES = [
     p: 1,
     h: ['#34D399', '#123524'],
     sh: 'sq',
-    d: 'Sliding puzzle: slide the numbered mosaic tiles into order 1–8 with the blank last. Fewer moves and a faster solve score more.',
-    ok: 1
+    d: 'Remastering: the sliding mosaic returns with escalating picture boards. Gated in our quality audit — fewer, fuller games.',
+    remaster: 1
   },
   {
     id: 'tide-claim',
@@ -339,6 +339,28 @@ const MASTER_GAMES = [
     h: ['#5EEAD4', '#0B2E1F'],
     sh: 'hex',
     d: 'Grid serpent in a moonlit meadow. Eat ember orbs to grow to length twenty — every fifth orb is golden, and your own tail is not food.',
+    ok: 1
+  },
+  {
+    id: 'kindred-elements',
+    n: 'Kindred Elements',
+    s: 'custom',
+    c: ['puzzle', 'popular'],
+    p: 2,
+    h: ['#FFB02E', '#1D1438'],
+    sh: 'ci',
+    d: 'Discovery game: combine Ember, Rain, Stone and Breeze into fifty discoveries, from Steam to Dawn. Your collection saves; three hourly goals reset for the whole room to race.',
+    ok: 1
+  },
+  {
+    id: 'rulebound',
+    n: 'Rulebound',
+    s: 'custom',
+    c: ['puzzle', 'popular', '2p'],
+    p: 2,
+    h: ['#FFC95E', '#1A1230'],
+    sh: 'sq',
+    d: 'The gatekeeper adds one absurd rule every round — mention a colour, name a planet, the letter E is banned — and your one phrase must obey them all. How many rules can you survive?',
     ok: 1
   },
   {
@@ -1477,6 +1499,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
                           <span className="card-mode">{getModeLabel(game)}</span>
                           
                           <span className="card-category">{getCategoryLabel(game)}</span>
+                          <span className="card-category">{isPlayableGame(game) ? 'Playable' : game.remaster ? 'Remastering' : 'Coming soon'}</span>
                           <b>{game.n}</b>
                         </div>
                       ))}

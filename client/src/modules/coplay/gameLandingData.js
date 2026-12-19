@@ -529,18 +529,23 @@ GAME_LANDING_DATA['comet-catch'] = builtinLanding(
    ['Shared Sky', 'The comet shower is seeded hourly for fair duels.']]
 );
 
-GAME_LANDING_DATA['mosaic-slide'] = builtinLanding(
-  'mosaic-slide', 'Mosaic Slide',
-  'Eight tiles. One blank. Perfect order.',
-  ['#123524', '#14532D', '#713F12', '#1B2450'], '🧩',
-  'The classic sliding puzzle as a glowing mosaic. Slide tiles into the blank until they read 1 to 8 in order with the blank last. Every scramble is guaranteed solvable — the only question is how few moves you need.',
-  [['Slide', 'Tap any tile next to the blank, or use the arrow keys.'],
-   ['Plan Ahead', 'Tiles with a green border are home. Sometimes one must leave so another can enter.'],
-   ['Beat the Clock', 'Moves and seconds both eat into your score. The scramble is seeded hourly for the whole room.']],
-  [['Always Solvable', 'Scrambles are built from legal slides, never impossible.'],
-   ['Move + Time Score', 'Efficient and fast beats just fast.'],
-   ['Keyboard Friendly', 'Arrows and WASD slide tiles without touching the mouse.']]
-);
+// Gated in the Sprint 4 quality audit: honest remastering state, not
+// playable until it returns with escalation and real art.
+GAME_LANDING_DATA['mosaic-slide'] = {
+  ...builtinLanding(
+    'mosaic-slide', 'Mosaic Slide',
+    'Remastering — back soon, fuller than before.',
+    ['#123524', '#14532D', '#713F12', '#1B2450'], '🧩',
+    'Mosaic Slide is being remastered. We would rather gate a shallow game honestly than list it as playable — it returns when sliding tiles grow into levels, escalation and a proper painted mosaic.',
+    [['Why Gated', 'One static board with flat numbered tiles did not meet our quality bar.'],
+     ['What Returns', 'Escalating boards, picture mosaics and room races on the same scramble.'],
+     ['Meanwhile', 'Kindred Elements and Rulebound just joined the catalog — start there.']],
+    [['Honest Catalog', 'Only games that meet the bar are listed playable.'],
+     ['Quality Over Count', 'Fewer, fuller games.'],
+     ['Coming Back', 'The remaster keeps the hourly-seed room race.']]
+  ),
+  isPlayable: false,
+};
 
 GAME_LANDING_DATA['tide-claim'] = builtinLanding(
   'tide-claim', 'Tide Claim',
@@ -648,6 +653,36 @@ const wave4Art = (motif, colors, label, variant = 0) => {
         return `<rect x="${x}" y="620" width="102" height="118" rx="20" fill="#ffc95e" stroke="#e07f1f" stroke-width="5"/>`
           + `<text x="${x + 51}" y="700" font-family="sans-serif" font-size="62" font-weight="bold" fill="#4a2405" text-anchor="middle">${ch}</text>`;
       }).join('');
+  } else if (motif === 'kindred') {
+    // orbiting element orbs around a bright core, discovery rings
+    scene = [300, 215, 135].map((r, i) =>
+      `<circle cx="800" cy="420" r="${r}" fill="none" stroke="rgba(255,220,170,${0.35 - i * 0.08})" stroke-width="3" stroke-dasharray="10 14"/>`).join('')
+      + `<circle cx="800" cy="420" r="86" fill="${accent}"/>`
+      + `<circle cx="800" cy="420" r="86" fill="url(#g)" opacity="0.35"/>`
+      + `<circle cx="772" cy="392" r="26" fill="rgba(255,255,255,0.85)"/>`
+      + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+        const a = (i / 8) * Math.PI * 2 + variant * 0.4;
+        const ring = [300, 215, 135][i % 3];
+        const x = 800 + Math.cos(a) * ring;
+        const y = 420 + Math.sin(a) * ring * 0.82;
+        const r = 34 + (i % 3) * 12;
+        return `<circle cx="${x}" cy="${y}" r="${r}" fill="hsl(${i * 45} 85% 58%)" stroke="rgba(10,6,28,0.55)" stroke-width="5"/>`
+          + `<circle cx="${x - r * 0.32}" cy="${y - r * 0.32}" r="${r * 0.3}" fill="rgba(255,255,255,0.8)"/>`;
+      }).join('')
+      + [0, 1, 2, 3, 4, 5].map((i) =>
+        `<circle cx="${180 + i * 250}" cy="${120 + ((i * 71) % 90)}" r="5" fill="#ffe9bd"/>`).join('');
+  } else if (motif === 'rulebound') {
+    // parchment decree, wax seal, gate bars
+    scene = [0, 1, 2, 3, 4, 5, 6].map((i) =>
+      `<rect x="${90 + i * 225}" y="0" width="26" height="900" fill="rgba(8,5,20,0.72)"/>`).join('')
+      + `<rect x="430" y="90" width="740" height="640" rx="26" fill="#f6ead0" stroke="#8a6a34" stroke-width="8"/>`
+      + [0, 1, 2, 3, 4, 5].map((i) =>
+        `<rect x="510" y="${190 + i * 74}" width="${560 - (i % 3) * 130}" height="26" rx="13" fill="rgba(90,64,30,${0.55 - i * 0.05})"/>`).join('')
+      + `<circle cx="800" cy="150" r="34" fill="#b91c2e"/>`
+      + `<circle cx="800" cy="150" r="20" fill="none" stroke="#ffd9a0" stroke-width="5"/>`
+      + `<polygon points="800,136 808,146 820,146 811,154 814,166 800,158 786,166 789,154 780,146 792,146" fill="#ffd9a0"/>`
+      + `<circle cx="1030" cy="650" r="58" fill="#b91c2e" stroke="#7f1020" stroke-width="6"/>`
+      + `<text x="1030" y="668" font-family="sans-serif" font-size="44" font-weight="bold" fill="#ffe9c9" text-anchor="middle">✓</text>`;
   } else {
     // serpent: checker meadow + tapered trail + orb
     scene = [0, 1, 2, 3, 4, 5, 6, 7].map((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
@@ -751,6 +786,32 @@ GAME_LANDING_DATA['serpent-trail'] = wave4Landing(
   [['Seeded Trail', 'Orb spawns are seeded hourly — identical trail for the room.'],
    ['Speed Ramp', 'The longer you grow, the faster you glide.'],
    ['Painted Meadow', 'Checker grass, moonlight and a tapered gradient serpent.']]
+);
+
+GAME_LANDING_DATA['kindred-elements'] = wave4Landing(
+  'kindred-elements', 'Kindred Elements',
+  'Combine sparks. Discover a world.',
+  'kindred', ['#1d1438', '#3b1d5e', '#ffb02e'],
+  'Four primal sparks — Ember, Rain, Stone, Breeze — and fifty discoveries hiding inside them. Tap two elements to combine: Ember + Rain makes Steam, Steam + Breeze makes Cloud, and somewhere up the tree wait Rainbow, Festival and Dawn. Your collection saves between visits; three hourly Kindred goals reset for the whole room to race.',
+  [['Tap Two', 'Pick any two elements you own. If they belong together, something new is born.'],
+   ['Climb the Tree', 'Discoveries combine into deeper discoveries, up to tier 7. Hints cost points, pride is free.'],
+   ['Race the Goals', 'Three hourly goals, same for everyone in the room. First to discover them takes the bonus.']],
+  [['50 Discoveries', 'A hand-built tree with a personality — every element has a story.'],
+   ['Persistent Collection', 'Your found elements wait for you between sessions.'],
+   ['Together Twist', 'Shared hourly goals and live score sync in the room.']]
+);
+
+GAME_LANDING_DATA['rulebound'] = wave4Landing(
+  'rulebound', 'Rulebound',
+  'One phrase. Every absurd rule. No mercy.',
+  'rulebound', ['#1a1230', '#3b2a5e', '#ffc95e'],
+  'The Gatekeeper will let you through if your phrase obeys his rules. Each round he adds another — mention a colour, name a planet, the letter E is banned, your digits must sum to his lucky number — and every rule must hold at once, on the same phrase, against a shrinking clock. Three rejected phrases and the gate slams.',
+  [['Type a Phrase', 'The checklist judges you live, rule by rule.'],
+   ['Survive the Pile-Up', 'Pass a round and a new, more absurd rule joins the list. Your phrase must still satisfy them all.'],
+   ['Mind the Strikes', 'Present a failing phrase and lose a strike. Three strikes, or an empty clock, ends the run.']],
+  [['19 Absurd Rules', 'From "mention a colour" to "length must be prime" — always satisfiable, never reasonable.'],
+   ['Hourly Gate', 'Same rule order and lucky number for everyone in the room.'],
+   ['Shareable Shame', 'Copy your result and challenge a friend to out-rule you.']]
 );
 
 export const getGameLandingData = (gameId, game = null) => {

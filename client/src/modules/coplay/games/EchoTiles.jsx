@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createEchoState, echoPress, hourlySeed, ECHO } from './wave3Logic.js';
 import { postGameSync } from './builtinGames.js';
 import { waveBtn, waveShell, waveHud, useBestScore } from './wave3Shared.jsx';
+import { copyResult, isMuted, shakeEl, sfx, toggleMuted, muteBtnStyle } from './juice.jsx';
 
 /**
  * Echo Tiles — original CoPlay memory game.
@@ -28,6 +29,9 @@ export default function EchoTiles() {
   const [, setTick] = useState(0);
   const [message, setMessage] = useState('Watch the tiles, then echo them back');
   const [best, recordBest] = useBestScore('cogether_best_echo-tiles');
+  const [copied, setCopied] = useState(false);
+  const [mutedUi, setMutedUi] = useState(isMuted());
+  const boardRef = useRef(null);
   const timersRef = useRef([]);
   const state = stateRef.current;
 
@@ -45,7 +49,7 @@ export default function EchoTiles() {
     const seq = stateRef.current.sequence;
     const stepMs = Math.max(340, 620 - stateRef.current.round * 28);
     seq.forEach((tile, i) => {
-      timersRef.current.push(setTimeout(() => setLit(tile), 450 + i * stepMs));
+      timersRef.current.push(setTimeout(() => { setLit(tile); sfx.blip(tile); }, 450 + i * stepMs));
       timersRef.current.push(setTimeout(() => setLit(null), 450 + i * stepMs + stepMs * 0.62));
     });
     timersRef.current.push(setTimeout(() => {
@@ -64,24 +68,31 @@ export default function EchoTiles() {
   const press = (tile) => {
     if (phase !== 'input') return;
     setPressed(tile);
+    sfx.blip(tile);
     setTimeout(() => setPressed(null), 180);
     const events = echoPress(state, tile);
     setTick((t) => t + 1);
     if (events.includes('won')) {
+      sfx.fanfare();
       setPhase('over');
       setMessage(`Perfect echo! You cleared all ${ECHO.maxRounds} rounds 🎉`);
       recordBest(state.score);
       postGameSync({ score: state.score, over: true, won: true });
     } else if (events.includes('over')) {
+      sfx.buzz();
+      shakeEl(boardRef.current);
       setPhase('over');
       setMessage(`Out of lives in round ${state.round} — the tiles keep their secret`);
       recordBest(state.score);
       postGameSync({ score: state.score, over: true, won: false });
     } else if (events.includes('wrong')) {
+      sfx.buzz();
+      shakeEl(boardRef.current);
       setMessage(`Wrong tile — ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} left. Watch again`);
       timersRef.current.push(setTimeout(playSequence, 900));
       setPhase('watch');
     } else if (events.includes('round')) {
+      sfx.chime(state.round);
       setMessage(`Round ${state.round} — one tile longer`);
       timersRef.current.push(setTimeout(playSequence, 800));
       setPhase('watch');
@@ -98,9 +109,13 @@ export default function EchoTiles() {
         <span>Score <b style={{ color: '#FFE500', fontSize: 20 }}>{state.score.toLocaleString()}</b></span>
         <span aria-label={`${state.lives} lives left`}>{'♥'.repeat(state.lives)}{'♡'.repeat(ECHO.lives - state.lives)}</span>
         <span style={{ opacity: 0.85 }}>Best {best.toLocaleString()}</span>
+        <button type="button" style={muteBtnStyle} onClick={() => setMutedUi(toggleMuted())}>
+          {mutedUi ? 'Sound off' : 'Sound on'}
+        </button>
       </div>
 
       <div
+        ref={boardRef}
         role="grid" aria-label="Echo Tiles board"
         style={{
           display: 'grid', gridTemplateColumns: 'repeat(3, min(22vw, 104px))',
@@ -140,9 +155,26 @@ export default function EchoTiles() {
         {message}
       </div>
       {(phase === 'idle' || phase === 'over') && (
-        <button type="button" style={waveBtn} onClick={start}>
-          {phase === 'over' ? 'Echo again' : 'Start echoing'}
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button type="button" style={waveBtn} onClick={start}>
+            {phase === 'over' ? 'Echo again' : 'Start echoing'}
+          </button>
+          {phase === 'over' && (
+            <button
+              type="button"
+              style={waveBtn}
+              onClick={async () => {
+                const ok = await copyResult(
+                  `Echo Tiles on CoGether: reached round ${state.round}/${ECHO.maxRounds} for ${state.score.toLocaleString()} points. Echo that.`
+                );
+                setCopied(ok);
+                setTimeout(() => setCopied(false), 2200);
+              }}
+            >
+              {copied ? 'Copied!' : 'Copy result'}
+            </button>
+          )}
+        </div>
       )}
       <div style={{ fontSize: 12, opacity: 0.7 }}>
         Same hourly sequence for everyone in the room · clear {ECHO.maxRounds} rounds to win
