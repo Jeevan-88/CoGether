@@ -4,13 +4,81 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📹</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoGether | Co-Watch, Co-Play, Co-Shop & Co-Study</title>
+    <!--
+      Static home-page SEO (kept in sync with client/src/seo/routeMeta.js by
+      test/seo_meta.test.js). SeoManager updates these tags per route at
+      runtime; the static copies are what crawlers/no-JS clients see first.
+    -->
+    <title>CoGether — Watch, Play, Shop &amp; Study Together Online</title>
+    <meta name="description" content="CoGether puts friends in shared online rooms to watch movies, play games, shop and study together — CoWatch, CoPlay, CoShop and CoStudy in one place." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.cogether.tech/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CoGether" />
+    <meta property="og:title" content="CoGether — Watch, Play, Shop &amp; Study Together Online" />
+    <meta property="og:description" content="CoGether puts friends in shared online rooms to watch movies, play games, shop and study together — CoWatch, CoPlay, CoShop and CoStudy in one place." />
+    <meta property="og:url" content="https://www.cogether.tech/" />
+    <meta property="og:image" content="https://www.cogether.tech/cogether-exact-hero.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CoGether — Watch, Play, Shop &amp; Study Together Online" />
+    <meta name="twitter:description" content="CoGether puts friends in shared online rooms to watch movies, play games, shop and study together — CoWatch, CoPlay, CoShop and CoStudy in one place." />
+    <meta name="twitter:image" content="https://www.cogether.tech/cogether-exact-hero.png" />
+    <script type="application/ld+json" id="cogether-jsonld">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.cogether.tech/#organization",
+          "name": "CoGether",
+          "url": "https://www.cogether.tech/",
+          "logo": "https://www.cogether.tech/cogether-logo.png"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.cogether.tech/#website",
+          "name": "CoGether",
+          "url": "https://www.cogether.tech/",
+          "publisher": { "@id": "https://www.cogether.tech/#organization" }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://www.cogether.tech/#app",
+          "name": "CoGether",
+          "url": "https://www.cogether.tech/",
+          "description": "CoGether puts friends in shared online rooms to watch movies, play games, shop and study together — CoWatch, CoPlay, CoShop and CoStudy in one place.",
+          "applicationCategory": "EntertainmentApplication",
+          "operatingSystem": "Web browser",
+          "isPartOf": { "@id": "https://www.cogether.tech/#website" },
+          "publisher": { "@id": "https://www.cogether.tech/#organization" }
+        }
+      ]
+    }
+    </script>
+    <!-- Performance hints: fonts (display=swap already in the CSS URL) and
+         the production API origin used by client/src/config/api.js. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://api.cogether.tech">
+    <link rel="dns-prefetch" href="https://api.cogether.tech">
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300&family=Bebas+Neue&family=Caveat:wght@600;700&family=Dancing+Script:wght@600;700&family=Outfit:wght@200;300;400;500;600;700;800;900&family=Jost:wght@500;700&family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>CoGether — Watch, Play, Shop &amp; Study Together Online</h1>
+        <p>CoGether puts friends in shared online rooms to watch movies, play games, shop and study together. JavaScript is required to use the rooms.</p>
+        <nav>
+          <a href="/cowatch">CoWatch</a>
+          <a href="/coplay">CoPlay</a>
+          <a href="/coshop">CoShop</a>
+          <a href="/costudy">CoStudy</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

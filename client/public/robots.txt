@@ -1,0 +1,15 @@
+# CoGether — https://www.cogether.tech
+# Public pages are crawlable; auth/account pages carry a noindex meta tag
+# (applied per route by client/src/seo/SeoManager.jsx), so they are NOT
+# disallowed here — a crawler must fetch them to see the noindex.
+# Only private, per-user URL spaces are disallowed outright.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /invite/
+Disallow: /room/
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://www.cogether.tech/sitemap.xml
