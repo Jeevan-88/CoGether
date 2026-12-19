@@ -1,41 +1,30 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, Smile, Send, Link2, MonitorUp } from 'lucide-react';
+import { Check, Smile, Send, Mic, MicOff, Video, VideoOff, ChevronDown } from 'lucide-react';
 import { mergeChatMessages } from '../roomInvite.js';
 import './GameSocialRail.css';
 
 const QUICK_EMOJIS = ['🎮', '🔥', '🏆', '👏', '😂', '🚀', '👍', '⚡', '🕹️', '🎯', '😊', '🙌'];
 
 export default function GameSocialRail({
-  roomId = 'duel-6643',
-  inviteLink = null,
   currentUsername = 'Guest',
   userProfile = null,
-  localStream,
-  remoteStreams = {},
   micEnabled = false,
   cameraEnabled = false,
-  isScreenSharing = false,
   connected = false,
-  connectionState = 'DISCONNECTED',
-  speaking = {},
   selfSocketId = null,
   chatMessages = [],
   onToggleMic,
   onToggleCamera,
-  onToggleScreenShare,
   onSendMessage,
-  onLeaveSession,
-  onOpenInviteFriend
+  onLeaveSession
 }) {
   const [chatInput, setChatInput] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const [showCameraOptions, setShowCameraOptions] = useState(false);
+  const [cameraMode, setCameraMode] = useState('dock');
+  const [cameraSize, setCameraSize] = useState('M');
   const [localMessages, setLocalMessages] = useState([]);
   const chatMessagesEndRef = useRef(null);
-
-  const remotePeerIds = Object.keys(remoteStreams || {});
-  const totalCount = 1 + remotePeerIds.length;
 
   const displayName = currentUsername?.replace(/\s*\(You\)$/i, '') || (userProfile?.displayName || userProfile?.username || 'Guest');
 
@@ -47,13 +36,12 @@ export default function GameSocialRail({
     chatMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [allDisplayMessages.length]);
 
-  const copyText = async (text, setFlag) => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setFlag(true);
-      setTimeout(() => setFlag(false), 2000);
-    } catch { /* RoomBar shows a selectable fallback link */ }
+  // Camera options live in this one dropdown beside the camera circle;
+  // the overlay listens and applies mode/size (no duplicate panel).
+  const applyCameraOption = (detail) => {
+    if (detail.mode) setCameraMode(detail.mode);
+    if (detail.preset) setCameraSize(detail.preset);
+    window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail }));
   };
 
   const handleSendChat = (e) => {
@@ -84,120 +72,6 @@ export default function GameSocialRail({
 
   return (
     <aside className="game-social-rail game-social-rail-target" aria-label="Game and Party Social Rail">
-      <section className="party-room-panel">
-        <div className="party-room-header">
-          <span className="party-label-uppercase">PARTY ROOM</span>
-          <span className="party-badge-count-green">{totalCount} in room</span>
-        </div>
-
-        <div className="party-room-content">
-          <div className="party-room-code-pill">
-            <span className="room-code-display">{roomId}</span>
-            <button type="button" className="btn-room-copy-pill" onClick={() => copyText(roomId, setCopied)}>
-              {copied ? 'Copied' : 'Copy code'}
-            </button>
-          </div>
-
-          {inviteLink && (
-            <button
-              type="button"
-              className="btn-room-copy-pill"
-              data-testid="rail-copy-invite-link"
-              onClick={() => copyText(inviteLink, setCopiedLink)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'center', width: '100%', padding: '8px 12px', fontWeight: 800 }}
-              title={inviteLink}
-            >
-              {copiedLink ? <Check size={13} /> : <Link2 size={13} />}
-              {copiedLink ? 'Invite link copied — send it to a friend' : 'Copy invite link'}
-            </button>
-          )}
-
-          <div className="party-members-list">
-            <div className="party-member-row-ref">
-              <div
-                className="member-avatar-circle-red"
-                style={speaking.local ? { boxShadow: '0 0 0 3px #22c55e' } : undefined}
-              >
-                <span>{(displayName || 'G')[0].toUpperCase()}</span>
-              </div>
-              <div className="member-info-col-ref">
-                <span className="member-name-bold">{displayName} (you)</span>
-                <div className="member-status-connected">
-                  <span className="green-dot" style={connected ? undefined : { background: '#e3262e' }} />
-                  <span>{connected ? 'connected' : 'room server unreachable'}</span>
-                </div>
-              </div>
-            </div>
-
-            {remotePeerIds.map((peerId) => {
-              const peer = remoteStreams[peerId] || {};
-              const name = peer.username || 'Player';
-              return (
-                <div className="party-member-row-ref" key={peerId}>
-                  <div
-                    className="member-avatar-circle-blue"
-                    style={speaking[peerId] ? { boxShadow: '0 0 0 3px #22c55e' } : undefined}
-                  >
-                    <span>{(name || 'P')[0].toUpperCase()}</span>
-                  </div>
-                  <div className="member-info-col-ref">
-                    <span className="member-name-bold">{name}</span>
-                    <div className="member-status-connected">
-                      <span className="green-dot" />
-                      <span>
-                        connected · mic {peer.micEnabled ? 'on' : 'off'} · cam {peer.cameraEnabled ? 'on' : 'off'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {remotePeerIds.length === 0 && (
-              <div style={{ fontSize: 12, color: '#6b7280', padding: '2px 2px 0' }}>
-                No one else here yet — share the invite link and they land straight in this room.
-              </div>
-            )}
-          </div>
-
-          <div className="party-actions-pills-row">
-            <button
-              type="button"
-              className={`party-pill-btn ${micEnabled ? 'is-active-yellow' : 'is-default-white'}`}
-              onClick={onToggleMic}
-              aria-pressed={micEnabled}
-            >
-              {micEnabled ? 'Mic on' : 'Enable mic'}
-            </button>
-            <button
-              type="button"
-              className={`party-pill-btn ${cameraEnabled ? 'is-active-yellow' : 'is-default-white'}`}
-              onClick={onToggleCamera}
-              aria-pressed={cameraEnabled}
-            >
-              {cameraEnabled ? 'Cam on' : 'Enable cam'}
-            </button>
-            {onToggleScreenShare && (
-              <button
-                type="button"
-                className={`party-pill-btn ${isScreenSharing ? 'is-active-yellow' : 'is-default-white'}`}
-                onClick={onToggleScreenShare}
-                aria-pressed={isScreenSharing}
-              >
-                <MonitorUp size={13} /> {isScreenSharing ? 'Sharing' : 'Share'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="party-pill-btn is-default-white"
-              onClick={onLeaveSession || (() => window.history.back())}
-            >
-              Exit
-            </button>
-          </div>
-        </div>
-      </section>
-
       <section className="party-chat-panel">
         <div className="party-chat-header">
           <div className="chat-title-ref-group">
@@ -289,6 +163,51 @@ export default function GameSocialRail({
             <Send size={15} />
           </button>
         </form>
+
+        {/* One clean place for cam + mic: circles below chat, all
+            camera options in the small-arrow dropdown beside camera. */}
+        <div className="chat-camera-row" data-testid="chat-camera-row">
+          <div className="chat-camera-cluster">
+            <button type="button" className={`chat-circle-btn ${cameraEnabled ? 'is-on' : ''}`}
+              data-testid="toggle-camera" onClick={onToggleCamera} aria-pressed={cameraEnabled}
+              title={cameraEnabled ? 'Turn camera off' : 'Turn camera on'} aria-label="Toggle camera">
+              {cameraEnabled ? <Video size={17} /> : <VideoOff size={17} />}
+            </button>
+            <button type="button" className="chat-camera-arrow" data-testid="camera-options-arrow"
+              aria-expanded={showCameraOptions} aria-label="Camera options"
+              title="Camera options" onClick={() => setShowCameraOptions((v) => !v)}>
+              <ChevronDown size={13} />
+            </button>
+            {showCameraOptions && (
+              <div className="chat-camera-dropdown" role="group" aria-label="Camera options">
+                <div className="chat-camera-dropdown-row">
+                  {[['dock', 'Dock'], ['custom', 'Move'], ['merge', 'Merge'], ['studio', 'Studio']].map(([m, label]) => (
+                    <button key={m} type="button" data-testid={`camera-mode-${m}`}
+                      className={cameraMode === m ? 'is-active' : ''} aria-pressed={cameraMode === m}
+                      onClick={() => applyCameraOption({ mode: m })}>{label}</button>
+                  ))}
+                </div>
+                <div className="chat-camera-dropdown-row">
+                  {['S', 'M', 'L'].map((size) => (
+                    <button key={size} type="button" data-testid={`camera-size-${size}`}
+                      className={cameraSize === size ? 'is-active' : ''} aria-pressed={cameraSize === size}
+                      onClick={() => applyCameraOption({ preset: size })}>{size}</button>
+                  ))}
+                  <button type="button" data-testid="camera-close"
+                    onClick={() => { applyCameraOption({ close: true }); setShowCameraOptions(false); }}>
+                    Hide camera
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          <button type="button" className={`chat-circle-btn ${micEnabled ? 'is-on' : ''}`}
+            data-testid="toggle-mic" onClick={onToggleMic} aria-pressed={micEnabled}
+            title={micEnabled ? 'Mute microphone' : 'Unmute microphone'} aria-label="Toggle microphone">
+            {micEnabled ? <Mic size={17} /> : <MicOff size={17} />}
+          </button>
+          <button type="button" className="chat-exit-btn" onClick={onLeaveSession}>Exit</button>
+        </div>
       </section>
     </aside>
   );

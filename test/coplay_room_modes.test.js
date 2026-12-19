@@ -98,8 +98,18 @@ function check(name, fn) { fn(); passed += 1; console.log(`  PASS ${name}`); }
     assert.match(shell, /!isFullscreen && !isSolo/); // no social rail/chat
     assert.match(shell, /isCameraOverlayVisible && !isSolo/);
     assert.match(shell, /mode=\{playMode\}\s*\n\s*hidden=\{isSolo\}/);
-    assert.match(shell, /onToggleCamera=\{isSolo \? undefined/);
-    assert.match(shell, /onToggleMic=\{isSolo \? undefined/);
+    // Header is back+title only; cam/mic live once, below chat (rail,
+    // which solo never mounts) — no duplicate toggles anywhere.
+    const header = read('client/src/modules/coplay/components/GameHeader.jsx');
+    const rail = read('client/src/modules/coplay/components/GameSocialRail.jsx');
+    assert.doesNotMatch(header, /Race 2|Race 3|Invite friend|Mic off|Cam off/);
+    assert.doesNotMatch(roomBar, /toggle-screen-share|room-bar-controls/);
+    assert.doesNotMatch(rail, /party-room-panel|Copy code|Copy invite link|Enable mic|Enable cam/);
+    assert.match(rail, /data-testid="chat-camera-row"/);
+    assert.match(rail, /data-testid="camera-options-arrow"/);
+    assert.strictEqual((shell.match(/onToggleCamera=/g) || []).length, 1);
+    assert.strictEqual((shell.match(/onToggleMic=/g) || []).length, 1);
+    assert.doesNotMatch(shell, /toggleScreenShare/);
     assert.match(shell, /data-testid="solo-leaderboard"/);
     assert.match(shell, /saveSoloProgress\(window\.localStorage/);
   });

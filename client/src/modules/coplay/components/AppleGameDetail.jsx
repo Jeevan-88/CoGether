@@ -8,6 +8,7 @@ import {
   getGamePlayCapability,
   getGameTypeLabel,
 } from '../gameSchema.js';
+import { parseRoomCodeInput } from '../roomInvite.js';
 import './AppleGameDetail.css';
 
 /**
@@ -20,9 +21,11 @@ export default function AppleGameDetail({
   game,
   onBackToCatalog,
   onLaunchPlay,
-  onOpenInviteModal,
+  onJoinCode,
 }) {
   const [showRoomChoice, setShowRoomChoice] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [joinError, setJoinError] = useState('');
   const data = getGameLandingData(game?.id || '2048', game);
   const playable = Boolean(game && game.ok && (game.launchUrl || isBuiltinGame(game.id)));
   const { playModes } = getGamePlayCapability(game);
@@ -34,7 +37,6 @@ export default function AppleGameDetail({
   const launch = (playMode) => {
     if (!playable) return;
     if (onLaunchPlay) onLaunchPlay(game, playMode);
-    else if (playMode !== PlayMode.SOLO && onOpenInviteModal) onOpenInviteModal();
   };
 
   return (
@@ -50,9 +52,11 @@ export default function AppleGameDetail({
       )}
 
       <div className="game-detail-body">
-        <span className="game-detail-type">{getGameTypeLabel(game)}</span>
-        <h1>{data.title}</h1>
-        {description && <p className="game-detail-desc">{description}</p>}
+        <div className="game-detail-copy">
+          <span className="game-detail-type">{getGameTypeLabel(game)}</span>
+          <h1>{data.title}</h1>
+          {description && <p className="game-detail-desc">{description}</p>}
+        </div>
 
         <div className="game-detail-actions">
           {playModes.includes(PlayMode.SOLO) && (
@@ -101,6 +105,21 @@ export default function AppleGameDetail({
               <span>A room with many players</span>
             </button>
           </div>
+        )}
+
+        {playable && roomModes.length > 0 && (
+          <form className="game-detail-join" onSubmit={(e) => {
+            e.preventDefault();
+            const code = parseRoomCodeInput(joinCode);
+            if (!code) { setJoinError('Enter a valid room code or invite link'); return; }
+            onJoinCode?.(game, code);
+          }}>
+            <input type="text" value={joinCode} data-testid="detail-join-code"
+              onChange={(e) => { setJoinCode(e.target.value); setJoinError(''); }}
+              placeholder="Have a code? duel-XXXXXXXX" aria-label="Room code" />
+            <button type="submit" data-testid="detail-join-btn" disabled={!joinCode.trim()}>Join</button>
+            {joinError && <span role="alert">{joinError}</span>}
+          </form>
         )}
 
         {!playable && <p className="game-detail-note">Coming soon.</p>}

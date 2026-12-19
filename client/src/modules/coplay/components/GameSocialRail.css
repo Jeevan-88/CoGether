@@ -1170,3 +1170,18 @@
 .party-chat-panel .chat-bubble-row.outgoing .bubble-time {
   color: #713f12 !important;
 }
+
+/* Single clean cam+mic circles below chat */
+.chat-camera-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:2px solid #111;background:#fff}
+.chat-camera-cluster{position:relative;display:flex;align-items:center;gap:4px}
+.chat-circle-btn{width:42px;height:42px;border-radius:50%;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.chat-circle-btn.is-on{background:#ffe500}
+.chat-circle-btn:hover{background:#ffe500}
+.chat-camera-arrow{width:20px;height:20px;border-radius:50%;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.chat-camera-arrow:hover{background:#ffe500}
+.chat-camera-dropdown{position:absolute;left:0;bottom:52px;z-index:40;background:#fff;border:2px solid #111;border-radius:16px;box-shadow:0 5px 0 #111;padding:10px;display:flex;flex-direction:column;gap:8px;font-family:Fredoka,system-ui,sans-serif}
+.chat-camera-dropdown-row{display:flex;gap:6px}
+.chat-camera-dropdown button{background:#fff;border:2px solid #111;border-radius:999px;padding:5px 12px;font-family:inherit;font-weight:700;font-size:12px;cursor:pointer;color:#111}
+.chat-camera-dropdown button.is-active{background:#ffe500}
+.chat-exit-btn{margin-left:auto;background:#fff;border:2px solid #111;border-radius:999px;padding:8px 16px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;cursor:pointer;color:#c8102e}
+.chat-exit-btn:hover{background:#ffe500}

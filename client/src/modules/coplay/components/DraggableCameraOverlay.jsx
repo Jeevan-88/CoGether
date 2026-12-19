@@ -57,6 +57,7 @@ export default function DraggableCameraOverlay({
   initialMode = 'dock',
   socket = null,
   onStudioSync = null,
+  externalControls = false,
 }) {
   const [mode, setMode] = useState(CAMERA_MODES.includes(initialMode) ? initialMode : 'dock');
   const [preset, setPreset] = useState('M');
@@ -172,7 +173,21 @@ export default function DraggableCameraOverlay({
     return () => socket.off?.(STUDIO_SYNC_EVENT, onSync);
   }, [socket, currentUsername]);
 
-  const panel = expanded && (
+  // CoPlay rail dropdown drives mode/size/close from below chat.
+  useEffect(() => {
+    if (!externalControls) return undefined;
+    const onOptions = (e) => {
+      const d = e.detail || {};
+      if (d.mode && CAMERA_MODES.includes(d.mode)) { setMode(d.mode); setCustomSize(null); }
+      if (d.preset) applyPreset(d.preset);
+      if (d.close) onClose?.();
+    };
+    window.addEventListener('cogether:camera-options', onOptions);
+    return () => window.removeEventListener('cogether:camera-options', onOptions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalControls, mode, preset]);
+
+  const panel = !externalControls && expanded && (
     <div className="camera-panel" role="group" aria-label="Camera options">
       <div className="camera-panel-row camera-mode-row">
         {CAMERA_MODES.map((m) => (
@@ -262,7 +277,7 @@ export default function DraggableCameraOverlay({
     </div>
   );
 
-  const arrow = (
+  const arrow = externalControls ? null : (
     <button
       type="button"
       className={`camera-arrow ${expanded ? 'is-open' : ''}`}

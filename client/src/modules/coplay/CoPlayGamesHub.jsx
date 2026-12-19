@@ -14,7 +14,7 @@ import AppleGameDetail from './components/AppleGameDetail.jsx';
 import CoPlayGooglyTitle from './components/CoPlayGooglyTitle.jsx';
 import GamePlayer from './components/GamePlayer.jsx';
 import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
-import { generateRoomCode } from './roomInvite.js';
+import { generateRoomCode, parseInviteLink } from './roomInvite.js';
 import { PlayMode, GAME_PLAY_MODES, normalizePlayMode, buildCoPlayRoomUrl } from './gameSchema.js';
 import './CoPlayGamesHub.css';
 
@@ -929,7 +929,25 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   const [arenaCamSize, setArenaCamSize] = useState(1); // 0 = S, 1 = M, 2 = L
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
-  const arenaRoomCode = useMemo(() => initialRoomId || generateRoomCode(), [initialRoomId]);
+  const [arenaRoomCode, setArenaRoomCode] = useState(() => initialRoomId || generateRoomCode());
+  const [joinInput, setJoinInput] = useState('');
+  const [joinError, setJoinError] = useState('');
+  // Guest-friendly join: paste an invite link (carries the game) or a
+  // bare code after opening a game. Direct /room/<code> links already
+  // land guests in the room via App routing.
+  const joinByCodeOrLink = (e) => {
+    e.preventDefault();
+    const parsed = parseInviteLink(joinInput);
+    if (!parsed) { setJoinError('Paste a valid invite link or room code'); return; }
+    if (!parsed.gameId) { setJoinError('That code needs its game — paste the full invite link'); return; }
+    setJoinError('');
+    setArenaRoomCode(parsed.roomId);
+    setSelectedGameId(parsed.gameId);
+    setArenaPlayMode(normalizePlayMode(parsed.play, PlayMode.TOGETHER));
+    setActiveView('play');
+    window.history.replaceState(window.history.state, document.title,
+      buildCoPlayRoomUrl(parsed.roomId, parsed.gameId, normalizePlayMode(parsed.play, PlayMode.TOGETHER)));
+  };
 
   const sendChatMessage = () => {
     const txt = chatInput.trim();
@@ -1174,14 +1192,15 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             />
           </div>
 
-          <button
-            type="button"
-            className="btn-coplay-yellow"
-            onClick={() => launchGamePlay('pen-fight-3d', 2)}
-          >
-            <Swords size={15} />
-            <span>Play with a friend</span>
-          </button>
+          <form className="coplay-join-form" onSubmit={joinByCodeOrLink}>
+            <input type="text" value={joinInput} data-testid="hub-join-input"
+              onChange={(e) => { setJoinInput(e.target.value); setJoinError(''); }}
+              placeholder="Paste invite link or code" aria-label="Invite link or room code" />
+            <button type="submit" className="btn-coplay-yellow" data-testid="hub-join-btn" disabled={!joinInput.trim()}>
+              <Swords size={15} /><span>Join</span>
+            </button>
+            {joinError && <span className="coplay-join-error" role="alert">{joinError}</span>}
+          </form>
 
           {!isAuthenticated && (
             <button
@@ -1232,6 +1251,14 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             game={activeGame}
             onBackToCatalog={handleBackToCatalog}
             onLaunchPlay={(g, playMode) => launchGamePlay(g ? g.id : activeGame.id, playMode || PlayMode.SOLO)}
+            onJoinCode={(g, code) => {
+              setArenaRoomCode(code);
+              setSelectedGameId(g.id);
+              setArenaPlayMode(PlayMode.TOGETHER);
+              setActiveView('play');
+              window.history.replaceState(window.history.state, document.title,
+                buildCoPlayRoomUrl(code, g.id, PlayMode.TOGETHER));
+            }}
           />
         )}
 

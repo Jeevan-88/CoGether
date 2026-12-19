@@ -49,6 +49,22 @@ t('capability stamped on featured games', hub.includes('Object.assign(game, GAME
     === '/room/duel-ABC?mode=coplay&game=metro-rush&play=multiplayer');
   t('room url solo', schema.buildCoPlayRoomUrl('duel-ABC', 'pen-fight-3d', 'solo')
     === '/room/duel-ABC?mode=coplay&game=pen-fight-3d&play=solo');
+  // Owner cleanup: detail fits screen, leaderboard/invite popups white,
+  // featured games seeded (no leaderboard 404), join entry visible.
+  const lb = read('client/src/modules/coplay/components/LeaderboardModal.jsx');
+  const lbCss = read('client/src/modules/coplay/components/LeaderboardModal.css');
+  const hubSrc = hub;
+  const seed = read('packages/database/migrations/025_coplay_featured_games.sql');
+  t('detail hero compact full-bleed', /height:min\(46vh,430px\)/.test(detailCss)
+    && /border:0/.test(detailCss) && /scale\(1.14\)/.test(detailCss));
+  t('leaderboard honest local fallback, no raw HTTP', /loadSoloProgress/.test(lb)
+    && /Your best on this device/.test(lb) && !/ShieldAlert/.test(lb));
+  t('leaderboard white/yellow/red Fredoka', /background:#fff/.test(lbCss)
+    && /#ffe500/.test(lbCss) && /#c8102e/.test(lbCss) && /Fredoka/.test(lbCss));
+  t('featured games seeded for leaderboard', ['metro-rush','pen-fight-3d','penguin-knockout',
+    'seven-stones','lantern-dash','monsoon-circuit','kindred-elements'].every((id) => seed.includes(id)));
+  t('no dead duplicate invite modal', !fs.existsSync(path.join(root, 'client/src/modules/coplay/components/PlayWithFriendModal.jsx')));
+  t('hub join link/code entry', /hub-join-input/.test(hubSrc) && /parseInviteLink/.test(hubSrc));
   console.log(`coplay_modes_detail: ${p} passed, ${f} failed`);
   process.exit(f ? 1 : 0);
 })();

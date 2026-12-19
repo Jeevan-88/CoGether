@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link2, Check, Mic, MicOff, Video, VideoOff, MonitorUp, AlertTriangle, RotateCw, RefreshCw, UserPlus, Users } from 'lucide-react';
+import { Link2, Check, Mic, MicOff, Video, VideoOff, AlertTriangle, RotateCw, RefreshCw, UserPlus, Users } from 'lucide-react';
 import './RoomBar.css';
 
 /**
@@ -17,16 +17,10 @@ export default function RoomBar({
   participants = [],
   connected = false,
   connectionState = 'DISCONNECTED',
-  micEnabled = false,
-  cameraEnabled = false,
-  isScreenSharing = false,
   mediaError = null,
   mediaState = 'idle',
   remoteStreams = {},
   cameraOverlayVisible = true,
-  onToggleMic,
-  onToggleCamera,
-  onToggleScreenShare,
   onRetryMedia,
   playMode = 'together',
   onPlayModeChange,
@@ -58,7 +52,7 @@ export default function RoomBar({
     voiceStatus = 'Waiting for a friend';
     voiceTone = 'is-waiting';
   } else if (connectionState === 'CONNECTED') {
-    voiceStatus = micEnabled ? 'Voice connected' : 'Connected — muted';
+    voiceStatus = 'Connected';
     voiceTone = 'is-live';
   } else if (connectionState === 'FAILED') {
     voiceStatus = 'Voice failed — toggle mic to retry';
@@ -163,43 +157,6 @@ export default function RoomBar({
           ))}
         </div>
 
-        <div className="room-bar-controls">
-          <button
-            type="button"
-            className={`room-bar-toggle ${micEnabled ? 'is-on' : ''}`}
-            data-testid="toggle-mic"
-            onClick={onToggleMic}
-            aria-pressed={micEnabled}
-            title={micEnabled ? 'Mute microphone' : 'Enable microphone'}
-          >
-            {micEnabled ? <Mic size={13} /> : <MicOff size={13} />}
-            <span>{micEnabled ? 'Mic on' : 'Mic'}</span>
-          </button>
-          <button
-            type="button"
-            className={`room-bar-toggle ${cameraEnabled ? 'is-on' : ''}`}
-            data-testid="toggle-camera"
-            onClick={onToggleCamera}
-            aria-pressed={cameraEnabled}
-            title={cameraEnabled ? 'Turn camera off' : 'Enable camera'}
-          >
-            {cameraEnabled ? <Video size={13} /> : <VideoOff size={13} />}
-            <span>{cameraEnabled ? 'Cam on' : 'Cam'}</span>
-          </button>
-          {onToggleScreenShare && (
-            <button
-              type="button"
-              className={`room-bar-toggle ${isScreenSharing ? 'is-on' : ''}`}
-              data-testid="toggle-screen-share"
-              onClick={onToggleScreenShare}
-              aria-pressed={isScreenSharing}
-              title={isScreenSharing ? 'Stop sharing screen' : 'Share your screen'}
-            >
-              <MonitorUp size={13} />
-              <span>{isScreenSharing ? 'Sharing' : 'Share'}</span>
-            </button>
-          )}
-        </div>
       </div>
 
       <div className={`room-bar-status ${voiceTone}`} data-testid="voice-status" role="status">

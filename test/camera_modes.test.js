@@ -100,8 +100,8 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
   check('no names drawn in merge/studio',
     !compositor.includes('fillText') && !stage.includes('merged-scene-tag')
     && !stage.includes('btn-opt-pill'));
-  check('merge oval cutout + studio transparency in compositor',
-    compositor.includes('ovalClip') && compositor.includes('ctx.ellipse')
+  check('merge has NO oval outline; studio transparency in compositor',
+    compositor.includes('ovalClip: options.ovalClip !== undefined ? options.ovalClip : false')
     && compositor.includes('options.transparent'));
   check('studio sync toggle + broadcast hook',
     overlay.includes('Sync positions') && overlay.includes('onStudioSync')

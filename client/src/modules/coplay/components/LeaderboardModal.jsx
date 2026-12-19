@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { Trophy, X, Calendar, Flame, ShieldAlert, Award, Loader2, Clock } from 'lucide-react';
+import { Trophy, X, Calendar, Flame, Award, Loader2, Clock } from 'lucide-react';
+import { loadSoloProgress } from '../roomInvite.js';
 import { API_URL } from '../../../config/api.js';
 import './LeaderboardModal.css';
 
 const API_BASE = API_URL;
 
-export default function LeaderboardModal({ game, onClose }) {
+export default function LeaderboardModal({ game, onClose, currentScore = 0 }) {
   const [period, setPeriod] = useState('all_time');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [data, setData] = useState({ entries: [] });
+  const [isLocal, setIsLocal] = useState(false);
 
   useEffect(() => {
     if (!game?.id) return;
     let isMounted = true;
     setLoading(true);
-    setError(null);
 
     fetch(`${API_BASE}/api/v1/coplay/leaderboards/${game.id}?period=${period}`)
       .then((res) => {
@@ -28,17 +28,25 @@ export default function LeaderboardModal({ game, onClose }) {
           setLoading(false);
         }
       })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err.message || 'Failed to load leaderboard');
-          setLoading(false);
-        }
+      .catch(() => {
+        if (!isMounted) return;
+        // Honest on-device fallback (never a raw HTTP error): show
+        // this player's saved best for the game.
+        const progress = loadSoloProgress(window.localStorage, game.id);
+        const best = Math.max(progress.best || 0, Number(currentScore) || 0);
+        setIsLocal(true);
+        setData({ entries: best > 0 ? [{
+          rank: 1, score: best, displayName: 'You (this device)',
+          username: 'you', avatarUrl: null,
+          createdAt: progress.updatedAt || new Date().toISOString(),
+        }] : [] });
+        setLoading(false);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [game?.id, period]);
+  }, [game?.id, period, currentScore]);
 
   const formatDate = (dateStr) => {
     try {
@@ -63,7 +71,7 @@ export default function LeaderboardModal({ game, onClose }) {
             </div>
             <div>
               <h2 className="leaderboard-game-title">{game?.title || 'Game'} Leaderboard</h2>
-              <span className="leaderboard-subtitle">Verified Hall of Fame</span>
+              <span className="leaderboard-subtitle">{isLocal ? 'Your best on this device' : 'Top scores'}</span>
             </div>
           </div>
 
@@ -106,22 +114,16 @@ export default function LeaderboardModal({ game, onClose }) {
             </div>
           )}
 
-          {error && !loading && (
-            <div className="leaderboard-error">
-              <ShieldAlert size={28} />
-              <span>{error}</span>
-            </div>
-          )}
 
-          {!loading && !error && data.entries.length === 0 && (
+          {!loading && data.entries.length === 0 && (
             <div className="leaderboard-empty">
               <Award size={36} className="empty-trophy" />
-              <p className="empty-title">NO HIGH SCORES RECORDED YET</p>
-              <p className="empty-desc">Be the first player to challenge a friend and set a record!</p>
+              <p className="empty-title">No scores yet</p>
+              <p className="empty-desc">Play a round and your best score lands here.</p>
             </div>
           )}
 
-          {!loading && !error && data.entries.length > 0 && (
+          {!loading && data.entries.length > 0 && (
             <div className="leaderboard-list">
               {data.entries.map((entry) => {
                 const isTop1 = entry.rank === 1;
@@ -155,12 +157,7 @@ export default function LeaderboardModal({ game, onClose }) {
                         <span className="score-number">{entry.score.toLocaleString()}</span>
                         <span className="score-pts">PTS</span>
                       </div>
-                      <div className="verification-badge-row">
-                        <span className="badge-range-bound" title="Client-reported score validated by range and schema">
-                          RANGE BOUND
-                        </span>
-                        <span className="score-date">{formatDate(entry.createdAt)}</span>
-                      </div>
+                      <span className="score-date">{formatDate(entry.createdAt)}</span>
                     </div>
                   </div>
                 );

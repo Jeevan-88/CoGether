@@ -13,7 +13,6 @@ import { buildInviteLink, parsePlayMode, seedFromRoom, rotateRoomCode, loadSoloP
 import ChallengeModal from './ChallengeModal.jsx';
 import LeaderboardModal from './LeaderboardModal.jsx';
 import DraggableCameraOverlay from './DraggableCameraOverlay.jsx';
-import PlayWithFriendModal from './PlayWithFriendModal.jsx';
 import FriendsModal from '../../social/FriendsModal.jsx';
 import ProfileModal from '../../auth/ProfileModal.jsx';
 import { useSocial } from '../../../core/SocialContext.jsx';
@@ -74,7 +73,6 @@ export default function GameShell({
   const [launchError, setLaunchError] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [videoLayoutMode, setVideoLayoutMode] = useState('COMBINED'); // 'COMBINED' | 'SEPARATE'
   // Camera/mic UI state mirrors useWebRTC (single source of truth).
   // Solo mode does not auto-start media: the overlay shows a
   // "Turn on camera" affordance and one click acquires the stream.
@@ -89,7 +87,6 @@ export default function GameShell({
     webrtc.toggleCamera?.();
   };
   const [showChallengeModal, setShowChallengeModal] = useState(false);
-  const [showPlayWithFriendModal, setShowPlayWithFriendModal] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const { user, profile, accessToken } = useAuth();
@@ -525,24 +522,15 @@ export default function GameShell({
 
   return (
     <div className={`game-shell-root fade-in ${isFullscreen ? 'is-fullscreen' : ''} play-${playMode}`} ref={containerRef} data-play-mode={playMode}>
-      {/* ── Top Game Header Bar (Matches Reference Design: Back to Overview | Afterhours | Solo | Invite friend) ── */}
+      {/* Header: back + title only — every control lives in one place below. */}
       <GameHeader
         game={normalizedGame}
         mode={isSolo ? 'SINGLE_PLAYER' : activeMode}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={handleToggleFullscreen}
         onClose={onClose}
-        roomId={roomId}
-        onOpenChallenge={() => { if (isSolo) handlePlayModeChange('together'); setShowPlayWithFriendModal(true); }}
         hasActiveSession={!isSolo && activeMode === 'CHALLENGE'}
-        isCamActive={isCamActive}
-        isMicActive={isMicActive}
-        onToggleCamera={isSolo ? undefined : handleToggleCamera}
-        onToggleMic={isSolo ? undefined : handleToggleMic}
       />
 
-      {/* ── Persistent room bar: invite link, participants, cam/mic/
-          screen, voice status — always visible, never behind a tab ── */}
+      {/* Room bar: the one invite + mode switch. Cam/mic below chat. */}
       {isSolo ? (
         <div className="solo-mode-bar" data-testid="solo-bar">
           <span className="solo-progress">
@@ -573,16 +561,10 @@ export default function GameShell({
         participants={participants}
         connected={webrtc.connected}
         connectionState={webrtc.connectionState}
-        micEnabled={isMicActive}
-        cameraEnabled={isCamActive}
-        isScreenSharing={webrtc.isScreenSharing}
         mediaError={webrtc.mediaError}
         mediaState={webrtc.mediaState}
         remoteStreams={webrtc.remoteStreams}
         cameraOverlayVisible={isCameraOverlayVisible}
-        onToggleMic={handleToggleMic}
-        onToggleCamera={handleToggleCamera}
-        onToggleScreenShare={webrtc.toggleScreenShare}
         onRetryMedia={() => webrtc.startMedia?.({ video: true, audio: true })}
       />
       )}
@@ -600,8 +582,6 @@ export default function GameShell({
             countdown={countdown}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
-            onOpenChallenge={() => setShowPlayWithFriendModal(true)}
-            onOpenLeaderboard={() => setShowLeaderboardModal(true)}
             isSplitArena={!isSolo}
             currentUsername={currentUsername}
             localScore={localScore}
@@ -618,30 +598,17 @@ export default function GameShell({
         {!isFullscreen && !isSolo && (
           <div className="game-social-rail-container">
             <GameSocialRail
-              roomId={roomId}
-              inviteLink={inviteLink}
-              speaking={speaking}
               selfSocketId={webrtc.socketRef?.current?.id || null}
               currentUsername={currentUsername}
               userProfile={profile}
-              localStream={webrtc.localStream}
-              remoteStreams={webrtc.remoteStreams}
               micEnabled={isMicActive}
               cameraEnabled={isCamActive}
-              isScreenSharing={webrtc.isScreenSharing}
               connected={webrtc.connected}
-              connectionState={webrtc.connectionState}
-              peerConnectionStates={webrtc.peerConnectionStates}
               chatMessages={webrtc.chatMessages}
               onToggleMic={handleToggleMic}
               onToggleCamera={handleToggleCamera}
-              onToggleScreenShare={webrtc.toggleScreenShare}
               onSendMessage={webrtc.sendChatMessage}
               onLeaveSession={handleLeaveSession}
-              onOpenInviteFriend={() => setShowPlayWithFriendModal(true)}
-              onOpenDirectMessages={() => setIsSocialModalOpen(true)}
-              videoLayoutMode={videoLayoutMode}
-              onToggleVideoLayout={() => setVideoLayoutMode(prev => prev === 'COMBINED' ? 'SEPARATE' : 'COMBINED')}
             />
           </div>
         )}
@@ -661,8 +628,7 @@ export default function GameShell({
           mediaError={webrtc.mediaError}
           mediaState={webrtc.mediaState}
           onRequestCamera={handleToggleCamera}
-          onToggleMic={handleToggleMic}
-          onToggleCamera={handleToggleCamera}
+          externalControls
           onClose={() => {
             setIsCameraOverlayVisible(false);
             if (webrtc.cameraEnabled) webrtc.toggleCamera?.();
@@ -678,23 +644,6 @@ export default function GameShell({
           onClose={() => setShowChallengeModal(false)}
           onStartDuel={handleEnterDuelArena}
           connectedPeerCount={connectedPeerCount}
-        />
-      )}
-
-      {/* ── Play With Friend / Invite Modal ── */}
-      {showPlayWithFriendModal && (
-        <PlayWithFriendModal
-          game={normalizedGame}
-          onClose={() => setShowPlayWithFriendModal(false)}
-          onJoinRoom={(newRoomCode) => {
-            if (isSolo) setPlayMode('together');
-            setShowPlayWithFriendModal(false);
-            setRoomId(newRoomCode);
-            setActiveMode('CHALLENGE');
-            setIsLocalReady(false);
-          }}
-          currentRoomId={roomId}
-          connectedPeers={opponents}
         />
       )}
 

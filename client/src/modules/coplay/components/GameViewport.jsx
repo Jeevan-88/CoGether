@@ -31,8 +31,6 @@ export default function GameViewport({
   countdown = null,
   isFullscreen = false,
   onToggleFullscreen,
-  onOpenChallenge,
-  onOpenLeaderboard,
   resultOverlay = null,
   isSplitArena = false,
   currentUsername = 'You',

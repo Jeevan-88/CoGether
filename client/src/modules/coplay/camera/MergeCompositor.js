@@ -26,7 +26,7 @@ export class MergeCompositor {
       // merge: oval-clipped cutouts in a scene. studio: transparent,
       // cutouts only, no box/background. Names are never drawn.
       transparent: Boolean(options.transparent),
-      ovalClip: options.ovalClip !== undefined ? options.ovalClip : !options.transparent,
+      ovalClip: options.ovalClip !== undefined ? options.ovalClip : false,
       ...options
     };
     // seatKey -> {x, y, scale} normalized centres (Studio drag / sync)
@@ -111,7 +111,7 @@ export class MergeCompositor {
 
   setTransparent(transparent) {
     this.options.transparent = Boolean(transparent);
-    this.options.ovalClip = !transparent;
+    this.options.ovalClip = false;
   }
 
   setCustomPositions(positions) {
