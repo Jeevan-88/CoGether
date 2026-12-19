@@ -1019,8 +1019,10 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const showSidebar = activeView === 'home';
-  const showTopNav = activeView === 'home';
+  // Sidebar + top nav stay mounted on Friends too: clicking Friends used
+  // to unmount both (home-only), leaving a bare page with no way back.
+  const showSidebar = activeView === 'home' || activeView === 'friends';
+  const showTopNav = activeView === 'home' || activeView === 'friends';
 
   return (
     <div className="coplay-gallery-root">
@@ -1277,7 +1279,15 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             VIEW D: FRIENDS PAGE
             ────────────────────────────────────────────────────────────────── */}
         {activeView === 'friends' && (
-          <div className="coplay-page-container">
+          <div className="coplay-page-container coplay-friends-page">
+            <button
+              type="button"
+              className="coplay-friends-back"
+              data-testid="friends-back"
+              onClick={() => { setActiveView('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            >
+              ← All games
+            </button>
             <h1 className="coplay-page-title">Friends</h1>
             <p className="coplay-page-sub">Add, invite and play together</p>
 

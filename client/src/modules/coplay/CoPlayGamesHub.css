@@ -2083,3 +2083,9 @@
 .coplay-join-form{display:flex;align-items:center;gap:8px;position:relative}
 .coplay-join-form input{border:2px solid #111;border-radius:999px;padding:9px 14px;font-family:Fredoka,system-ui,sans-serif;font-size:13px;width:190px;background:#fff;color:#111}
 .coplay-join-error{position:absolute;top:calc(100% + 6px);right:0;background:#fff;border:2px solid #e3262e;color:#c8102e;border-radius:12px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap;z-index:20}
+
+/* Friends panel: clean page beside collapsible sidebar, back always visible */
+.coplay-friends-page{width:100%;max-width:1120px;padding-left:190px}
+.coplay-friends-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:22px;padding:9px 18px;border:3px solid #111;border-radius:999px;background:#fff;color:#111;font-family:'Fredoka','Outfit',system-ui,sans-serif;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #111;transition:transform .15s,background .15s}
+.coplay-friends-back:hover{background:#ffe500;transform:translateY(-2px)}
+@media(max-width:640px){.coplay-friends-page{padding-left:20px;padding-top:76px}}
