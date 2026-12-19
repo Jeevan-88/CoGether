@@ -2027,22 +2027,46 @@
 .coplay-shelf{padding-left:clamp(76px,7vw,96px)}
 @media(max-width:640px){.coplay-shelf{padding-left:18px;padding-top:76px}.coplay-sidebar-toggle{top:74px}}
 
-/* ── CoPlay googly wordmark: soft rounded text + plastic eyes on the "o" ── */
+/* ── CoPlay googly wordmark: thick playful text, realistic plastic
+   googly craft eyes centered BELOW the word (photo-style CSS dome) ── */
 .coplay-shelf-head{text-align:center}
-.coplay-shelf-head h1.coplay-googly-title{display:inline-block;margin:.28em 0 0;font-family:'Fredoka','Outfit',system-ui,sans-serif;font-size:clamp(56px,8.5vw,96px);font-weight:600;letter-spacing:-.01em;line-height:1;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
-.coplay-googly-red{color:#e3262e}
-.coplay-googly-black{color:#1d1d1f}
-.coplay-googly-o{position:relative;color:#e3262e}
-.coplay-googly-eyes{position:absolute;left:50%;bottom:.82em;transform:translateX(-50%) rotate(-4deg);display:flex;gap:.015em;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.8,.64,1)}
-.coplay-googly-title:hover .coplay-googly-eyes{transform:translateX(-50%) rotate(-4deg) scale(1.13)}
-.coplay-googly-title.is-excited .coplay-googly-eyes{transform:translateX(-50%) rotate(3deg) scale(1.3)}
-.coplay-googly-eye{position:relative;display:block;width:.5em;height:.5em;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 34% 27%,#ffffff 0%,#ffffff 42%,#f4f4f7 68%,#dcdce2 90%,#c6c6cf 100%);border:.012em solid rgba(20,20,30,.14);box-shadow:inset -.035em -.055em .07em rgba(30,30,50,.20),inset .03em .04em .05em rgba(255,255,255,.95),0 .045em .075em rgba(20,20,30,.30);transition:transform .09s ease-in}
-.coplay-googly-eye.eye-1{margin-top:.035em;transform:rotate(5deg)}
-.coplay-googly-title.is-blinking .coplay-googly-eye{transform:scaleY(.07)}
-.coplay-googly-title.is-blinking .coplay-googly-eye.eye-1{transform:rotate(5deg) scaleY(.07)}
-/* glossy plastic dome highlight above the pupil */
-.coplay-googly-eye::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse 46% 30% at 33% 20%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.35) 55%,rgba(255,255,255,0) 78%);pointer-events:none}
-.coplay-googly-pupil{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 38% 32%,#4a4a52 0%,#17171c 46%,#000 78%);box-shadow:inset -.02em -.03em .04em rgba(0,0,0,.65),0 .012em .025em rgba(0,0,0,.35);will-change:transform}
-.coplay-googly-pupil::after{content:'';position:absolute;left:20%;top:14%;width:30%;height:30%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 60%,rgba(255,255,255,0) 100%)}
+.coplay-shelf-head h1.coplay-googly-title{display:flex;flex-direction:column;align-items:center;margin:.1em auto 0;font-family:'Fredoka','Outfit',system-ui,sans-serif;font-size:clamp(64px,9.5vw,112px);font-weight:700;letter-spacing:-.015em;line-height:.95;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;width:fit-content}
+.coplay-googly-word{display:flex;align-items:baseline}
+.coplay-googly-letter{display:inline-block;will-change:transform;text-shadow:0 .035em 0 rgba(0,0,0,.08)}
+.coplay-googly-letter.red{color:#e3262e}
+.coplay-googly-letter.black{color:#1d1d1f}
+/* eyes row: exactly centered under the word */
+.coplay-googly-eyes{display:flex;gap:14px;justify-content:center;margin-top:10px;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.8,.64,1)}
+.coplay-googly-title:hover .coplay-googly-eyes{transform:scale(1.06)}
+.coplay-googly-title.is-excited .coplay-googly-eyes{transform:scale(1.16) rotate(-2deg)}
+/* one craft eye: white plastic base disc + clear dome over loose pupil */
+.coplay-googly-eye{position:relative;display:block;width:clamp(72px,9vw,104px);height:clamp(72px,9vw,104px);border-radius:50%;
+ background:radial-gradient(circle at 38% 30%,#ffffff 0%,#fdfdfe 45%,#eef0f4 72%,#d7dae1 92%,#bcc0ca 100%);
+ box-shadow:0 10px 18px rgba(25,28,45,.28),0 3px 6px rgba(25,28,45,.22),inset 0 -8px 14px rgba(90,100,130,.28),inset 0 6px 10px rgba(255,255,255,.95);
+ transition:transform .09s ease-in}
+.coplay-googly-eye.eye-1{transform:rotate(4deg)}
+.coplay-googly-title.is-blinking .coplay-googly-eye{transform:scaleY(.08)}
+.coplay-googly-title.is-blinking .coplay-googly-eye.eye-1{transform:rotate(4deg) scaleY(.08)}
+/* inner cavity shading the pupil sits in */
+.coplay-googly-cavity{position:absolute;inset:7%;border-radius:50%;
+ background:radial-gradient(circle at 50% 42%,rgba(255,255,255,0) 52%,rgba(120,130,155,.20) 82%,rgba(70,80,105,.42) 100%);
+ box-shadow:inset 0 10px 18px rgba(80,90,120,.35),inset 0 -6px 10px rgba(255,255,255,.75)}
+/* big loose black pupil disc ~55% */
+.coplay-googly-pupil{position:absolute;left:50%;top:50%;width:55%;height:55%;border-radius:50%;transform:translate(-50%,-50%);
+ background:radial-gradient(circle at 36% 30%,#55565e 0%,#232329 38%,#060607 72%,#000 100%);
+ box-shadow:0 4px 8px rgba(0,0,0,.45),inset 0 -6px 10px rgba(0,0,0,.8),inset 3px 5px 8px rgba(255,255,255,.18);
+ will-change:transform;overflow:hidden}
+/* crescent window reflection on pupil */
+.coplay-googly-pupil-shine{position:absolute;left:8%;top:6%;width:52%;height:62%;border-radius:50%;transform:rotate(-18deg);
+ background:linear-gradient(115deg,rgba(255,255,255,.85) 0%,rgba(255,255,255,.28) 42%,rgba(255,255,255,0) 68%)}
+/* clear plastic dome: specular streaks over everything */
+.coplay-googly-dome{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:
+  radial-gradient(ellipse 42% 26% at 30% 16%,rgba(255,255,255,.98) 0%,rgba(255,255,255,.45) 52%,rgba(255,255,255,0) 76%),
+  radial-gradient(ellipse 30% 46% at 82% 34%,rgba(255,255,255,.55) 0%,rgba(255,255,255,.14) 55%,rgba(255,255,255,0) 78%),
+  radial-gradient(ellipse 64% 20% at 50% 96%,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 70%)}
+/* molded rim ring of the plastic base */
+.coplay-googly-rim{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ box-shadow:inset 0 0 0 3px rgba(255,255,255,.85),inset 0 0 0 5px rgba(150,158,175,.35),inset 0 -12px 16px rgba(90,100,130,.30)}
 .coplay-shelf-head p{text-align:center}
 @media(prefers-reduced-motion:reduce){.coplay-googly-eyes,.coplay-googly-eye{transition:none}}
