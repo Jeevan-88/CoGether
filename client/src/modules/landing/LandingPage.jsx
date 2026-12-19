@@ -128,8 +128,29 @@ function AutomaticDiagonal3DRubiksCube() {
   );
 }
 
-export default function LandingPage({ onStartWatchParty, onStartGames, onStartMergedCam, onOpenPricing, onOpenGamesHub, onOpenCinemaHub, onNavigate }) {
-  const { profile } = useAuth();
+export default function LandingPage({ onStartWatchParty, onStartGames, onStartMergedCam, onOpenPricing, onOpenGamesHub, onOpenCinemaHub, onNavigate, onOpenAuth, onOpenSignup }) {
+  const { profile, user, startGuestSession } = useAuth();
+  const [guestNote, setGuestNote] = useState('');
+  const [guestLoading, setGuestLoading] = useState(false);
+  const handleHeroGuest = async () => {
+    if (guestLoading) return;
+    setGuestLoading(true);
+    try {
+      const res = await startGuestSession?.('Guest');
+      if (res?.localPreview) {
+        setGuestNote('Sign-in service unreachable — local guest preview started (no account).');
+        setTimeout(() => { if (onOpenGamesHub) onOpenGamesHub(); }, 1200);
+      } else if (res?.success) {
+        if (onOpenGamesHub) onOpenGamesHub();
+      } else {
+        setGuestNote(res?.message || 'Guest preview unavailable right now — please sign up or log in.');
+      }
+    } catch (_e) {
+      setGuestNote('Guest preview unavailable right now — please sign up or log in.');
+    } finally {
+      setGuestLoading(false);
+    }
+  };
   const [roomCode, setRoomCode] = useState('');
   const [username, setUsername] = useState(profile?.displayName || profile?.username || '');
   const [isMuted, setIsMuted] = useState(true);
@@ -532,6 +553,41 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
             >
               WATCH • PLAY • SHOP • STUDY WITH YOUR INNER CIRCLE
             </p>
+            {!user && (
+              <div className="hero-auth-cta-row">
+                <button
+                  type="button"
+                  className="hero-cta-signup"
+                  onClick={() => (onOpenSignup ? onOpenSignup() : onNavigate && onNavigate('/signup'))}
+                  data-testid="hero-signup-btn"
+                >
+                  Sign Up Free
+                </button>
+                <button
+                  type="button"
+                  className="hero-cta-login"
+                  onClick={() => (onOpenAuth ? onOpenAuth() : onNavigate && onNavigate('/login'))}
+                  data-testid="hero-login-btn"
+                >
+                  Log In
+                </button>
+                <button
+                  type="button"
+                  className="hero-cta-guest"
+                  onClick={handleHeroGuest}
+                  disabled={guestLoading}
+                  data-testid="hero-guest-btn"
+                >
+                  {guestLoading ? 'Starting…' : 'Explore as Guest'}
+                </button>
+              </div>
+            )}
+            {guestNote && (
+              <p className="hero-guest-note" role="status" data-testid="hero-guest-note">{guestNote}</p>
+            )}
+            {user?.isLocalPreview && (
+              <p className="hero-guest-note" role="status">Guest (offline preview) — no account; sign in once the service is back.</p>
+            )}
 
             {/* HORIZONTAL & VERTICAL CROSS LASER BEAMS + CENTER STARBURST FLARE */}
             {isBurstActive && (

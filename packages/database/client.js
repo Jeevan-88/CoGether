@@ -23,6 +23,8 @@ class DatabaseClient {
       verification_tokens: new Map(),
       sessions: new Map(),
       guest_sessions: new Map(),
+      email_otps: new Map(),
+      login_challenges: new Map(),
       costudy_progress: new Map(),
       telemetry_events: []
     };
@@ -126,6 +128,116 @@ class DatabaseClient {
     const cleanSql = text.trim();
     logger.debug('[Simulated DB] query execution', { sql: cleanSql.slice(0, 80), params });
 
+
+    // ── EMAIL OTPS + LOGIN CHALLENGES (dev simulation only) ──
+    // Without these, request-otp "succeeded" but stored nothing and
+    // verify-otp could never find a code in local dev.
+    if (cleanSql.includes('identity.email_otps')) {
+      const otps = this._simulatedTables.email_otps;
+      if (cleanSql.startsWith('INSERT INTO identity.email_otps')) {
+        const cols = (cleanSql.match(/\(([^)]+)\)\s*VALUES/i)?.[1] || '')
+          .split(',').map((c) => c.trim());
+        const record = { id: crypto.randomUUID(), consumed_at: null, attempt_count: 0, created_at: new Date() };
+        // VALUES may mix literals ('login', 0, NOW()+interval) with $n params;
+        // only $n tokens consume a param, in order.
+        const valuesClause = cleanSql.slice(cleanSql.search(/VALUES/i));
+        const tokens = [];
+        let depth = 0; let cur = '';
+        for (const ch of valuesClause.slice(valuesClause.indexOf('(') + 1)) {
+          if (ch === '(') depth++;
+          if (ch === ')') { if (depth === 0) break; depth--; }
+          if (ch === ',' && depth === 0) { tokens.push(cur.trim()); cur = ''; continue; }
+          cur += ch;
+        }
+        if (cur.trim()) tokens.push(cur.trim());
+        cols.forEach((col, i) => {
+          const tok = tokens[i] || '';
+          const m = tok.match(/^\$(\d+)$/);
+          if (col === 'expires_at') {
+            const ttlParam = tok.match(/\$(\d+)/);
+            record.expires_at = new Date(Date.now() + Number(ttlParam ? params[Number(ttlParam[1]) - 1] : 600) * 1000);
+          } else if (m) {
+            record[col] = params[Number(m[1]) - 1];
+          } else if (/^'.*'$/.test(tok)) {
+            record[col] = tok.slice(1, -1);
+          } else if (/^\d+$/.test(tok)) {
+            record[col] = Number(tok);
+          }
+        });
+        otps.set(record.id, record);
+        return { rows: [record], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const email = String(params[0] || '').toLowerCase();
+        let rows = Array.from(otps.values())
+          .filter((o) => (o.email_normalized || '').toLowerCase() === email && !o.consumed_at)
+          .sort((a, b) => b.created_at - a.created_at);
+        if (cleanSql.includes('created_at >')) {
+          const secs = Number(params[1] || 60);
+          rows = rows.filter((o) => Date.now() - o.created_at.getTime() < secs * 1000);
+        } else if (cleanSql.includes('purpose = $2')) {
+          rows = rows.filter((o) => o.purpose === params[1]);
+        }
+        return { rows: rows.slice(0, 1), rowCount: rows.length ? 1 : 0 };
+      }
+      if (cleanSql.startsWith('UPDATE identity.email_otps')) {
+        let n = 0;
+        for (const o of otps.values()) {
+          if (cleanSql.includes('attempt_count = $1')) {
+            if (o.id === params[1]) { o.attempt_count = params[0]; n++; }
+          } else if (cleanSql.includes('WHERE id = $1')) {
+            if (o.id === params[0]) { o.consumed_at = new Date(); n++; }
+          } else if (!o.consumed_at && (o.email_normalized || '').toLowerCase() === String(params[0] || '').toLowerCase()) {
+            if (cleanSql.includes('purpose = $2') && o.purpose !== params[1]) continue;
+            if (cleanSql.includes("purpose = 'login'") && o.purpose !== 'login') continue;
+            if (cleanSql.includes('id != $2') && o.id === params[1]) continue;
+            o.consumed_at = new Date(); n++;
+          }
+        }
+        return { rows: [], rowCount: n };
+      }
+      if (cleanSql.startsWith('DELETE FROM identity.email_otps')) {
+        let n = 0;
+        for (const [id, o] of otps) {
+          if (o.id === params[0] || ((o.email_normalized || '').toLowerCase() === String(params[0] || '').toLowerCase() && o.otp_hash === params[1])) {
+            otps.delete(id); n++;
+          }
+        }
+        return { rows: [], rowCount: n };
+      }
+    }
+    if (cleanSql.includes('identity.login_challenges')) {
+      const chs = this._simulatedTables.login_challenges;
+      if (cleanSql.startsWith('INSERT INTO identity.login_challenges')) {
+        const record = {
+          id: crypto.randomUUID(), challenge_token: params[0], user_id: params[1],
+          email_normalized: params[2], otp_id: params[3],
+          expires_at: new Date(Date.now() + Number(params[4] || 600) * 1000),
+          consumed_at: null, created_at: new Date()
+        };
+        chs.set(record.id, record);
+        return { rows: [record], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const row = Array.from(chs.values()).find((c) => c.challenge_token === params[0]);
+        return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      }
+      if (cleanSql.startsWith('UPDATE identity.login_challenges')) {
+        let n = 0;
+        for (const c of chs.values()) {
+          if (cleanSql.includes('otp_id = $1')) { if (c.id === params[1]) { c.otp_id = params[0]; n++; } }
+          else if (cleanSql.includes('WHERE id = $1')) { if (c.id === params[0]) { c.consumed_at = new Date(); n++; } }
+          else if (!c.consumed_at && (c.user_id === params[0] || (c.email_normalized || '').toLowerCase() === String(params[1] || '').toLowerCase())) { c.consumed_at = new Date(); n++; }
+        }
+        return { rows: [], rowCount: n };
+      }
+      if (cleanSql.startsWith('DELETE FROM identity.login_challenges')) {
+        let n = 0;
+        for (const [id, c] of chs) if (c.challenge_token === params[0]) { chs.delete(id); n++; }
+        return { rows: [], rowCount: n };
+      }
+    }
+
     // ── USERS TABLE ──
     if (cleanSql.includes('identity.users')) {
       // 1. SELECT by email or id
@@ -147,21 +259,40 @@ class DatabaseClient {
           );
           if (emailRow) user = this._simulatedTables.users.get(emailRow.user_id);
         }
-        return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+        if (user) {
+          const prof = this._simulatedTables.profiles.get(user.id);
+          return { rows: [{ ...user, user_id: user.id, first_name: prof?.first_name || null }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
       }
-      if (cleanSql.startsWith('SELECT') && cleanSql.includes('WHERE id = $1')) {
+      if (cleanSql.startsWith('SELECT') && (cleanSql.includes('WHERE u.id = $1') || cleanSql.includes('WHERE id = $1'))) {
         const userId = params[0];
         const user = this._simulatedTables.users.get(userId);
-        return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+        if (user) {
+          const prof = this._simulatedTables.profiles.get(userId);
+          return { rows: [{ ...user, user_id: user.id, first_name: prof?.first_name || null }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
       }
 
-      // 2. INSERT user
+      // 2. INSERT user (column-aware: callers pass params in different orders)
       if (cleanSql.startsWith('INSERT INTO identity.users')) {
-        const email = String(params[0] || '').toLowerCase();
-        const name = params[1];
-        const displayName = params[2];
-        const passwordHash = params[3];
-        const role = params[4] || 'USER';
+        const cols = (cleanSql.match(/\(([^)]+)\)\s*VALUES/i)?.[1] || '')
+          .split(',').map((c) => c.trim());
+        const byCol = {};
+        let pi = 0;
+        for (const col of cols) {
+          // Literal values in VALUES (e.g. 'active', TRUE, NOW()) consume no param;
+          // approximate by only consuming params for known parameterised columns.
+          if (['email', 'name', 'display_name', 'password_hash', 'role', 'username'].includes(col)) {
+            byCol[col] = params[pi++];
+          }
+        }
+        const email = String(byCol.email || params.find((x) => typeof x === 'string' && x.includes('@')) || '').toLowerCase();
+        const name = byCol.name || byCol.display_name || null;
+        const displayName = byCol.display_name || byCol.name || null;
+        const passwordHash = byCol.password_hash || null;
+        const role = byCol.role || 'USER';
 
         const record = {
           id: crypto.randomUUID(),
@@ -169,7 +300,7 @@ class DatabaseClient {
           name,
           display_name: displayName,
           password_hash: passwordHash,
-          is_verified: false,
+          is_verified: cleanSql.includes('is_verified') && /TRUE/i.test(cleanSql),
           onboarding_completed: false,
           onboarding_interest: null,
           role,
@@ -282,11 +413,15 @@ class DatabaseClient {
     // ── PROFILES TABLE ──
     if (cleanSql.includes('identity.profiles')) {
       if (cleanSql.startsWith('INSERT INTO identity.profiles')) {
-        const userId = params[0];
-        const username = params[1];
-        const displayName = params[2];
-        const avatarUrl = params[3] || null;
-        const primaryInterest = params[4] || null;
+        const cols = (cleanSql.match(/\(([^)]+)\)\s*VALUES/i)?.[1] || '')
+          .split(',').map((c) => c.trim());
+        const byCol = {};
+        cols.forEach((col, i) => { if (i < params.length) byCol[col] = params[i]; });
+        const userId = byCol.user_id || params[0];
+        const username = byCol.username || params[1];
+        const displayName = byCol.display_name || params[2];
+        const avatarUrl = byCol.avatar_url || null;
+        const primaryInterest = byCol.primary_interest || null;
         const existing = this._simulatedTables.profiles.get(userId);
         const record = existing
           ? {
@@ -302,7 +437,11 @@ class DatabaseClient {
               username,
               display_name: displayName,
               avatar_url: avatarUrl,
-              bio: null,
+              first_name: byCol.first_name || null,
+              last_name: byCol.last_name || null,
+              username_normalized: byCol.username_normalized || String(username || '').toLowerCase(),
+              avatar_config: byCol.avatar_config ? (typeof byCol.avatar_config === 'string' ? JSON.parse(byCol.avatar_config) : byCol.avatar_config) : null,
+              bio: byCol.bio || null,
               avatar_config_json: { seed: username || userId },
               primary_interest: primaryInterest,
               updated_at: new Date()
@@ -312,7 +451,7 @@ class DatabaseClient {
       }
       if (cleanSql.startsWith('SELECT')) {
         const userId = params[0];
-        if (cleanSql.includes('username = $1')) {
+        if (cleanSql.includes('username_normalized = $1') || cleanSql.includes('username = $1')) {
           const uname = String(params[0] || '').toLowerCase();
           const hit = Array.from(this._simulatedTables.profiles.values()).find(
             (p) => (p.username || '').toLowerCase() === uname && p.user_id !== params[1]
@@ -325,13 +464,15 @@ class DatabaseClient {
       if (cleanSql.startsWith('UPDATE identity.profiles')) {
         const userId = params[params.length - 1];
         const existing = this._simulatedTables.profiles.get(userId) || { user_id: userId };
-        if (params[0]) existing.username = params[0];
-        if (params[1]) existing.display_name = params[1];
-        if (params[2] !== undefined && params[2] !== null) existing.avatar_url = params[2];
-        if (params[3] !== undefined && params[3] !== null) {
-          existing.avatar_config_json = typeof params[3] === 'string' ? JSON.parse(params[3]) : params[3];
+        // Column-aware: SET col = $n assignments (profileService sends 8 fields + user_id)
+        const setClause = cleanSql.split(/WHERE/i)[0];
+        for (const m of setClause.matchAll(/(\w+)\s*=\s*\$(\d+)/g)) {
+          const col = m[1]; const val = params[Number(m[2]) - 1];
+          if (val === undefined) continue;
+          existing[col] = col === 'avatar_config' && typeof val === 'string'
+            ? JSON.parse(val)
+            : val;
         }
-        if (params[4] !== undefined && params[4] !== null) existing.primary_interest = params[4];
         existing.updated_at = new Date();
         this._simulatedTables.profiles.set(userId, existing);
         return { rows: [existing], rowCount: 1 };

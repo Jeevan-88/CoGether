@@ -31,8 +31,58 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  z-index: 10;
-  margin-top: 75vh;
+  z-index: 260;
+  /* Sit just below the centred hero logo so the tagline + CTAs are
+     visible on first paint instead of below the fold / obscured. */
+  margin-top: calc(50vh + 150px);
+}
+
+.hero-auth-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 26px;
+  padding: 0 16px;
+}
+.hero-cta-signup,
+.hero-cta-login,
+.hero-cta-guest {
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  padding: 13px 28px;
+  border-radius: 30px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.hero-cta-signup {
+  color: #ffffff;
+  background: #10b981;
+  border: 2px solid #10b981;
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.45);
+}
+.hero-cta-signup:hover { background: #059669; border-color: #059669; transform: translateY(-1px); }
+.hero-cta-login {
+  color: #ffffff;
+  background: transparent;
+  border: 2px solid #ffffff;
+}
+.hero-cta-login:hover { background: #ffffff; color: #000000; }
+.hero-cta-guest {
+  color: #000000;
+  background: #f5e9d6;
+  border: 2px solid #f5e9d6;
+}
+.hero-cta-guest:hover { background: #ffffff; border-color: #ffffff; }
+.hero-cta-guest:disabled { opacity: 0.6; cursor: wait; }
+.hero-guest-note {
+  color: #f5e9d6;
+  font-size: 13px;
+  margin: 14px 16px 0;
+  text-align: center;
 }
 
 /* Clean 18px uppercase white Gen-Z tagline */

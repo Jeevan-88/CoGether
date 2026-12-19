@@ -495,6 +495,16 @@ function MainApp() {
           onOpenGamesHub={() => handleSelectCogetherService('coplay')}
           onNavigate={handleNavigate}
           onOpenCinemaHub={() => handleSelectCogetherService('cowatch')}
+          onOpenAuth={() => {
+            setAuthModalMode('signin');
+            setShowAuth(true);
+            handleNavigate('/login');
+          }}
+          onOpenSignup={() => {
+            setAuthModalMode('signup');
+            setShowAuth(true);
+            handleNavigate('/signup');
+          }}
         />
       </div>
     );

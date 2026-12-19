@@ -90,6 +90,14 @@ export default function AuthModal({
         return;
       }
       const res = await startGuestSession('Guest');
+      if (res && res.success && res.localPreview) {
+        setInfo(res.message || 'Started a local guest preview (no account created).');
+        setTimeout(() => {
+          if (onLoginSuccess) onLoginSuccess(res);
+          if (onClose) onClose();
+        }, 1400);
+        return;
+      }
       if (res && res.success && res.token) {
         if (onLoginSuccess) onLoginSuccess(res);
         if (onClose) onClose();
@@ -170,6 +178,7 @@ export default function AuthModal({
     apple: false,
     telegram: false
   });
+  const [providersUnavailable, setProvidersUnavailable] = useState(false);
 
   // Async & feedback states
   const [loading, setLoading] = useState(false);
@@ -191,7 +200,10 @@ export default function AuthModal({
   useEffect(() => {
     if (isOpen && fetchAuthProviders) {
       fetchAuthProviders().then((prov) => {
-        if (prov) setSocialProviders(prov);
+        if (prov) {
+          setSocialProviders(prov);
+          setProvidersUnavailable(Boolean(prov.unavailable));
+        }
       });
     }
   }, [isOpen, fetchAuthProviders]);
@@ -587,7 +599,7 @@ export default function AuthModal({
   };
 
   // ── EMAIL & ARGON2ID PASSWORD SIGN IN ──
-  const handlePasswordSignIn = async (e) => {
+  const handlePasswordSignIn = async (e, useOtpChallenge = false) => {
     e.preventDefault();
     setError('');
     setInfo('');
@@ -603,7 +615,9 @@ export default function AuthModal({
     }
 
     setLoading(true);
-    const result = await loginWithPassword(cleanEmail, signInPassword);
+    const result = await loginWithPassword(cleanEmail, signInPassword, false, {
+      requireOtpChallenge: useOtpChallenge
+    });
     setLoading(false);
 
     if (!result.success) {
@@ -857,9 +871,6 @@ export default function AuthModal({
 
     navigateToStep(7);
   };
-
-  const hasConfiguredSocial =
-    socialProviders.google || socialProviders.apple || socialProviders.telegram;
 
   const handleServiceSelect = (serviceId) => {
     if (onSelectService) {
@@ -1414,6 +1425,18 @@ export default function AuthModal({
                       <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                       <ArrowRight size={17} />
                     </button>
+
+                    <button
+                      type="button"
+                      className="flow-switch-method-btn"
+                      style={{ width: '100%', marginTop: '10px' }}
+                      disabled={loading || !email.trim() || !signInPassword}
+                      onClick={(e) => handlePasswordSignIn(e, true)}
+                      data-testid="signin-otp-btn"
+                      title="Verify your password, then we email you a 6-digit sign-in code"
+                    >
+                      Email me a sign-in code instead (password + code)
+                    </button>
                   </form>
                 ) : (
                   <form className="flow-interactive-form" onSubmit={handleSignupStep1Submit}>
@@ -1501,29 +1524,45 @@ export default function AuthModal({
                   </form>
                 )}
 
-                {/* Only render social sign-in buttons when their backend integration is actually configured */}
-                {hasConfiguredSocial && (
-                  <>
-                    <div className="flow-or-divider">
-                      <span className="divider-line" />
-                      <span className="divider-label">Or</span>
-                      <span className="divider-line" />
-                    </div>
+                {/* Google is always visible; enabled only when the backend
+                    reports it configured, otherwise disabled with the reason. */}
+                <div className="flow-or-divider">
+                  <span className="divider-line" />
+                  <span className="divider-label">Or</span>
+                  <span className="divider-line" />
+                </div>
 
-                    <div className="flow-social-grid">
-                      {socialProviders.google && (
-                        <button
-                          type="button"
-                          className="flow-social-card"
-                          onClick={() => {
-                            window.location.href = `${API_URL}/api/v1/auth/google`;
-                          }}
-                        >
-                          <span>Google</span>
-                        </button>
-                      )}
-                    </div>
-                  </>
+                <div className="flow-social-grid">
+                  <button
+                    type="button"
+                    className="flow-social-card"
+                    disabled={!socialProviders.google || loading}
+                    data-testid="google-signin-btn"
+                    title={
+                      socialProviders.google
+                        ? 'Continue with Google'
+                        : providersUnavailable
+                          ? 'Google sign-in unavailable — sign-in service unreachable'
+                          : 'Google sign-in is not configured yet'
+                    }
+                    style={!socialProviders.google ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                    onClick={() => {
+                      if (!socialProviders.google) return;
+                      window.location.href = `${API_URL}/api/v1/auth/google`;
+                    }}
+                  >
+                    <span>Continue with Google</span>
+                  </button>
+                </div>
+                {!socialProviders.google && (
+                  <p
+                    data-testid="google-unavailable-reason"
+                    style={{ textAlign: 'center', fontSize: '11.5px', color: '#87786b', margin: '6px 0 0' }}
+                  >
+                    {providersUnavailable
+                      ? 'Google sign-in unavailable right now — the sign-in service is unreachable. Retry shortly.'
+                      : 'Google sign-in is not configured yet — use email above.'}
+                  </p>
                 )}
 
                 <div className="flow-guest-action-wrap" style={{ textAlign: 'center', marginTop: '14px', marginBottom: '10px' }}>
@@ -1533,10 +1572,10 @@ export default function AuthModal({
                     onClick={handleExploreAsGuest}
                     disabled={loading}
                     style={{
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      background: 'rgba(30, 27, 24, 0.06)',
+                      border: '1px solid rgba(30, 27, 24, 0.35)',
                       borderRadius: '8px',
-                      color: '#e2e8f0',
+                      color: '#1e1b18',
                       padding: '8px 16px',
                       fontSize: '12.5px',
                       cursor: 'pointer',

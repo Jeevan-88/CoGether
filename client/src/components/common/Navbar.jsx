@@ -77,6 +77,8 @@ export default function Navbar({
       <img
         src="/cogether-transparent-hd.png?v=11"
         alt="CoGether"
+        fetchpriority="high"
+        decoding="async"
         className="cogether-single-animated-logo"
         onClick={() => {
           if (scrollProgress > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -157,13 +159,22 @@ export default function Navbar({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <button
                 type="button"
                 className="btn-login-rect"
                 onClick={onOpenAuth}
+                data-testid="nav-login-btn"
               >
                 Log In
+              </button>
+              <button
+                type="button"
+                className="btn-signup-rect"
+                onClick={onOpenSignup || onOpenAuth}
+                data-testid="nav-signup-btn"
+              >
+                Sign Up
               </button>
             </div>
           )}

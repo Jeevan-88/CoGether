@@ -20,6 +20,29 @@ const { profileService } = require('./profileService');
 const { emailService } = require('./emailService');
 const { logger } = require('../../packages/observability');
 
+
+// Transaction client that honours the dev simulated store: db.query()
+// falls back to simulation when Postgres is unreachable, but a raw
+// db.pool.connect() does not, which made OTP verify/register throw
+// ECONNREFUSED in local dev. Simulation is fatal in staging/production
+// (packages/database/client.js), so this cannot weaken real auth.
+async function getDbClient() {
+  if (db.isSimulated || !db.pool) {
+    return { query: (text, params) => db.query(text, params), release: () => {} };
+  }
+  try {
+    return await getDbClient();
+  } catch (err) {
+    // Pool exists but DB unreachable: db.query() will flip to simulated
+    // store in dev-like envs and throw in staging/production.
+    await db.query('SELECT 1');
+    if (db.isSimulated) {
+      return { query: (text, params) => db.query(text, params), release: () => {} };
+    }
+    throw err;
+  }
+}
+
 class UserService {
   async requestEmailOtp(rawEmail, requestedPurpose = 'signup', loginChallenge = null) {
     const email = normalizeEmail(rawEmail);
@@ -219,7 +242,7 @@ class UserService {
     const maxAttempts = config.auth.otpMaxAttempts || 5;
 
     // Concurrency-safe atomic transaction with row-level locking (FOR UPDATE)
-    const client = await db.pool.connect();
+    const client = await getDbClient();
     try {
       await client.query('BEGIN');
 
@@ -720,7 +743,7 @@ class UserService {
     const computedDisplayName = displayName || [firstName, lastName].filter(Boolean).join(' ').trim() || chosenUsername;
 
     // Database transaction
-    const client = await db.pool.connect();
+    const client = await getDbClient();
     try {
       await client.query('BEGIN');
 
@@ -1112,7 +1135,7 @@ class UserService {
       return { success: false, error: validation.error, message: validation.message };
     }
 
-    const client = await db.pool.connect();
+    const client = await getDbClient();
     try {
       await client.query('BEGIN');
 
@@ -1535,7 +1558,7 @@ class UserService {
     }
     const normalizedEmail = normalizeEmail(googleEmail);
 
-    const client = await db.pool.connect();
+    const client = await getDbClient();
     try {
       await client.query('BEGIN');
 

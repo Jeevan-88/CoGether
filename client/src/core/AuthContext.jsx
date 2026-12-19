@@ -20,6 +20,29 @@ export function AuthProvider({ children }) {
   // Restore authenticated session on mount
   const restoreSession = useCallback(async () => {
     setIsLoading(true);
+    // Local guest preview (server unreachable): clearly labelled, no
+    // account/token, 5-minute sessionStorage expiry. Restored only when
+    // there is no real stored session.
+    try {
+      const rawPreview = sessionStorage.getItem('cogether_local_guest_preview');
+      if (rawPreview && !getAccessToken()) {
+        const preview = JSON.parse(rawPreview);
+        if (preview.expiresAt && new Date(preview.expiresAt).getTime() > Date.now()) {
+          setUser({
+            id: 'local-guest-preview',
+            displayName: 'Guest (offline preview)',
+            isGuest: true,
+            isLocalPreview: true,
+            guestExpiresAt: preview.expiresAt
+          });
+          setProfile({ username: 'guest', displayName: 'Guest (offline preview)', avatarConfig: null });
+          setGuestRemainingSeconds(Math.max(0, Math.floor((new Date(preview.expiresAt).getTime() - Date.now()) / 1000)));
+          setIsLoading(false);
+          return;
+        }
+        sessionStorage.removeItem('cogether_local_guest_preview');
+      }
+    } catch (_e) {}
     const storedToken = getAccessToken();
     const storedRefreshToken = getRefreshToken();
 
@@ -36,7 +59,7 @@ export function AuthProvider({ children }) {
         });
 
         if (res.ok) {
-          const data = await res.json();
+          const data = await parseApiResponse(res);
           const isGuestUser = Boolean(data.isGuest);
           const guestExp = data.guestExpiresAt || null;
 
@@ -96,7 +119,7 @@ export function AuthProvider({ children }) {
       });
 
       if (refreshRes.ok) {
-        const refreshData = await refreshRes.json();
+        const refreshData = await parseApiResponse(refreshRes);
         storeSession({ accessToken: refreshData.accessToken, refreshToken: refreshData.refreshToken });
         setAccessToken(refreshData.accessToken);
         setUser(refreshData.user);
@@ -192,9 +215,15 @@ export function AuthProvider({ children }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ displayName })
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.token) {
-        setAuthError(data.error?.message || 'Failed to start guest session');
+        // Server unreachable (dead API host / 502-504 / HTML error page):
+        // fall back to a clearly-labelled LOCAL guest preview. No fake
+        // account, no token — rooms that need the server will say so.
+        if (res.status >= 500 || ['API_UNAVAILABLE', 'BACKEND_UNAVAILABLE', 'BACKEND_ROUTE_UNAVAILABLE', 'INVALID_SERVER_RESPONSE'].includes(data.error)) {
+          return startLocalGuestPreview(displayName);
+        }
+        setAuthError(data.message || data.error?.message || 'Failed to start guest session');
         return { success: false, ...data };
       }
 
@@ -222,9 +251,34 @@ export function AuthProvider({ children }) {
       setGuestRemainingSeconds(data.durationSeconds || 300);
       return { success: true, ...data };
     } catch (err) {
-      setAuthError('Network error starting guest session');
-      return { success: false, error: 'NETWORK_ERROR' };
+      return startLocalGuestPreview(displayName);
     }
+  };
+
+  const startLocalGuestPreview = (displayName = 'Guest') => {
+    const expiresAt = new Date(Date.now() + 300 * 1000).toISOString();
+    try {
+      sessionStorage.setItem('cogether_local_guest_preview', JSON.stringify({ expiresAt }));
+    } catch (_e) {}
+    setAccessToken(null);
+    setUser({
+      id: 'local-guest-preview',
+      displayName: 'Guest (offline preview)',
+      isGuest: true,
+      isLocalPreview: true,
+      guestExpiresAt: expiresAt
+    });
+    setProfile({ username: 'guest', displayName: 'Guest (offline preview)', avatarConfig: null });
+    setPreferences({ primaryInterest: 'all', interests: [], timezone: 'UTC', language: 'en' });
+    setEntitlement({ tier: 'free' });
+    setGuestRemainingSeconds(300);
+    setIsGuestExpired(false);
+    return {
+      success: true,
+      localPreview: true,
+      token: null,
+      message: 'Sign-in service unreachable — started a local guest preview (no account created).'
+    };
   };
 
   // Direct registration with Email, Password (Argon2id), Handle & Profile Setup
@@ -265,9 +319,9 @@ export function AuthProvider({ children }) {
         })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
-        setAuthError(data.message || data.error || 'Registration failed');
+        setAuthError(data.message || data.error?.message || 'Registration failed');
         return { success: false, ...data };
       }
 
@@ -285,7 +339,7 @@ export function AuthProvider({ children }) {
 
       return { success: true, ...data };
     } catch (err) {
-      const msg = 'Network error during registration';
+      const msg = formatNetworkError(err, 'Unable to reach the sign-up service.');
       setAuthError(msg);
       return { success: false, error: 'NETWORK_ERROR', message: msg };
     }
@@ -301,15 +355,15 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, purpose, ...(loginChallenge ? { loginChallenge } : {}) })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
-        setAuthError(data.message || data.error || 'Failed to request verification passcode');
+        setAuthError(data.message || data.error?.message || 'Failed to request verification passcode');
         return { success: false, ...data };
       }
 
       return { success: true, ...data };
     } catch (err) {
-      const msg = 'Network error connecting to identity service';
+      const msg = formatNetworkError(err, 'Unable to reach the sign-in service.');
       setAuthError(msg);
       return { success: false, error: 'NETWORK_ERROR', message: msg };
     }
@@ -326,9 +380,9 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, otp, ...userDetails })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
-        setAuthError(data.message || data.error || 'Invalid verification passcode');
+        setAuthError(data.message || data.error?.message || 'Invalid verification passcode');
         return { success: false, ...data };
       }
 
@@ -344,21 +398,25 @@ export function AuthProvider({ children }) {
 
       return { success: true, ...data };
     } catch (err) {
-      const msg = 'Network error verifying passcode';
+      const msg = formatNetworkError(err, 'Unable to reach the sign-in service.');
       setAuthError(msg);
       return { success: false, error: 'NETWORK_ERROR', message: msg };
     }
   };
 
   // Email & Password Login
-  const loginWithPassword = async (email, password, rememberMe = false) => {
+  const loginWithPassword = async (email, password, rememberMe = false, options = {}) => {
     setAuthError(null);
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password, rememberMe, directLogin: true })
+        body: JSON.stringify(
+          options.requireOtpChallenge
+            ? { email, password, rememberMe, requireOtpChallenge: true }
+            : { email, password, rememberMe, directLogin: true }
+        )
       });
 
       const data = await parseApiResponse(res);
@@ -407,7 +465,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ mfaTicket, code, recoveryCode })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         setAuthError(data.message || 'MFA verification failed');
         return { success: false, ...data };
@@ -425,7 +483,7 @@ export function AuthProvider({ children }) {
 
       return { success: true, ...data };
     } catch (err) {
-      const msg = 'Network error verifying MFA code';
+      const msg = formatNetworkError(err, 'Unable to reach the sign-in service.');
       setAuthError(msg);
       return { success: false, error: 'NETWORK_ERROR', message: msg };
     }
@@ -440,7 +498,7 @@ export function AuthProvider({ children }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       return data;
     } catch (err) {
       return { success: false, error: 'NETWORK_ERROR', message: 'Network error requesting password reset' };
@@ -456,7 +514,7 @@ export function AuthProvider({ children }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp, newPassword })
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         setAuthError(data.message || 'Failed to reset password');
         return { success: false, ...data };
@@ -480,7 +538,7 @@ export function AuthProvider({ children }) {
         },
         body: JSON.stringify({ newPassword, currentPassword })
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (res.ok && data.success) {
         setUser((prev) => (prev ? { ...prev, hasPassword: true } : prev));
       }
@@ -498,7 +556,7 @@ export function AuthProvider({ children }) {
       const res = await fetch(`${API_BASE}/api/v1/auth/mfa/status`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      return await res.json();
+      return await parseApiResponse(res);
     } catch (e) {
       return { enabled: false };
     }
@@ -515,7 +573,7 @@ export function AuthProvider({ children }) {
           'Content-Type': 'application/json'
         }
       });
-      return await res.json();
+      return await parseApiResponse(res);
     } catch (err) {
       return { success: false, error: 'ENROLL_FAILED', message: err.message };
     }
@@ -533,7 +591,7 @@ export function AuthProvider({ children }) {
         },
         body: JSON.stringify({ code })
       });
-      return await res.json();
+      return await parseApiResponse(res);
     } catch (err) {
       return { success: false, error: 'CONFIRM_FAILED', message: err.message };
     }
@@ -551,7 +609,7 @@ export function AuthProvider({ children }) {
         },
         body: JSON.stringify({ password: passwordOrCode, code: passwordOrCode })
       });
-      return await res.json();
+      return await parseApiResponse(res);
     } catch (err) {
       return { success: false, error: 'DISABLE_FAILED', message: err.message };
     }
@@ -568,9 +626,9 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ idToken })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
-        setAuthError(data.message || data.error || 'Google authentication failed');
+        setAuthError(data.message || data.error?.message || 'Google authentication failed');
         return { success: false, ...data };
       }
 
@@ -606,7 +664,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify(updates)
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         return { success: false, error: data.error, message: data.message };
       }
@@ -646,7 +704,7 @@ export function AuthProvider({ children }) {
       const res = await fetch(`${API_BASE}/api/v1/auth/check-username?${params.toString()}`, {
         headers
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       return data;
     } catch (err) {
       return { success: false, available: false, error: 'NETWORK_ERROR', message: 'Unable to check availability.' };
@@ -657,11 +715,12 @@ export function AuthProvider({ children }) {
   const fetchAuthProviders = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/providers`);
-      if (!res.ok) return { google: false, apple: false, telegram: false };
-      const data = await res.json();
-      return data.providers || { google: false, apple: false, telegram: false };
+      if (!res.ok) return { google: false, apple: false, telegram: false, unavailable: true };
+      const data = await parseApiResponse(res);
+      if (!data.providers) return { google: false, apple: false, telegram: false, unavailable: true };
+      return data.providers;
     } catch (_err) {
-      return { google: false, apple: false, telegram: false };
+      return { google: false, apple: false, telegram: false, unavailable: true };
     }
   }, []);
 
@@ -679,7 +738,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ image: base64Image, mimeType })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         return { success: false, error: data.error, message: data.message };
       }
@@ -705,7 +764,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify(updates)
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         return { success: false, error: data.error };
       }
@@ -731,7 +790,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ resourceType, resourceId, maxUses, expiresInDays })
       });
 
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       return data;
     } catch (err) {
       return { success: false, error: 'INVITE_CREATE_FAILED', message: err.message };
@@ -757,6 +816,7 @@ export function AuthProvider({ children }) {
     clearSession();
     try {
       sessionStorage.removeItem('cogether_signup_draft_v1');
+      sessionStorage.removeItem('cogether_local_guest_preview');
     } catch (_e) {}
     setAccessToken(null);
     setUser(null);
@@ -776,7 +836,7 @@ export function AuthProvider({ children }) {
         credentials: 'include',
         body: JSON.stringify({ password, confirmation })
       });
-      const data = await res.json();
+      const data = await parseApiResponse(res);
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'DELETE_FAILED', message: data.message || 'Failed to delete account' };
       }
