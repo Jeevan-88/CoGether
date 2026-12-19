@@ -11,7 +11,7 @@ test('profile is member card only, gear flips to edit, signature draws', async (
   await page.route('**/api/v1/me/profile', (r) => r.fulfill({ json: { success: true, profile: { username: 'jeevan_yadav', displayName: 'Jeevan Yadav' } } }));
   await page.goto('/coplay');
   // Open profile from sidebar footer if present, else dispatch via profile button text
-  await page.getByLabel('Open categories').hover(); await page.waitForTimeout(600); await page.locator('.coplay-sidebar-user').click({ timeout: 15000 });
+  await page.getByLabel('Open categories').hover(); await page.waitForTimeout(600); await expect(page.locator('.coplay-profile-signboard .coplay-user-name')).toHaveText('Jeevan Yadav'); await page.screenshot({ path: '../coplay-screenshots/profile-house-sidebar.png' }); await page.locator('.coplay-sidebar-user').click({ timeout: 15000 });
   await expect(page.getByTestId('cogether-member-card')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Profile Details')).toHaveCount(0);
   await page.screenshot({ path: '../coplay-screenshots/profile-card-front.png' });
