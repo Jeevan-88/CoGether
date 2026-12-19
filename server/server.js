@@ -1199,7 +1199,9 @@ app.post('/api/v1/auth/guest', async (req, res) => {
     if (session.dbPromise) {
       await session.dbPromise;
     }
-    res.status(201).json(session);
+    // dbPromise is an internal handle, not part of the API contract.
+    const { dbPromise: _dbPromise, ...publicSession } = session;
+    res.status(201).json(publicSession);
   } catch (err) {
     logger.error('Failed to create guest session in database', { error: err.message });
     res.status(500).json({ success: false, error: { code: 'GUEST_CREATION_FAILED', message: 'Unable to start guest session. Please try again.' } });
@@ -2443,7 +2445,7 @@ const io = new Server(server, {
 });
 
 // Socket.IO Handshake Authentication Middleware
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token ||
                 (socket.handshake.headers?.authorization && socket.handshake.headers.authorization.replace(/^Bearer\s+/i, ''));
 
@@ -2462,6 +2464,17 @@ io.use((socket, next) => {
   }
   if (result.claims && !['access', 'guest'].includes(result.claims.type || 'access')) {
     return next(new Error('AUTHENTICATION_FAILED: Invalid token type'));
+  }
+  // Revocation enforcement for member tokens (guests are expiry-checked
+  // against their guest session): after logout / reuse-revocation a
+  // still-unexpired access JWT must not open a socket. Fail closed.
+  if (!result.claims.isGuest && (result.claims.type || 'access') === 'access') {
+    const { hasActiveSession } = require('../packages/auth/sessionManager');
+    const active = await hasActiveSession(result.claims.sub || result.claims.userId)
+      .catch(() => false);
+    if (!active) {
+      return next(new Error('SESSION_REVOKED: Session has been revoked. Please log in again.'));
+    }
   }
 
   socket.user = result.claims;
@@ -2558,6 +2571,18 @@ io.on('connection', (socket) => {
       if (typeof callback === 'function') callback({ success: false, error: 'ROOM_FORBIDDEN' });
       return socket.emit('error', { code: 'ROOM_FORBIDDEN', message: 'You cannot join another user\'s personal room' });
     }
+    // Capacity check BEFORE joining the Socket.IO room or recording
+    // socket.roomId: previously a ROOM_FULL-rejected socket stayed in
+    // the broadcast room (receiving chat/presence) and could inject
+    // room events guarded only by socket.roomId (e.g. video-sync).
+    // Rejecting here also leaves the socket in its previous room.
+    const existingRoom = rooms.get(cleanRoomId);
+    if (existingRoom && existingRoom.members.size >= 50 &&
+        !existingRoom.members.has(socket.id) &&
+        !Array.from(existingRoom.members.values()).some((m) => m.userId === (socket.userId || socket.id))) {
+      if (typeof callback === 'function') callback({ success: false, error: 'ROOM_FULL' });
+      return socket.emit('error', { code: 'ROOM_FULL', message: 'Room is full' });
+    }
     if (socket.roomId && socket.roomId !== cleanRoomId) {
       socket.leave(socket.roomId);
       const prev = rooms.get(socket.roomId);
@@ -2586,10 +2611,6 @@ io.on('connection', (socket) => {
     }
 
     const room = rooms.get(cleanRoomId);
-    if (room.members.size >= 50 && !Array.from(room.members.values()).some((m) => m.userId === (socket.userId || socket.id))) {
-      if (typeof callback === 'function') callback({ success: false, error: 'ROOM_FULL' });
-      return socket.emit('error', { code: 'ROOM_FULL', message: 'Room is full' });
-    }
 
     // Purge any stale socket entry for this exact user (e.g. mobile reconnect)
     for (const [existingSocketId, memberInfo] of room.members.entries()) {

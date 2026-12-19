@@ -104,17 +104,32 @@ function authenticateToken(req, res, next) {
     return;
   }
 
-  req.user = {
-    id: result.claims.sub,
-    sub: result.claims.sub,
-    username: result.claims.username,
-    displayName: result.claims.displayName,
-    isGuest: false,
-    tier: result.claims.tier || PlanTiers.FREE
-  };
-  req.claims = result.claims;
-
-  next();
+  // Revocation enforcement: a stateless access JWT must stop working
+  // after logout / refresh-reuse revocation / account deletion, not
+  // only at its 15-minute expiry. Fail closed if it cannot be checked
+  // (mirrors the guest-session branch above).
+  const { hasActiveSession } = require('./sessionManager');
+  hasActiveSession(result.claims.sub || result.claims.userId)
+    .then((active) => {
+      if (!active) {
+        return res.status(401).json({
+          error: { code: 'SESSION_REVOKED', message: 'Session has been revoked. Please log in again.', requestId: req.id }
+        });
+      }
+      req.user = {
+        id: result.claims.sub,
+        sub: result.claims.sub,
+        username: result.claims.username,
+        displayName: result.claims.displayName,
+        isGuest: false,
+        tier: result.claims.tier || PlanTiers.FREE
+      };
+      req.claims = result.claims;
+      return next();
+    })
+    .catch(() => res.status(401).json({
+      error: { code: 'SESSION_UNVERIFIED', message: 'Session could not be verified. Please log in again.', requestId: req.id }
+    }));
 }
 
 /**

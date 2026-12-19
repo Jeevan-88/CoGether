@@ -29,7 +29,8 @@ const SUITES = [
   'test/frontend_api_configuration.test.js',
   'test/coshop_admin.test.js',
   'test/production_hardening_verification.test.js',
-  'test/avatar_assets_integration.test.js'
+  'test/avatar_assets_integration.test.js',
+  'test/backend_revocation_roomfull.test.js'
 ];
 
 console.log('═══════════════════════════════════════════════════════════');

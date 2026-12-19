@@ -211,11 +211,30 @@ async function revokeAllUserSessions(userId) {
   return res.rows.length > 0;
 }
 
+/**
+ * Access JWTs are stateless, so logout / reuse-revocation / account
+ * deletion only take effect before the 15-minute JWT expiry if the
+ * auth surfaces also confirm the user still has a live session row.
+ * Every access-token issuance path pairs signToken with createSession,
+ * so a legitimate token always has one. (Per-device revocation while
+ * another device stays signed in still relies on JWT expiry, because
+ * access tokens carry no session id.)
+ */
+async function hasActiveSession(userId) {
+  if (!userId) return false;
+  const res = await db.query(
+    'SELECT id FROM identity.sessions WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > NOW() LIMIT 1',
+    [userId]
+  );
+  return res.rows.length > 0;
+}
+
 module.exports = {
   generateRefreshToken,
   hashRefreshToken,
   createSession,
   validateAndRotateSession,
   revokeSession,
-  revokeAllUserSessions
+  revokeAllUserSessions,
+  hasActiveSession
 };

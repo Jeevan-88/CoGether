@@ -342,6 +342,20 @@ async function requireAuth(req, res, next) {
       });
     }
 
+    // Revocation enforcement (see hasActiveSession): without this, an
+    // access JWT kept working on /me, onboarding, account deletion and
+    // billing for its full 15 minutes after logout or reuse-revocation.
+    const { hasActiveSession } = require('../../packages/auth/sessionManager');
+    const sessionActive = await hasActiveSession(decoded.userId || decoded.sub || decoded.id)
+      .catch(() => false);
+    if (!sessionActive) {
+      return res.status(401).json({
+        success: false,
+        error: 'SESSION_REVOKED',
+        message: 'Session has been revoked. Please log in again.'
+      });
+    }
+
     req.user = {
       id: decoded.userId || decoded.sub || decoded.id,
       sub: decoded.sub || decoded.userId || decoded.id,
