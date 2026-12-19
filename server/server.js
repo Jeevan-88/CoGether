@@ -29,6 +29,11 @@ const { friendService, messagingService } = require('../services/social');
 const { privateRoomService } = require('../services/coplay/privateRoomService');
 const { r2Service } = require('./services/r2Service');
 const { discoveryService } = require('./services/cowatch/discoveryService');
+// CoWatch extension-sync / authoritative state / rights gating (see
+// server/routes/cowatch.js, server/services/cowatch/{playbackState,rightsGate}.js)
+const { createCowatchSyncRouter } = require('./routes/cowatch');
+const { computeAuthoritativeState, validateExtensionSyncPayload } = require('./services/cowatch/playbackState');
+const { gateMovieCatalogEntry, sanitizeRoomMovie } = require('./services/cowatch/rightsGate');
 let movieCatalogData = [];
 try {
   movieCatalogData = require('./data/movieCatalog.json');
@@ -375,7 +380,9 @@ app.get(['/api/v1/cowatch/movies', '/api/cowatch/movies'], (req, res) => {
       catalogTotal: movieCatalogData.length,
       verifiedPlayableCount: movieCatalogData.filter(m => m.playableStatus === 'verified_playable').length,
       requiresLicensingCount: movieCatalogData.filter(m => m.playableStatus === 'requires_licensed_direct_source').length,
-      movies: list
+      // Rights gating: licensed titles are metadata-only (gated: true,
+      // no media/source URLs); verified public-domain titles keep theirs.
+      movies: list.map((m) => gateMovieCatalogEntry(m))
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -388,8 +395,11 @@ app.get(['/api/v1/cowatch/movies/:id', '/api/cowatch/movies/:id'], (req, res) =>
   if (!movie) {
     return res.status(404).json({ success: false, error: 'Movie not found in catalog' });
   }
-  const delivery = r2Service.resolveMediaDelivery(movie);
-  res.json({ success: true, movie, delivery });
+  const gatedMovie = gateMovieCatalogEntry(movie);
+  const delivery = gatedMovie.playableInRoom
+    ? r2Service.resolveMediaDelivery(movie)
+    : { deliveryType: 'UNAVAILABLE', url: null, mimeType: null, rangeSupported: false, reason: 'requires_licensed_direct_source', gated: true };
+  res.json({ success: true, movie: gatedMovie, delivery });
 });
 
 // 1. Content Catalog Query
@@ -489,7 +499,9 @@ app.get('/api/v1/cowatch/rooms/:code', authenticateToken, async (req, res) => {
       const { members, host_user_id, host_display_name, host_username, ...publicRoom } = room;
       return res.json({ success: true, room: publicRoom });
     }
-    res.json({ success: true, room });
+    // Members get the authoritative playback state (position extrapolated
+    // from the stored anchor) so late joiners sync immediately.
+    res.json({ success: true, room, playback: computeAuthoritativeState(room) });
   } catch (err) {
     logger.error('Failed to get watch room', { error: err.message });
     res.status(500).json({ success: false, error: 'Failed to retrieve watch room' });
@@ -510,7 +522,9 @@ app.post('/api/v1/cowatch/rooms/:code/join', authenticateToken, async (req, res)
       username: req.user?.displayName || req.user?.username || 'Viewer',
       role
     });
-    res.json({ success: true, room });
+    // Late joiner: authoritative state computed from the anchor, so the
+    // client seeks to where the room actually is, not the stale anchor.
+    res.json({ success: true, room, playback: computeAuthoritativeState(room) });
   } catch (err) {
     const statusCode = err.statusCode || 500;
     res.status(statusCode).json({ success: false, error: err.message });
@@ -527,6 +541,16 @@ app.post('/api/v1/cowatch/rooms/:code/leave', authenticateToken, async (req, res
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// 4b. Extension-sync + authoritative playback state (late joiners poll
+// GET .../playback-state; the browser extension polls/posts
+// .../extension-sync). Authenticated + room-authorized in the router;
+// extension-driven changes are bridged to in-room socket clients.
+app.use('/api/v1/cowatch', createCowatchSyncRouter({
+  broadcast: (roomCode, payload) => {
+    if (roomCode) io.to(`cowatch:${roomCode}`).emit('cowatch:playback-update', payload);
+  }
+}));
 
 // 5. Watch History APIs
 app.get('/api/v1/cowatch/history', authenticateToken, async (req, res) => {
@@ -1633,75 +1657,13 @@ app.post('/api/v1/auth/mfa/disable', authenticateToken, async (req, res) => {
   }
 });
 
-// Refresh access token via session rotation
-app.post('/api/v1/auth/refresh', async (req, res) => {
-  try {
-    const refreshToken = req.cookies?.cogether_refresh || req.body?.refreshToken;
-    if (!refreshToken) {
-      return res.status(400).json({ success: false, error: 'REFRESH_TOKEN_REQUIRED' });
-    }
-
-    const metadata = {
-      userAgent: req.headers['user-agent'],
-      ipAddress: req.ip || req.connection?.remoteAddress
-    };
-
-    const rotation = await validateAndRotateSession(refreshToken, metadata);
-    if (!rotation.valid) {
-      return res.status(401).json({ success: false, error: rotation.error });
-    }
-
-    const me = await userService.getMeContext(rotation.userId);
-    if (!me) {
-      return res.status(404).json({ success: false, error: 'USER_NOT_FOUND' });
-    }
-
-    const accessToken = signToken({
-      sub: me.id,
-      email: me.primaryEmail,
-      username: me.profile?.username || 'user',
-      displayName: me.profile?.displayName || me.profile?.username || 'User',
-      tier: me.entitlement?.tier || 'free'
-    });
-
-    res.cookie('cogether_refresh', rotation.newRefreshToken, getRefreshCookieOptions());
-
-    res.status(200).json({
-      success: true,
-      accessToken,
-      refreshToken: rotation.newRefreshToken,
-      user: { id: me.id, email: me.primaryEmail, emailVerified: me.emailVerified },
-      profile: me.profile,
-      preferences: me.preferences
-    });
-  } catch (err) {
-    logger.error('Session refresh failure', { error: err.message });
-    res.status(500).json({ success: false, error: 'REFRESH_FAILED', message: err.message });
-  }
-});
-
-// Revoke session and logout
-app.post('/api/v1/auth/logout', async (req, res) => {
-  const refreshToken = req.cookies?.cogether_refresh || req.body?.refreshToken;
-  const authHeader = req.headers['authorization'];
-  if (refreshToken) {
-    await revokeSession(refreshToken).catch(() => {});
-  }
-  if (authHeader?.startsWith('Bearer ')) {
-    const decoded = verifyToken(authHeader.split(' ')[1]);
-    if (decoded?.valid && decoded?.claims?.sub) {
-      await revokeAllUserSessions(decoded.claims.sub).catch(() => {});
-    }
-  }
-  const cookieOpts = getRefreshCookieOptions();
-  res.clearCookie('cogether_refresh', {
-    httpOnly: cookieOpts.httpOnly,
-    secure: cookieOpts.secure,
-    sameSite: cookieOpts.sameSite,
-    path: cookieOpts.path
-  });
-  res.status(200).json({ success: true, message: 'Logged out successfully' });
-});
+// NOTE: POST /api/v1/auth/refresh and POST /api/v1/auth/logout are handled
+// solely by server/routes/auth.js (mounted above). Duplicate inline handlers
+// that used to live here were unreachable (the router always responds and
+// never calls next() for those paths) and were removed 2026-12-19; the
+// router versions are the live contract. POST /api/v1/auth/login below is
+// NOT dead: the router deliberately next()s into it for the strict OTP
+// challenge flow (requireOtpChallenge / OTP-registered accounts).
 
 // Google OAuth initiation. State + PKCE verifier are stored in short-lived
 // HttpOnly cookies and validated on callback (login-CSRF / code-injection
@@ -1856,13 +1818,9 @@ const activeSession = await db.query(
   res.json({ success: true, ...me });
 });
 
-// Platform Foundation compatibility endpoint
-app.get('/api/v1/auth/me', authenticateToken, (req, res) => {
-  res.json({
-    user: req.user,
-    claims: req.user
-  });
-});
+// NOTE: GET /api/v1/auth/me is handled solely by server/routes/auth.js
+// (mounted above); an unreachable duplicate inline handler was removed
+// 2026-12-19. GET /api/v1/me above is a different, live endpoint.
 
 // Update profile details (username, display name, avatar, bio)
 app.patch('/api/v1/me/profile', authenticateToken, async (req, res) => {
@@ -2779,14 +2737,22 @@ io.on('connection', (socket) => {
         derivedRole = isHost ? 'HOST' : 'MEMBER';
         socket.cowatchRoom = roomCode;
         socket.join(`cowatch:${roomCode}`);
+        // Late joiner: position extrapolated from the stored anchor
+        // (anchor + elapsed * rate while playing), not the stale anchor.
+        const authoritative = computeAuthoritativeState(room);
         socket.emit('cowatch:room-state', {
           roomCode,
           contentId: room.content_id,
-          playbackState: room.playback_state,
-          currentPosition: room.current_time_seconds,
-          playbackRate: room.playback_rate,
-          serverTimeMs: Date.now(),
-          sequenceNumber: room.sequence_number,
+          title: authoritative.title,
+          playbackState: authoritative.playbackState,
+          playing: authoritative.playing,
+          currentPosition: authoritative.positionSeconds,
+          positionSeconds: authoritative.positionSeconds,
+          anchorPositionSeconds: authoritative.anchorPositionSeconds,
+          anchorServerTimeMs: authoritative.anchorServerTimeMs,
+          playbackRate: authoritative.playbackRate,
+          serverTimeMs: authoritative.serverTimeMs,
+          sequenceNumber: authoritative.sequenceNumber,
           controlPolicy: room.control_policy,
           isLocked: room.is_locked,
           hostUserId: room.host_user_id
@@ -2834,107 +2800,96 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('cowatch:play', async ({ roomCode, position, sequenceNumber }) => {
+  // Shared play/pause/seek handling: validate before touching the anchor
+  // or broadcasting; host-only and validation failures never broadcast.
+  // Ad-hoc rooms with no DB record (404) still relay, as before.
+  async function handleCowatchControl(action, { roomCode, position, sequenceNumber } = {}) {
     const code = roomCode || socket.cowatchRoom;
     if (!socket._inCowatchRoom(code) || !code) return;
-    const now = Date.now();
+    const validation = validateExtensionSyncPayload({ action, positionSeconds: position, sequenceNumber });
+    if (!validation.valid) {
+      return socket.emit('cowatch:error', { code: validation.error, message: validation.message });
+    }
+    const { positionSeconds } = validation.value;
+    let storedSequence = validation.value.sequenceNumber;
     try {
-      await cowatchRoomService.updatePlaybackState({
+      const updated = await cowatchRoomService.updatePlaybackState({
         roomCode: code,
         userId: socket.userId,
-        playbackState: 'PLAYING',
-        position,
-        sequenceNumber
+        playbackState: action === 'PLAY' ? 'PLAYING' : action === 'PAUSE' ? 'PAUSED' : undefined,
+        position: positionSeconds,
+        sequenceNumber: validation.value.sequenceNumber === null ? undefined : validation.value.sequenceNumber
       });
+      if (updated && updated.sequence_number !== undefined) {
+        storedSequence = parseInt(updated.sequence_number, 10);
+      }
     } catch (e) {
-      // Host-only policy denial must not still broadcast the update.
+      if (e && e.statusCode === 403) {
+        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
+      }
+      if (e && e.statusCode === 400) {
+        return socket.emit('cowatch:error', { code: 'INVALID_PAYLOAD', message: e.message });
+      }
+      // 404 = ad-hoc room without a DB record: relay only, nothing stored.
+    }
+    io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
+      action,
+      playbackState: action === 'PLAY' ? 'PLAYING' : action === 'PAUSE' ? 'PAUSED' : undefined,
+      position: positionSeconds,
+      serverTimeMs: Date.now(),
+      sequenceNumber: storedSequence === null || storedSequence === undefined ? Date.now() : storedSequence,
+      triggeredBy: socket.username || 'Host'
+    });
+  }
+
+  socket.on('cowatch:play', (payload) => handleCowatchControl('PLAY', payload || {}));
+  socket.on('cowatch:pause', (payload) => handleCowatchControl('PAUSE', payload || {}));
+  socket.on('cowatch:seek', (payload) => handleCowatchControl('SEEK', payload || {}));
+
+  socket.on('cowatch:rate-change', async ({ roomCode, playbackRate } = {}) => {
+    const code = roomCode || socket.cowatchRoom;
+    if (!socket._inCowatchRoom(code) || !code) return;
+    const rate = Number(playbackRate);
+    if (!Number.isFinite(rate) || rate < 0.25 || rate > 4) {
+      return socket.emit('cowatch:error', { code: 'INVALID_PLAYBACK_RATE', message: 'playbackRate must be between 0.25 and 4' });
+    }
+    try {
+      // Persist the new rate against the current authoritative position,
+      // otherwise late-joiner extrapolation uses the stale rate.
+      const room = await cowatchRoomService.getWatchRoomByCode(code);
+      if (room) {
+        const authoritative = computeAuthoritativeState(room);
+        await cowatchRoomService.updatePlaybackState({
+          roomCode: code,
+          userId: socket.userId,
+          position: authoritative.positionSeconds,
+          playbackRate: rate
+        });
+      }
+    } catch (e) {
       if (e && e.statusCode === 403) {
         return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
       }
     }
-
-    io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
-      action: 'PLAY',
-      playbackState: 'PLAYING',
-      position,
-      serverTimeMs: now,
-      sequenceNumber: sequenceNumber || Date.now(),
-      triggeredBy: socket.username || 'Host'
-    });
-  });
-
-  socket.on('cowatch:pause', async ({ roomCode, position, sequenceNumber }) => {
-    const code = roomCode || socket.cowatchRoom;
-    if (!socket._inCowatchRoom(code) || !code) return;
-    const now = Date.now();
-    try {
-      await cowatchRoomService.updatePlaybackState({
-        roomCode: code,
-        userId: socket.userId,
-        playbackState: 'PAUSED',
-        position,
-        sequenceNumber
-      });
-    } catch (e) {
-      // Host-only policy denial must not still broadcast the update.
-      if (e && e.statusCode === 403) {
-        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
-      }
-    }
-
-    io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
-      action: 'PAUSE',
-      playbackState: 'PAUSED',
-      position,
-      serverTimeMs: now,
-      sequenceNumber: sequenceNumber || Date.now(),
-      triggeredBy: socket.username || 'Host'
-    });
-  });
-
-  socket.on('cowatch:seek', async ({ roomCode, position, sequenceNumber }) => {
-    const code = roomCode || socket.cowatchRoom;
-    if (!socket._inCowatchRoom(code) || !code) return;
-    const now = Date.now();
-    try {
-      await cowatchRoomService.updatePlaybackState({
-        roomCode: code,
-        userId: socket.userId,
-        position,
-        sequenceNumber
-      });
-    } catch (e) {
-      // Host-only policy denial must not still broadcast the update.
-      if (e && e.statusCode === 403) {
-        return socket.emit('cowatch:error', { code: 'HOST_ONLY', message: 'Only the room host can control playback' });
-      }
-    }
-
-    io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
-      action: 'SEEK',
-      position,
-      serverTimeMs: now,
-      sequenceNumber: sequenceNumber || Date.now(),
-      triggeredBy: socket.username || 'Host'
-    });
-  });
-
-  socket.on('cowatch:rate-change', async ({ roomCode, playbackRate }) => {
-    const code = roomCode || socket.cowatchRoom;
-    if (!socket._inCowatchRoom(code) || !code) return;
     io.to(`cowatch:${code}`).emit('cowatch:playback-update', {
       action: 'RATE_CHANGE',
-      playbackRate,
+      playbackRate: rate,
       serverTimeMs: Date.now(),
       triggeredBy: socket.username || 'Host'
     });
   });
 
-  socket.on('cowatch:change-movie', ({ roomCode, movie }) => {
+  socket.on('cowatch:change-movie', ({ roomCode, movie } = {}) => {
     const code = roomCode || socket.cowatchRoom;
     if (!socket._inCowatchRoom(code) || !code || !movie) return;
+    // Rights gating: only whitelisted metadata is relayed, and a playable
+    // source only when the title is rights-cleared.
+    const sanitized = sanitizeRoomMovie(movie);
+    if (!sanitized) {
+      return socket.emit('cowatch:error', { code: 'INVALID_MOVIE', message: 'Movie title is required' });
+    }
     io.to("cowatch:" + code).emit('cowatch:movie-changed', {
-      movie,
+      movie: sanitized,
       triggeredBy: socket.username || 'Host',
       timestamp: Date.now()
     });

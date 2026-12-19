@@ -1,6 +1,9 @@
 /**
  * CoWatch Unified Discovery & Catalog Service
- * Aggregates 100% legal, live-validated sources behind one consistent backend API:
+ * Aggregates discovery sources behind one consistent backend API. Every
+ * item passes rightsGate.gateDiscoveryItem before it leaves the server:
+ * only rights-cleared titles expose a playable source; licensed or
+ * rights-unverified titles are metadata-only (gated: true).
  *   1. Verified Free Feature Films (Internet Archive H.264 MP4s + Cloudflare R2 delivery + Blender Open Movies)
  *   2. Commercial-Safe Series Metadata (TVmaze REST API — CC BY-SA 4.0)
  *   3. Anime Artwork & Official Free Channels (AniList GraphQL + Muse Asia / Ani-One / official embeds)
@@ -11,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { r2Service } = require('../r2Service');
+const { gateDiscoveryItem } = require('./rightsGate');
 
 const CACHE_TTL_MS = 25 * 60 * 1000;
 
@@ -683,13 +687,15 @@ class CoWatchDiscoveryService {
           free: true
         }));
 
-    // Merge all items into a single clean catalog array
+    // Merge all items into a single clean catalog array, then apply
+    // rights gating to every row: licensed/unverified titles keep their
+    // metadata but lose every playable source (streamUrl/ytId/poster id).
     const allItems = [
       ...ytItems,
       ...archiveMovies,
       ...this.cache.animeMeta,
       ...this.cache.series
-    ];
+    ].map((item) => gateDiscoveryItem(item));
 
     let filtered = allItems;
     if (category && category !== 'All' && category !== 'Home') {
@@ -734,6 +740,8 @@ class CoWatchDiscoveryService {
     return {
       success: true,
       total: filtered.length,
+      playableCount: filtered.filter((it) => it.playableInRoom).length,
+      gatedCount: filtered.filter((it) => it.gated).length,
       sources: {
         ...this.cache.sourceStatus,
         archiveCount: archiveMovies.length,

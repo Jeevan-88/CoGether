@@ -1,29 +1,36 @@
 # CoGether Cinema Sync Companion Extension
 
-A lightweight, high-performance browser extension that synchronizes playback states (Play, Pause, Seek) across authorized subscriber accounts on **Netflix**, **Prime Video**, **Disney+ / Hotstar**, **Crunchyroll**, and **YouTube**.
+Synchronizes playback **state** (play, pause, seek, position, rate) between a
+CoWatch party room and your streaming tab on **Netflix**, **Prime Video**,
+**Disney+ / Hotstar**, **Crunchyroll**, and **YouTube** — where each viewer
+watches on their own authorized account. It never fetches, proxies, or
+decrypts media and does not bypass DRM.
 
 ---
 
-## 🚀 How to Install in Chrome, Edge, or Brave
+## How to install (Chrome, Edge, Brave)
 
-1. Open your browser and navigate to:
-   - **Chrome**: `chrome://extensions`
-   - **Edge**: `edge://extensions`
-   - **Brave**: `brave://extensions`
-2. Enable **Developer mode** toggle in the top-right corner.
-3. Click the **Load unpacked** button.
-4. Select the `extension` folder located inside the CoGether application directory:
-   ```
-   C:\Users\Jeevan Yadav\.gemini\antigravity\scratch\video-call-app\extension
-   ```
-5. The extension **CoGether — Cinema Sync Companion** is now installed and active!
+1. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select this `extension` folder.
 
----
+## How to use with CoWatch
 
-## 🍿 How to Use with Co-Watch
+1. Sign in to CoGether, create or join a CoWatch party room, and note the
+   room code (e.g. `CW-XXXXXXXXXX`). You must be the host or a joined member.
+2. Click the **CoGether Sync** toolbar icon and enter:
+   - the room code,
+   - the CoGether server URL (https, or `http://localhost:3001` for local dev),
+   - your CoGether access token for the same account.
+3. Click **Connect to Party**, then open the same title on your own
+   streaming account. Play/pause/seek syncs across the room; in a
+   host-only room only the host's controls apply.
 
-1. Create or join a Co-Watch party room inside CoGether.
-2. In the Co-Watch room or Setup Modal, copy your Room Code (e.g. `party-7a2x`).
-3. Click the **CoGether Sync** icon in your browser toolbar, enter the Room Code, and click **Connect to Party**.
-4. Both you and your friends open the same title on your respective accounts (e.g., *Dune: Part Two* on Max or *Arcane* on Netflix).
-5. When anyone plays, pauses, or jumps forward/backward, the extension instantly synchronizes playback across all connected tabs at full native 4K/HDR quality with zero DRM black screen!
+The extension polls
+`GET /api/v1/cowatch/rooms/:code/extension-sync` every 2 seconds and posts
+local play/pause/seek events to the same endpoint, authenticated with
+`Authorization: Bearer <token>` (header only, never in the URL).
+
+Your token is stored in `chrome.storage.local` on this device only. Treat
+it like a password — anyone with it can act as your account until it
+expires. Enter a new token to replace it; it is never displayed back.

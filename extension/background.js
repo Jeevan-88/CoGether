@@ -1,107 +1,182 @@
 /**
  * CoGether Cinema Sync Companion — Background Service Worker
- * Coordinates WebSocket synchronization between CoGether party rooms
- * and active streaming tabs (Netflix, Prime, Disney+, Crunchyroll, YouTube).
+ *
+ * Synchronizes playback *state* (play / pause / seek / position) between
+ * a CoWatch party room and this browser's streaming tab, where each
+ * viewer watches on their own authorized account. It never fetches,
+ * proxies, or decrypts media and does not bypass DRM.
+ *
+ * Server contract (server/routes/cowatch.js):
+ *   GET  {serverUrl}/api/v1/cowatch/rooms/{roomCode}/extension-sync
+ *   POST {serverUrl}/api/v1/cowatch/rooms/{roomCode}/extension-sync
+ *        { action: 'PLAY'|'PAUSE'|'SEEK'|'POSITION', positionSeconds, playbackRate }
+ * Both require the user's CoGether access token as
+ * `Authorization: Bearer <token>` (header only, never in the URL) and
+ * room membership; HOST_ONLY rooms only apply the host's controls.
+ *
+ * The token is stored in chrome.storage.local on this device only.
+ * Treat it like a password: anyone with it can act as your account
+ * until it expires.
  */
 
-let activeRoomCode = null;
-let ws = null;
-let isConnected = false;
-let currentTabId = null;
+const POLL_INTERVAL_MS = 2000;
+const STORAGE_KEY = 'cogetherSyncConfig';
 
-// Connect to CoGether signaling server
-function connectToRoom(roomCode) {
-  if (ws) {
-    try {
-      ws.close();
-    } catch (e) {}
-  }
+let config = null; // { serverUrl, accessToken, roomCode }
+let pollTimer = null;
+let status = 'disconnected'; // disconnected | connected | error
+let lastSequence = -1;
+let lastRemoteApply = { at: 0, positionSeconds: null };
 
-  activeRoomCode = roomCode;
-  const wsUrl = `ws://localhost:3001/api/v1/cowatch/extension-sync?room=${encodeURIComponent(roomCode)}`;
-  
+function normalizeServerUrl(raw) {
+  const value = String(raw || '').trim().replace(/\/+$/, '');
+  let url;
   try {
-    ws = new WebSocket(wsUrl);
-
-    ws.onopen = () => {
-      isConnected = true;
-      console.log(`[CoGether Sync] Connected to room ${roomCode}`);
-      broadcastToPopup({ status: 'connected', room: roomCode });
-      notifyActiveTab({ action: 'SYNC_STATUS', connected: true, room: roomCode });
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('[CoGether Sync] Message from room:', data);
-
-        // Relay room commands to the active streaming tab
-        if (data.type === 'PLAY') {
-          notifyActiveTab({ action: 'EXEC_PLAY', time: data.time });
-        } else if (data.type === 'PAUSE') {
-          notifyActiveTab({ action: 'EXEC_PAUSE', time: data.time });
-        } else if (data.type === 'SEEK') {
-          notifyActiveTab({ action: 'EXEC_SEEK', time: data.time });
-        }
-      } catch (err) {
-        console.error('[CoGether Sync] Error parsing WebSocket message', err);
-      }
-    };
-
-    ws.onclose = () => {
-      isConnected = false;
-      console.log(`[CoGether Sync] Disconnected from room ${roomCode}`);
-      broadcastToPopup({ status: 'disconnected' });
-      notifyActiveTab({ action: 'SYNC_STATUS', connected: false });
-    };
-
-    ws.onerror = (err) => {
-      // Report the truth: sync is NOT connected. The server endpoint for
-      // extension sync does not exist yet, so this will fail until it ships.
-      console.warn('[CoGether Sync] WebSocket error; sync not connected', err);
-      isConnected = false;
-      broadcastToPopup({ status: 'disconnected', room: roomCode });
-      notifyActiveTab({ action: 'SYNC_STATUS', connected: false });
-    };
-  } catch (err) {
-    console.warn('[CoGether Sync] Connection exception; sync not connected', err);
-    isConnected = false;
-    broadcastToPopup({ status: 'disconnected', room: roomCode });
+    url = new URL(value);
+  } catch (_e) {
+    return null;
   }
+  const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocalhost)) {
+    return null; // never send the access token over plaintext HTTP
+  }
+  return url.origin;
+}
+
+function syncUrl() {
+  return `${config.serverUrl}/api/v1/cowatch/rooms/${encodeURIComponent(config.roomCode)}/extension-sync`;
+}
+
+async function apiRequest(method, body) {
+  const res = await fetch(syncUrl(), {
+    method,
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+function setStatus(next, detail) {
+  status = next;
+  broadcastToPopup({ status: next, room: config?.roomCode || null, detail: detail || null });
+  notifyActiveTab({
+    action: 'SYNC_STATUS',
+    connected: next === 'connected',
+    room: config?.roomCode || null
+  });
+}
+
+function applyRemoteState(state) {
+  if (!state) return;
+  lastSequence = Math.max(lastSequence, Number(state.sequenceNumber) || 0);
+  lastRemoteApply = { at: Date.now(), positionSeconds: state.positionSeconds };
+  notifyActiveTab({
+    action: 'EXEC_SYNC',
+    playing: Boolean(state.playing),
+    positionSeconds: state.positionSeconds,
+    playbackRate: state.playbackRate,
+    serverTimeMs: state.serverTimeMs
+  });
+}
+
+async function pollOnce() {
+  if (!config) return;
+  try {
+    const { status: httpStatus, data } = await apiRequest('GET');
+    if (httpStatus === 200 && data.success) {
+      if (status !== 'connected') setStatus('connected');
+      // The content script no-ops when already in sync, so applying
+      // every poll also corrects drift for late joiners.
+      applyRemoteState(data.state);
+    } else if (httpStatus === 401 || httpStatus === 403 || httpStatus === 404) {
+      setStatus('error', data.message || data.error || `HTTP ${httpStatus}`);
+      stopPolling();
+    }
+    // 429 / 5xx / network blips: keep polling, next tick retries.
+  } catch (_e) {
+    // Offline or server down: keep polling quietly.
+  }
+}
+
+function startPolling() {
+  stopPolling();
+  pollOnce();
+  pollTimer = setInterval(pollOnce, POLL_INTERVAL_MS);
+}
+
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+async function connectToRoom({ roomCode, serverUrl, accessToken }) {
+  const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] || {};
+  const next = {
+    roomCode: String(roomCode || stored.roomCode || '').trim(),
+    serverUrl: normalizeServerUrl(serverUrl || stored.serverUrl || 'http://localhost:3001'),
+    accessToken: String(accessToken || stored.accessToken || '').trim()
+  };
+  if (!next.roomCode || !next.serverUrl || !next.accessToken) {
+    setStatus('error', 'Room code, an https (or localhost) server URL, and your access token are required');
+    return { success: false, error: 'MISSING_CONFIG' };
+  }
+  config = next;
+  lastSequence = -1;
+  await chrome.storage.local.set({ [STORAGE_KEY]: config });
+  startPolling();
+  return { success: true, roomCode: config.roomCode };
 }
 
 function disconnectRoom() {
-  if (ws) {
-    try {
-      ws.close();
-    } catch (e) {}
-    ws = null;
-  }
-  activeRoomCode = null;
-  isConnected = false;
-  broadcastToPopup({ status: 'disconnected' });
+  stopPolling();
+  const room = config?.roomCode || null;
+  config = null;
+  status = 'disconnected';
+  broadcastToPopup({ status: 'disconnected', room });
   notifyActiveTab({ action: 'SYNC_STATUS', connected: false });
 }
 
-// Send event from streaming tab to party room
-function broadcastMediaEvent(eventType, time) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({
-      type: eventType.toUpperCase(),
-      time,
-      room: activeRoomCode,
-      source: 'extension'
-    }));
+// Local tab played/paused/seeked: post it; the server decides whether
+// this user may control the room and answers with authoritative state.
+async function broadcastMediaEvent(eventType, time, playbackRate) {
+  if (!config) return;
+  const action = String(eventType || '').toUpperCase();
+  if (!['PLAY', 'PAUSE', 'SEEK', 'POSITION'].includes(action)) return;
+  // Suppress the echo of a state we just applied from the room.
+  if (
+    Date.now() - lastRemoteApply.at < 1200
+    && lastRemoteApply.positionSeconds !== null
+    && Math.abs(Number(time) - lastRemoteApply.positionSeconds) < 2
+  ) {
+    return;
+  }
+  try {
+    const { status: httpStatus, data } = await apiRequest('POST', {
+      action,
+      positionSeconds: Number(time),
+      playbackRate: Number(playbackRate) || undefined
+    });
+    if (httpStatus === 200 && data.success) {
+      if (data.applied === false && data.state) applyRemoteState(data.state);
+      else if (data.state) lastSequence = Math.max(lastSequence, Number(data.state.sequenceNumber) || 0);
+    } else if (httpStatus === 403 && data.state) {
+      // HOST_ONLY room and we are not the host: snap back to room state.
+      applyRemoteState(data.state);
+    }
+  } catch (_e) {
+    // Next poll resynchronizes us.
   }
 }
 
-// Notify content script in the current active streaming tab
 function notifyActiveTab(message) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (tabs && tabs[0] && tabs[0].id) {
-      currentTabId = tabs[0].id;
       chrome.tabs.sendMessage(tabs[0].id, message).catch(() => {
-        // Tab might not be a matching streaming tab, which is normal
+        // Tab might not be a matching streaming tab, which is normal.
       });
     }
   });
@@ -111,22 +186,20 @@ function broadcastToPopup(data) {
   chrome.runtime.sendMessage({ from: 'background', ...data }).catch(() => {});
 }
 
-// Handle messages from Popup and Content Scripts
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'JOIN_ROOM') {
-    connectToRoom(request.roomCode);
-    sendResponse({ success: true, roomCode: request.roomCode });
+    connectToRoom(request).then(sendResponse);
   } else if (request.action === 'LEAVE_ROOM') {
     disconnectRoom();
     sendResponse({ success: true });
   } else if (request.action === 'GET_STATUS') {
     sendResponse({
-      isConnected,
-      roomCode: activeRoomCode
+      isConnected: status === 'connected',
+      status,
+      roomCode: config?.roomCode || null
     });
   } else if (request.action === 'MEDIA_EVENT') {
-    // Local tab user played/paused/seeked video
-    broadcastMediaEvent(request.event, request.time);
+    broadcastMediaEvent(request.event, request.time, request.playbackRate);
     sendResponse({ received: true });
   }
   return true;

@@ -89,7 +89,8 @@ function attachVideoListeners(video) {
     chrome.runtime.sendMessage({
       action: 'MEDIA_EVENT',
       event: 'play',
-      time: video.currentTime
+      time: video.currentTime,
+      playbackRate: video.playbackRate
     }).catch(() => {});
   });
 
@@ -98,7 +99,8 @@ function attachVideoListeners(video) {
     chrome.runtime.sendMessage({
       action: 'MEDIA_EVENT',
       event: 'pause',
-      time: video.currentTime
+      time: video.currentTime,
+      playbackRate: video.playbackRate
     }).catch(() => {});
   });
 
@@ -107,7 +109,18 @@ function attachVideoListeners(video) {
     chrome.runtime.sendMessage({
       action: 'MEDIA_EVENT',
       event: 'seek',
-      time: video.currentTime
+      time: video.currentTime,
+      playbackRate: video.playbackRate
+    }).catch(() => {});
+  });
+
+  video.addEventListener('ratechange', () => {
+    if (isSyncing) return;
+    chrome.runtime.sendMessage({
+      action: 'MEDIA_EVENT',
+      event: 'position',
+      time: video.currentTime,
+      playbackRate: video.playbackRate
     }).catch(() => {});
   });
 
@@ -142,7 +155,26 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
-  if (request.action === 'EXEC_PLAY') {
+  if (request.action === 'EXEC_SYNC') {
+    // Extrapolate the server position to now, then correct only when
+    // drift or play/pause state actually differs (polls arrive every 2s).
+    const target = request.playing && request.serverTimeMs
+      ? request.positionSeconds + Math.max(0, Date.now() - request.serverTimeMs) / 1000 * (request.playbackRate || 1)
+      : request.positionSeconds;
+    const drift = Math.abs(v.currentTime - target);
+    const stateDiffers = request.playing === v.paused;
+    if (drift > 1.5 || stateDiffers) {
+      isSyncing = true;
+      if (drift > 1.5) v.currentTime = target;
+      if (request.playbackRate && Math.abs(v.playbackRate - request.playbackRate) > 0.01) {
+        v.playbackRate = request.playbackRate;
+      }
+      if (request.playing && v.paused) v.play().catch(() => {});
+      if (!request.playing && !v.paused) v.pause();
+      setTimeout(() => { isSyncing = false; }, 400);
+      if (stateDiffers) showToast(request.playing ? '▶ Party playback resumed' : '⏸ Party playback paused');
+    }
+  } else if (request.action === 'EXEC_PLAY') {
     isSyncing = true;
     if (Math.abs(v.currentTime - request.time) > 1.5) {
       v.currentTime = request.time;

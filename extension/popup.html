@@ -166,13 +166,17 @@
 
   <div class="card">
     <label for="roomInput">Party Room Code</label>
-    <input type="text" id="roomInput" placeholder="e.g. party-9x3k" />
+    <input type="text" id="roomInput" placeholder="e.g. CW-XXXXXXXXXX" />
+    <label for="serverInput" style="margin-top: 10px;">CoGether Server URL</label>
+    <input type="url" id="serverInput" placeholder="https://api.cogether.tech" />
+    <label for="tokenInput" style="margin-top: 10px;">Access Token</label>
+    <input type="password" id="tokenInput" placeholder="Your CoGether access token" autocomplete="off" />
     <button class="btn" id="connectBtn">Connect to Party</button>
     <button class="btn secondary" id="disconnectBtn" style="display: none;">Leave Sync</button>
   </div>
 
   <div class="hint">
-    Open Netflix, Prime, Disney+, or YouTube in your browser. When everyone has their subscription active, playback syncs smoothly across all tabs.
+    Join the watch room in CoGether first, then connect here with the same account's access token. Open the same title on your own Netflix, Prime, Disney+, or YouTube account — only play/pause/seek state syncs, never the video itself.
   </div>
 
   <div class="platforms">
