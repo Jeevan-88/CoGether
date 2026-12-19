@@ -51,7 +51,7 @@ class DatabaseClient {
       try {
         const { Pool } = pg;
         this.pool = new Pool({
-          connectionString: config.database.url,
+          connectionString: config.database.url.replace(/([?&])sslmode=[^&]*/g, '$1').replace(/[?&]$/, ''),
           max: config.database.poolMax,
           idleTimeoutMillis: config.database.poolIdleTimeoutMs,
           ssl: config.database.ssl

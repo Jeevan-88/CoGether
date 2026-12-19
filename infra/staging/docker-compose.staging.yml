@@ -62,6 +62,7 @@ services:
       # DATABASE_URL=postgresql://USER:PASS@db:5432/DB and DATABASE_SSL=false.
       DATABASE_URL: ${DATABASE_URL:?}
       DATABASE_SSL: ${DATABASE_SSL:-true}
+      DATABASE_SSL_REJECT_UNAUTHORIZED: ${DATABASE_SSL_REJECT_UNAUTHORIZED:-false}
       REDIS_URL: ${REDIS_URL:?}
       REDIS_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET:?}
@@ -162,6 +163,7 @@ services:
       - --total-quota=20
       - --user-quota=4
       - --bps-capacity=10485760
+      - --max-bps=1048576
     mem_limit: 160m
 
 volumes:
