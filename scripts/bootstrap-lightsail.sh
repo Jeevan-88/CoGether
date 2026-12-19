@@ -308,6 +308,8 @@ case "${OUT[DATABASE_URL]}" in
     ;;
 esac
 prompt_value REDIS_URL "Upstash REDIS_URL (rediss://default:...@...upstash.io:6379)" 1 1
+# Accept pasted REDIS_URL="..." form from Upstash console verbatim.
+_r="${OUT[REDIS_URL]}"; _r="${_r#REDIS_URL=}"; _r="${_r#\"}"; _r="${_r%\"}"; set_out REDIS_URL "$_r"
 case "${OUT[REDIS_URL]}" in redis://*|rediss://*) ;; *) die "REDIS_URL must start with rediss:// (Upstash TLS URL)." ;; esac
 prompt_value RESEND_API_KEY "Resend API key" 1 1
 prompt_value GOOGLE_CLIENT_ID "Google OAuth client ID (...apps.googleusercontent.com)" 0 1
