@@ -1,20 +1,35 @@
 /**
  * tokenStore — the single place client code reads/writes auth tokens.
  *
- * Today tokens live in localStorage under the historical keys below
- * (unchanged, so existing sessions keep working). The server ALSO sets
- * HttpOnly `cogether_access` / `cogether_refresh` cookies on login,
- * signup and refresh, and `/api/v1/auth/refresh` accepts the refresh
- * cookie with no body token.
+ * Default mode (flag OFF, current production behaviour, unchanged):
+ * tokens live in localStorage under the historical keys below, so
+ * existing sessions keep working.
  *
- * The planned migration to cookie-only sessions (see
- * ~/workspace/cogether-auth-token-plan.md) then only has to change this
- * module: stop persisting the refresh token, keep the short-lived
- * access token in memory, and let the HttpOnly cookie restore the
- * session. Call sites must not touch localStorage token keys directly.
+ * Cookie-only mode (Sprint 3, staging flag): build the client with
+ *   VITE_AUTH_COOKIE_ONLY=true
+ * and member tokens are NEVER persisted to web storage:
+ * - the short-lived access token lives only in module memory (lost on
+ *   reload, restored via the HttpOnly cookie — see below),
+ * - the refresh token is never read from or written to storage; the
+ *   server-set HttpOnly `cogether_refresh` cookie is the only copy,
+ * - any legacy localStorage token keys from before the flag was turned
+ *   on are purged on first use, so flipping the flag migrates a device.
+ * The server already sets HttpOnly `cogether_access` /
+ * `cogether_refresh` cookies on login/signup/refresh and
+ * `POST /api/v1/auth/refresh` accepts the refresh cookie with no body
+ * token, which is what AuthContext.restoreSession uses on reload.
+ * CSRF: cookie-sourced refresh/logout are origin-checked server-side
+ * (server/routes/auth.js) and the client sends an `x-cogether-client`
+ * header, which a cross-site simple request cannot set.
  *
- * All access is guarded: storage can throw (private mode, quota,
- * disabled cookies/storage) and must never break an auth flow.
+ * Known exception: the legacy guest socket token (`cogether_jwt`,
+ * 5-minute guest session, no server cookie is issued for it) is still
+ * persisted in both modes so the guest flow survives reloads. It is
+ * low-value/short-lived; issuing a guest cookie is a server change
+ * outside this flag.
+ *
+ * All storage access is guarded: storage can throw (private mode,
+ * quota, disabled storage) and must never break an auth flow.
  */
 
 export const ACCESS_TOKEN_KEY = 'cogether_access_token';
@@ -22,6 +37,28 @@ export const REFRESH_TOKEN_KEY = 'cogether_refresh_token';
 // Legacy guest/socket token key used by useWebRTC. Kept distinct from the
 // member access token so a guest socket session never clobbers it.
 export const LEGACY_GUEST_TOKEN_KEY = 'cogether_jwt';
+
+// Test-only override (null = use the build-time flag). Production code
+// must not call this; the flag is fixed at build time by Vite.
+let cookieOnlyOverride = null;
+
+export function isCookieOnlyAuth() {
+  if (cookieOnlyOverride !== null) return cookieOnlyOverride;
+  try {
+    return import.meta.env?.VITE_AUTH_COOKIE_ONLY === 'true';
+  } catch (_e) {
+    return false;
+  }
+}
+
+export function __setCookieOnlyForTests(value) {
+  cookieOnlyOverride = value === null || value === undefined ? null : Boolean(value);
+  if (isCookieOnlyAuth()) purgePersistedMemberTokens();
+}
+
+// In-memory access token: the ONLY home for it in cookie-only mode.
+let memoryAccessToken = null;
+let legacyPurged = false;
 
 function storage() {
   try {
@@ -56,36 +93,74 @@ function remove(key) {
   }
 }
 
+/** Remove member tokens persisted by the pre-flag (localStorage) mode. */
+function purgePersistedMemberTokens() {
+  remove(ACCESS_TOKEN_KEY);
+  remove(REFRESH_TOKEN_KEY);
+  legacyPurged = true;
+}
+
+function ensureMigrated() {
+  if (isCookieOnlyAuth() && !legacyPurged) purgePersistedMemberTokens();
+}
+
 export function getAccessToken() {
+  ensureMigrated();
+  if (isCookieOnlyAuth()) return memoryAccessToken;
   return read(ACCESS_TOKEN_KEY);
 }
 
 export function getRefreshToken() {
+  ensureMigrated();
+  // Cookie-only: the refresh token exists solely in the HttpOnly
+  // cookie; JS must never see or send it in a request body.
+  if (isCookieOnlyAuth()) return null;
   return read(REFRESH_TOKEN_KEY);
 }
 
 export function setAccessToken(token) {
+  ensureMigrated();
+  if (isCookieOnlyAuth()) {
+    memoryAccessToken = token || null;
+    purgePersistedMemberTokens();
+    return;
+  }
   write(ACCESS_TOKEN_KEY, token);
 }
 
 export function setRefreshToken(token) {
+  ensureMigrated();
+  if (isCookieOnlyAuth()) {
+    purgePersistedMemberTokens();
+    return;
+  }
   write(REFRESH_TOKEN_KEY, token);
 }
 
 /**
  * Persist a session returned by login/signup/refresh/MFA/Google/guest.
- * Only fields present in the payload are written, matching the previous
- * per-call-site behaviour exactly:
+ * Default mode: only fields present in the payload are written,
+ * matching the previous per-call-site behaviour exactly:
  * - guest sessions pass { accessToken, clearRefreshToken: true }
  * - flows that may omit refreshToken leave the stored one untouched.
+ * Cookie-only mode: access token goes to memory, refresh token in the
+ * payload is ignored (the HttpOnly cookie already holds it), and any
+ * legacy persisted member tokens are purged.
  */
 export function storeSession({ accessToken, refreshToken, clearRefreshToken = false } = {}) {
+  ensureMigrated();
+  if (isCookieOnlyAuth()) {
+    if (accessToken) memoryAccessToken = accessToken;
+    purgePersistedMemberTokens();
+    return;
+  }
   if (accessToken) write(ACCESS_TOKEN_KEY, accessToken);
   if (refreshToken) write(REFRESH_TOKEN_KEY, refreshToken);
   else if (clearRefreshToken) remove(REFRESH_TOKEN_KEY);
 }
 
 export function clearSession() {
+  memoryAccessToken = null;
   remove(ACCESS_TOKEN_KEY);
   remove(REFRESH_TOKEN_KEY);
 }
@@ -106,6 +181,7 @@ export default {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   LEGACY_GUEST_TOKEN_KEY,
+  isCookieOnlyAuth,
   getAccessToken,
   getRefreshToken,
   setAccessToken,

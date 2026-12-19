@@ -27,6 +27,8 @@ const {
   sendPasswordResetLinkEmail
 } = require('../../services/identity/transactionalEmail');
 
+const { isCookieCsrfSafe } = require('./csrfGuard');
+
 const router = express.Router();
 
 const FRONTEND_URL = (
@@ -70,6 +72,17 @@ function extractCookie(req, name) {
     }
   }
   return null;
+}
+
+// CSRF guard for cookie-sourced refresh/logout: see ./csrfGuard.js.
+function rejectCookieCsrf(req, res) {
+  if (isCookieCsrfSafe(req, [FRONTEND_URL])) return false;
+  res.status(403).json({
+    success: false,
+    error: 'CSRF_ORIGIN_REJECTED',
+    message: 'Cross-site session request rejected.'
+  });
+  return true;
 }
 
 function getClientIp(req) {
@@ -733,6 +746,9 @@ router.post('/login', async (req, res, next) => {
 // ── 4. REFRESH TOKEN ROTATION ─────────────────────────────────────────────
 router.post('/refresh', async (req, res) => {
   try {
+    // Cookie-sourced refresh (cookie-only client) must pass CSRF check;
+    // a body refresh token is itself proof of possession.
+    if (!req.body?.refreshToken && rejectCookieCsrf(req, res)) return;
     const incomingToken = req.body?.refreshToken || extractCookie(req, 'cogether_refresh');
     if (!incomingToken) {
       return res.status(401).json({
@@ -800,6 +816,7 @@ router.post('/refresh', async (req, res) => {
 // ── 5. LOGOUT ─────────────────────────────────────────────────────────────
 router.post('/logout', async (req, res) => {
   try {
+    if (!req.body?.refreshToken && rejectCookieCsrf(req, res)) return;
     const refreshToken = req.body?.refreshToken || extractCookie(req, 'cogether_refresh');
     if (refreshToken) {
       await revokeSession(refreshToken).catch(() => {});
@@ -1133,4 +1150,4 @@ router.delete('/account', requireAuth, async (req, res) => {
   }
 });
 
-module.exports = { authRouter: router, requireAuth };
+module.exports = { authRouter: router, requireAuth, isCookieCsrfSafe };

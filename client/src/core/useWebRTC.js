@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { getAccessToken, getLegacyGuestToken, setLegacyGuestToken, clearLegacyGuestToken } from './tokenStore.js';
+import { mediaConstraints, applyBitrateCap, createSpatialAudio } from '../modules/coplay/camera/togetherMedia.js';
+import { assignSeats } from '../modules/coplay/camera/togetherLayout.js';
 
 const DEFAULT_ICE_SERVERS = {
   iceServers: [
@@ -13,6 +15,10 @@ const DEFAULT_ICE_SERVERS = {
 
 export function useWebRTC(roomId, username, signalingUrl, options = { autoStartMedia: true }) {
   const autoStart = options?.autoStartMedia !== false;
+  // Opt-in: route remote audio through a StereoPanner at the partner's
+  // canonical seat. Caller MUST mute the element playing the same
+  // stream, or the voice plays twice (see togetherMedia.js).
+  const spatialAudio = options?.spatialAudio === true;
   const [localStream, setLocalStream] = useState(null);
   const [remoteStreams, setRemoteStreams] = useState({}); // id -> { stream, username, micEnabled, cameraEnabled }
   const [peerConnectionStates, setPeerConnectionStates] = useState({}); // id -> 'NEW' | 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED' | 'FAILED'
@@ -38,6 +44,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
   const localStreamRef = useRef(null);
   const screenTrackRef = useRef(null);
   const iceServersRef = useRef(DEFAULT_ICE_SERVERS);
+  const spatialRef = useRef({}); // id -> { setSeat, close }
 
   // Helper to send structured client WebRTC lifecycle telemetry to backend
   const sendTelemetry = useCallback((eventType, details = {}) => {
@@ -95,6 +102,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => {
         const sender = pc.addTrack(track, localStreamRef.current);
+        applyBitrateCap(sender, track.kind);
         if (track.kind === 'video') {
           sendersRef.current[remoteId].videoSender = sender;
         } else if (track.kind === 'audio') {
@@ -117,6 +125,14 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     // Remote Track handler
     pc.ontrack = (event) => {
       const incomingStream = event.streams[0];
+      if (spatialAudio && incomingStream) {
+        const seat = assignSeats([username, remoteUsername || 'Participant'])[remoteUsername || 'Participant'];
+        if (spatialRef.current[remoteId]) spatialRef.current[remoteId].setSeat(seat);
+        else {
+          const spatial = createSpatialAudio(incomingStream, seat);
+          if (spatial) spatialRef.current[remoteId] = spatial;
+        }
+      }
       setRemoteStreams((prev) => ({
         ...prev,
         [remoteId]: {
@@ -135,7 +151,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     peersRef.current[remoteId] = pc;
     updatePeerState(remoteId, pc);
     return pc;
-  }, [sendTelemetry, updatePeerState]);
+  }, [sendTelemetry, updatePeerState, spatialAudio, username]);
 
   useEffect(() => {
     if (!roomId || !signalingUrl) return undefined;
@@ -159,12 +175,12 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       let stream = null;
       if (autoStart) {
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          stream = await navigator.mediaDevices.getUserMedia(mediaConstraints());
         } catch (err) {
           console.warn('Could not get video+audio, trying audio only...', err);
           sendTelemetry('camera_permission_denied', { error: err.message });
           try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+            stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ video: false }));
             setCameraEnabled(false);
           } catch (audioErr) {
             console.warn('Could not get any media stream', audioErr);
@@ -414,6 +430,8 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
           delete peersRef.current[id];
         }
         delete sendersRef.current[id];
+        spatialRef.current[id]?.close();
+        delete spatialRef.current[id];
         setPeerConnectionStates((prev) => {
           const updated = { ...prev };
           delete updated[id];
@@ -439,6 +457,8 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       cancelled = true;
       localStreamRef.current?.getTracks().forEach((t) => t.stop());
       screenTrackRef.current?.stop();
+      Object.values(spatialRef.current).forEach((sp) => sp.close());
+      spatialRef.current = {};
       Object.values(peersRef.current).forEach((pc) => pc.close());
       peersRef.current = {};
       sendersRef.current = {};
@@ -450,7 +470,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
   const toggleMic = async () => {
     if (!localStreamRef.current || localStreamRef.current.getAudioTracks().length === 0) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: cameraEnabled, audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ video: cameraEnabled }));
         localStreamRef.current = stream;
         setLocalStream(stream);
         setMicEnabled(true);
@@ -460,6 +480,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
         if (audioTrack) {
           for (const [remoteId, pc] of Object.entries(peersRef.current)) {
             const sender = pc.addTrack(audioTrack, stream);
+            applyBitrateCap(sender, 'audio');
             sendersRef.current[remoteId] = sendersRef.current[remoteId] || {};
             sendersRef.current[remoteId].audioSender = sender;
             const offer = await pc.createOffer();
@@ -487,7 +508,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
   const toggleCamera = async () => {
     if (!localStreamRef.current || localStreamRef.current.getVideoTracks().length === 0) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: micEnabled });
+        const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ audio: micEnabled }));
         localStreamRef.current = stream;
         setLocalStream(stream);
         setCameraEnabled(true);
@@ -497,6 +518,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
         if (videoTrack) {
           for (const [remoteId, pc] of Object.entries(peersRef.current)) {
             const sender = pc.addTrack(videoTrack, stream);
+            applyBitrateCap(sender, 'video');
             sendersRef.current[remoteId] = sendersRef.current[remoteId] || {};
             sendersRef.current[remoteId].videoSender = sender;
             const offer = await pc.createOffer();
@@ -530,7 +552,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       const cameraTrack = localStreamRef.current?.getVideoTracks()[0];
       if (cameraTrack) {
         Object.values(sendersRef.current).forEach(({ videoSender }) => {
-          if (videoSender) videoSender.replaceTrack(cameraTrack);
+          if (videoSender) { videoSender.replaceTrack(cameraTrack); applyBitrateCap(videoSender, 'video'); }
         });
       }
       setIsScreenSharing(false);
@@ -542,7 +564,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
         screenTrackRef.current = screenTrack;
 
         Object.values(sendersRef.current).forEach(({ videoSender }) => {
-          if (videoSender) videoSender.replaceTrack(screenTrack);
+          if (videoSender) { videoSender.replaceTrack(screenTrack); applyBitrateCap(videoSender, 'video', { screen: true }); }
         });
 
         setIsScreenSharing(true);
@@ -552,7 +574,7 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
           const camTrack = localStreamRef.current?.getVideoTracks()[0];
           if (camTrack) {
             Object.values(sendersRef.current).forEach(({ videoSender }) => {
-              if (videoSender) videoSender.replaceTrack(camTrack);
+              if (videoSender) { videoSender.replaceTrack(camTrack); applyBitrateCap(videoSender, 'video'); }
             });
           }
           setIsScreenSharing(false);

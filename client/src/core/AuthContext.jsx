@@ -85,8 +85,13 @@ export function AuthProvider({ children }) {
     try {
       const refreshRes = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // x-cogether-client: custom header a cross-site simple request
+        // cannot set; server origin-checks cookie-sourced refresh/logout
+        // (CSRF defence for the HttpOnly cookie session).
+        headers: { 'Content-Type': 'application/json', 'x-cogether-client': 'web' },
         credentials: 'include',
+        // Cookie-only mode: getRefreshToken() is null, so no token is
+        // sent in the body and the HttpOnly cookie alone restores us.
         body: JSON.stringify({ refreshToken: storedRefreshToken || undefined })
       });
 
@@ -736,7 +741,7 @@ export function AuthProvider({ children }) {
   // Log out of session
   const logout = async () => {
     try {
-      const headers = { 'Content-Type': 'application/json' };
+      const headers = { 'Content-Type': 'application/json', 'x-cogether-client': 'web' };
       if (accessToken) {
         headers['Authorization'] = `Bearer ${accessToken}`;
       }

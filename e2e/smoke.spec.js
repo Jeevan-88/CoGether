@@ -15,9 +15,14 @@ function watchPageErrors(page) {
 }
 
 async function expectRendered(page, minTextLength = 40) {
+  // 30s poll: first render waits on lazy chunk + session restore, and
+  // with no backend the API calls fail slowly. Same assertion, just
+  // not flaky on a loaded machine (observed 2026-12-19: /coshop and
+  // unknown-route rendered correctly but after the old 15s poll).
   await expect
     .poll(async () => (await page.locator('body').innerText()).trim().length, {
-      message: 'page should render visible text'
+      message: 'page should render visible text',
+      timeout: 30_000
     })
     .toBeGreaterThan(minTextLength);
   // The React.lazy route fallback must not be stuck on screen.
