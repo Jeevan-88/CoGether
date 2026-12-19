@@ -12,6 +12,7 @@ import ProfileModal from '../auth/ProfileModal.jsx';
 import LeaderboardModal from './components/LeaderboardModal.jsx';
 import AppleGameDetail from './components/AppleGameDetail.jsx';
 import GamePlayer from './components/GamePlayer.jsx';
+import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
 import './CoPlayGamesHub.css';
 
 // Palette Tokens for SVG Geometric Art
@@ -176,6 +177,61 @@ const MASTER_GAMES = [
     thumb: '/games/thumbnails/hex.webp'
   },
   {
+    id: 'lantern-dash',
+    n: 'Lantern Dash',
+    s: 'custom',
+    c: ['action', 'popular'],
+    p: 1,
+    h: ['#FF8A3D', '#2B1B4D'],
+    sh: 'ci',
+    d: 'Original endless runner on a lantern-lit pier. Leap crates, slide under festival banners, dodge stone pillars and gather floating lanterns as the speed climbs.',
+    ok: 1
+  },
+  {
+    id: 'monsoon-circuit',
+    n: 'Monsoon Circuit',
+    s: 'custom',
+    c: ['racing', 'popular'],
+    p: 1,
+    h: ['#34D399', '#12291F'],
+    sh: 'hex',
+    d: 'Original top-down racing: three laps of a rain-slick circuit against five AI rivals. Keep it on the tarmac — wet grass is slow.',
+    ok: 1
+  },
+  {
+    id: 'prism-pop',
+    n: 'Prism Pop',
+    s: 'custom',
+    c: ['puzzle', 'popular'],
+    p: 1,
+    h: ['#C084FC', '#38BDF8'],
+    sh: 'sq',
+    d: 'Match-3 prism puzzle. Swap neighbouring gems, chain cascades for multiplied points, and make 24 moves count.',
+    ok: 1
+  },
+  {
+    id: 'last-lighthouse',
+    n: 'The Last Lighthouse',
+    s: 'custom',
+    c: ['story', '2p'],
+    p: 2,
+    h: ['#FFD60A', '#101A3D'],
+    sh: 'ci',
+    d: 'Original choice-based story: one stormy night keeping the light for a boat coming home. Your choices decide which keeper you become by dawn.',
+    ok: 1
+  },
+  {
+    id: 'quad-line',
+    n: 'Quad Line',
+    s: 'custom',
+    c: ['puzzle', '2p'],
+    p: 2,
+    h: ['#FFD60A', '#E3262E'],
+    sh: 'sq',
+    d: 'Connect-four duel. Drop discs and line up four in any direction — against the computer or a friend on the same screen.',
+    ok: 1
+  },
+  {
     id: 'drift',
     n: 'Neon Drift',
     s: 'commercial',
@@ -261,7 +317,8 @@ const CATS = [
   ['puzzle', 'Puzzles'],
   ['action', 'Action & runners'],
   ['squad', 'Squad & IO'],
-  ['racing', 'Sports & racing']
+  ['racing', 'Sports & racing'],
+  ['story', 'Story']
 ];
 
 const SECTIONS = [
@@ -274,7 +331,7 @@ const TOP_SLIDE_IDS = ['skydash', 'mythlings', '2048', 'ttt', 'drift', 'orbit', 
 
 // Playable = explicitly ok AND (real embedded URL or built-in in-room game).
 // Placeholder catalog entries (no ok / no launchUrl) must never open a room.
-const BUILTIN_GAME_IDS = new Set(['ttt']);
+// Built-in in-room games (no launchUrl) live in games/builtinGames.js.
 const isPlayableGame = (g) => Boolean(g && g.ok && (g.launchUrl || BUILTIN_GAME_IDS.has(g.id)));
 
 const getModeLabel = (g) => (g.p === 1 ? 'Single-Player' : g.p === 2 ? '2-Player' : g.p === 3 ? '3-Player' : 'Multiplayer');
@@ -1329,7 +1386,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
             game={activeGame}
             onBackToCatalog={handleBackToCatalog}
             onLaunchPlay={(g) => launchGamePlay(g ? g.id : activeGame.id)}
-            onOpenInviteModal={() => setShowInviteModal(true)}
+            onOpenInviteModal={() => launchGamePlay(activeGame.id, 2)}
           />
         )}
 

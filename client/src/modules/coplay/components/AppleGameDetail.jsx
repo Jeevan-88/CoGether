@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Play, Users, ChevronDown, ChevronRight } from 'lucide-react';
 import { getGameLandingData } from '../gameLandingData.js';
+import { isBuiltinGame } from '../games/builtinGames.js';
 import './AppleGameDetail.css';
 
 export default function AppleGameDetail({ 
@@ -9,8 +10,8 @@ export default function AppleGameDetail({
   onLaunchPlay,
   onOpenInviteModal 
 }) {
-  const data = getGameLandingData(game?.id || '2048');
-  const playable = Boolean(game && game.ok && (game.launchUrl || game.id === 'ttt'));
+  const data = getGameLandingData(game?.id || '2048', game);
+  const playable = Boolean(game && game.ok && (game.launchUrl || isBuiltinGame(game.id)));
   const playLabel = playable ? 'PLAY NOW' : 'COMING SOON';
   const [isScrolledPastHero, setIsScrolledPastHero] = useState(false);
 

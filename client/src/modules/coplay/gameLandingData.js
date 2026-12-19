@@ -401,15 +401,134 @@ export const GAME_LANDING_DATA = {
   }
 };
 
-export const getGameLandingData = (gameId) => {
+
+/**
+ * Original generated key-art for built-in games (no external assets):
+ * a gradient scene with the game's motif glyph, as an inline SVG.
+ */
+const builtinArt = (c1, c2, glyph, label) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900">`
+    + `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">`
+    + `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>`
+    + `<rect width="1600" height="900" fill="url(#g)"/>`
+    + `<circle cx="1250" cy="200" r="130" fill="rgba(255,255,255,0.14)"/>`
+    + `<circle cx="300" cy="720" r="190" fill="rgba(0,0,0,0.18)"/>`
+    + `<text x="800" y="470" font-size="300" text-anchor="middle">${glyph}</text>`
+    + `<text x="800" y="620" font-family="sans-serif" font-size="54" font-weight="bold" `
+    + `fill="rgba(255,255,255,0.92)" text-anchor="middle">${label}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
+
+const builtinLanding = (id, title, subtitle, colors, glyph, about, howToPlay, features) => ({
+  id,
+  title,
+  subtitle,
+  scenes: [0, 1, 2, 3].map((i) => ({
+    image: builtinArt(colors[i % colors.length], colors[(i + 1) % colors.length], glyph, title),
+  })),
+  about: { title: `About ${title}`, desc1: about, image: builtinArt(colors[0], colors[1], glyph, title) },
+  howToPlay: howToPlay.map(([t, desc], i) => ({ step: `0${i + 1}`, title: t, desc })),
+  features: features.map(([t, desc]) => ({ title: t, desc })),
+  modes: [
+    { name: 'Solo', desc: 'Play at your own pace and chase your best score.' },
+    { name: 'Room Duel', desc: 'Invite a friend — scores sync live in the split-screen arena.' },
+  ],
+  ctaHeadline: `Ready to Play ${title}?`,
+  ctaSubtext: 'An original CoGether game, built in-house. No downloads, plays right in the room.',
+  isPlayable: true,
+});
+
+GAME_LANDING_DATA['lantern-dash'] = builtinLanding(
+  'lantern-dash', 'Lantern Dash',
+  'An endless sprint along a lantern-lit pier.',
+  ['#2B1B4D', '#7C2D5E', '#B45309', '#1B2450'], '🏮',
+  'Sprint a festival pier over night water. Leap the crates, slide under the banners, dodge the stone pillars, and gather floating lanterns while the speed keeps climbing. Three hearts stand between you and the dark.',
+  [['Switch Lanes', 'Arrow keys, A/D, swipe, or the on-screen buttons.'],
+   ['Jump & Slide', 'Up/Space leaps crates; Down slides under festival banners. Pillars must be dodged.'],
+   ['Gather Lanterns', 'Each floating lantern is worth 25 points. The course is seeded hourly, so room partners race the identical pier.']],
+  [['Speed Ramp', 'The longer you survive, the faster the pier rushes past.'],
+   ['Shared Course', 'Hourly seed means duels are decided by skill, not luck.'],
+   ['Touch Friendly', 'Swipes and big buttons, no keyboard required.']]
+);
+
+GAME_LANDING_DATA['monsoon-circuit'] = builtinLanding(
+  'monsoon-circuit', 'Monsoon Circuit',
+  'Three laps. Five rivals. One very wet circuit.',
+  ['#12291F', '#14532D', '#1E3A5F', '#0F766E'], '🌧️',
+  'Top-down racing in the rain against five AI rivals. Wet tarmac, spray, puddles, and grass that punishes every shortcut. Finish position, time, and best lap decide your score.',
+  [['Drive', 'Up accelerates, Down brakes and reverses, Left/Right steer. WASD works too.'],
+   ['Stay on Tarmac', 'Grass caps your speed hard. Brake before the tight bends.'],
+   ['Beat the Field', 'Meera, Kabir, Anaya, Rohan and Isha all want the Monsoon Cup. The field is seeded hourly for fair duels.']],
+  [['Five AI Rivals', 'Each with their own pace and racing line.'],
+   ['Live Position', 'Lap, position, speed and best lap on the HUD.'],
+   ['Touch Pedals', 'Steering and pedals on screen for mobile racers.']]
+);
+
+GAME_LANDING_DATA['prism-pop'] = builtinLanding(
+  'prism-pop', 'Prism Pop',
+  'Match the prisms. Chain the cascades.',
+  ['#2A1B4D', '#5B21B6', '#9D174D', '#1D4ED8'], '💎',
+  'A match-3 puzzle of glowing prisms. Swap neighbours to line up three or more; falling prisms can cascade into multiplied combos. You have 24 moves — make every one count.',
+  [['Swap', 'Tap two neighbouring prisms, or drag one toward its neighbour.'],
+   ['Match 3+', 'Lines of three or more pop. Longer lines and cascades score far more.'],
+   ['Beat the Board', 'The board is seeded hourly, so everyone in the room solves the identical grid.']],
+  [['Cascade Multipliers', 'Chain reactions multiply: ×2, ×3 and beyond.'],
+   ['Star Rating', 'Earn up to three stars for a sparkling score.'],
+   ['Fair Duels', 'Identical hourly board for every player in the room.']]
+);
+
+GAME_LANDING_DATA['last-lighthouse'] = builtinLanding(
+  'last-lighthouse', 'The Last Lighthouse',
+  'One storm. One light. One boat coming home.',
+  ['#101A3D', '#1E3A5F', '#7C2D12', '#0B1026'], '🗼',
+  'An original choice-based story. The keeper is ill, the storm is early, and your sister is bringing the fishing boat home through the reef. Tonight the light is yours — and your choices decide which keeper you become by dawn.',
+  [['Read & Choose', 'Every scene ends in a decision. There are no wrong answers, only different keepers.'],
+   ['Shape Your Stats', 'Choices build Nerve, Heart and Craft.'],
+   ['Compare Endings', 'Four endings. Read together in a room and compare the keeper each of you became.']],
+  [['Original Story', 'Written for CoGether — no borrowed worlds.'],
+   ['Four Endings', 'The Storm Keeper, the Keeper of People, the True Keeper… or all three.'],
+   ['Together Friendly', 'Progress syncs in the room so partners can read side by side.']]
+);
+
+GAME_LANDING_DATA['quad-line'] = builtinLanding(
+  'quad-line', 'Quad Line',
+  'Drop. Connect. Four in a row wins.',
+  ['#16224D', '#1E2A5A', '#7F1D1D', '#713F12'], '🔴',
+  'The connect-four duel, CoGether style. Drop golden discs against the computer — it blocks, it punishes, it plans two moves deep — or pass and play with a friend on the same screen.',
+  [['Pick a Column', 'Tap any cell to drop your disc into that column.'],
+   ['Connect Four', 'Horizontal, vertical or diagonal — any line of four wins.'],
+   ['Outsmart the AI', 'It takes wins, blocks yours, and sets traps. Watch the diagonals.']],
+  [['Two Modes', 'Vs computer, or two players on one screen.'],
+   ['Room Score Sync', 'Wins and draws tally into your duel score.'],
+   ['Instant Rematch', 'Short rounds, long rivalries.']]
+);
+
+export const getGameLandingData = (gameId, game = null) => {
   if (GAME_LANDING_DATA[gameId]) {
     return GAME_LANDING_DATA[gameId];
   }
-  const base = GAME_LANDING_DATA['2048'];
+  // Honest fallback: never dress an unknown/coming-soon game in another
+  // game's screenshots or copy. Use its own catalog name/description.
+  const title = game?.n || game?.title || gameId.toUpperCase();
+  const colors = game?.h && game.h.length >= 2 ? game.h : ['#1D1D1F', '#3A3A3C'];
+  const art = builtinArt(colors[0], colors[1], '🎮', title);
   return {
-    ...base,
     id: gameId,
-    title: gameId.toUpperCase(),
-    subtitle: 'Classic arcade gaming on CoPlay.'
+    title,
+    subtitle: game?.ok ? 'Playable now on CoPlay.' : 'Coming soon to CoPlay.',
+    scenes: [{ image: art }, { image: art }, { image: art }, { image: art }],
+    about: {
+      title: `About ${title}`,
+      desc1: game?.d || 'This game is not available yet. We will open its room when it is ready to play.',
+      image: art,
+    },
+    howToPlay: [],
+    features: [],
+    modes: [],
+    ctaHeadline: game?.ok ? `Ready to Play ${title}?` : `${title} is coming soon`,
+    ctaSubtext: game?.ok
+      ? 'Start solo or invite friends to a live room on CoPlay.'
+      : 'This title is still in the works — its room opens when the game is ready.',
+    isPlayable: Boolean(game?.ok),
   };
 };

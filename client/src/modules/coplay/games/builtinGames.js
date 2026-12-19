@@ -1,0 +1,37 @@
+/**
+ * Registry of CoPlay games rendered in-room as React components (no iframe,
+ * no external assets). Catalog entries with these ids are playable without a
+ * launchUrl; everything else needs a real launchUrl to be playable.
+ * Keep this file tiny — hub/shell import it eagerly, game code is lazy.
+ */
+export const BUILTIN_GAME_IDS = new Set([
+  'ttt',               // Tic Tac Duel
+  'lantern-dash',      // endless runner
+  'monsoon-circuit',   // top-down racing
+  'prism-pop',         // match-3 puzzle
+  'last-lighthouse',   // choice-based story
+  'quad-line',         // connect four
+]);
+
+export function isBuiltinGame(id) {
+  return BUILTIN_GAME_IDS.has(id);
+}
+
+/**
+ * Report score/state to GameShell using the same COPLAY_GAME_SYNC
+ * postMessage contract the embedded iframe games use. GameShell validates
+ * the origin and relays score/board/over/won to room partners.
+ */
+export function postGameSync(payload) {
+  if (typeof window === 'undefined') return;
+  window.postMessage(
+    { type: 'COPLAY_GAME_SYNC', payload },
+    window.location.origin
+  );
+}
+
+/** True when a key event is aimed at a text field (e.g. room chat). */
+export function isTypingTarget(event) {
+  const t = event && event.target;
+  return Boolean(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
+}

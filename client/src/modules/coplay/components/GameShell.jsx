@@ -16,6 +16,7 @@ import ProfileModal from '../../auth/ProfileModal.jsx';
 import { useSocial } from '../../../core/SocialContext.jsx';
 import { useAuth } from '../../../core/AuthContext.jsx';
 import { getSignalingUrl } from '../../../core/signalingConfig.js';
+import { isBuiltinGame } from '../games/builtinGames.js';
 import './GameShell.css';
 
 const SIGNALING_URL = getSignalingUrl();
@@ -82,7 +83,7 @@ export default function GameShell({
   // Normalize game object properties (n -> title, thumb -> thumbnail) - Memoized to prevent infinite re-launch
   const normalizedGame = React.useMemo(() => {
     if (!game) return null;
-    const isBuiltin = game.id === 'ttt'; // rendered in-room, no iframe
+    const isBuiltin = isBuiltinGame(game.id); // rendered in-room, no iframe
     let url = game.launchUrl || game.url || (isBuiltin ? '' : `/games/${game.id}/index.html`);
     if (game.id === 'afterhours' && !url.includes('autoplay=true')) {
       url += (url.includes('?') ? '&' : '?') + 'autoplay=true';
@@ -142,7 +143,7 @@ export default function GameShell({
       return;
     }
 
-    if (normalizedGame.id === 'ttt') {
+    if (isBuiltinGame(normalizedGame.id)) {
       // Built-in game: GameViewport/GameSplitArena render it directly.
       setLaunchError(null);
       setLoading(false);
