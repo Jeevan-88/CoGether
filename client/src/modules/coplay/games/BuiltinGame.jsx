@@ -23,6 +23,9 @@ const LAZY_GAMES = {
   'serpent-trail': lazy(() => import('./SerpentTrail.jsx')),
   'kindred-elements': lazy(() => import('./KindredElements.jsx')),
   'rulebound': lazy(() => import('./Rulebound.jsx')),
+  'pen-fight-3d': lazy(() => import('./PenFight3D.jsx')),
+  'penguin-knockout': lazy(() => import('./PenguinKnockout.jsx')),
+  'seven-stones': lazy(() => import('./SevenStones.jsx')),
 };
 
 export default function BuiltinGame({ gameId, currentUsername = 'You' }) {

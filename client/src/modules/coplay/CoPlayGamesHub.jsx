@@ -181,23 +181,23 @@ const MASTER_GAMES = [
     id: 'lantern-dash',
     n: 'Lantern Dash',
     s: 'custom',
-    c: ['action', 'popular'],
+    c: ['casual', 'racing', 'multiplayer'],
     p: 1,
     h: ['#FF8A3D', '#2B1B4D'],
     sh: 'ci',
     d: 'Original endless runner on a lantern-lit pier. Leap crates, slide under festival banners, dodge stone pillars and gather floating lanterns as the speed climbs.',
-    ok: 1
+    ok: 1, thumb: '/games/covers/lantern-dash.svg'
   },
   {
     id: 'monsoon-circuit',
     n: 'Monsoon Circuit',
     s: 'custom',
-    c: ['racing', 'popular'],
+    c: ['racing', 'multiplayer'],
     p: 1,
     h: ['#34D399', '#12291F'],
     sh: 'hex',
     d: 'Original top-down racing: three laps of a rain-slick circuit against five AI rivals. Keep it on the tarmac — wet grass is slow.',
-    ok: 1
+    ok: 1, thumb: '/games/covers/monsoon-circuit.svg'
   },
   {
     id: 'prism-pop',
@@ -291,12 +291,12 @@ const MASTER_GAMES = [
     id: 'metro-rush',
     n: 'Metro Rush',
     s: 'custom',
-    c: ['action', 'popular', 'racing'],
+    c: ['3d', 'racing', 'multiplayer'],
     p: 1,
     h: ['#FF8A3D', '#2B1B4D'],
     sh: 'ci',
     d: 'Flagship 3D endless runner on a sunset metro line. Switch lanes, leap barriers, slide under gantries, ride train roofs off ramps and grab coins as the speed climbs.',
-    ok: 1
+    ok: 1, thumb: '/games/covers/metro-rush.svg'
   },
   {
     id: 'ember-vale',
@@ -346,12 +346,12 @@ const MASTER_GAMES = [
     id: 'kindred-elements',
     n: 'Kindred Elements',
     s: 'custom',
-    c: ['puzzle', 'popular'],
+    c: ['casual', 'multiplayer'],
     p: 2,
     h: ['#FFB02E', '#1D1438'],
     sh: 'ci',
     d: 'Discovery game: combine Ember, Rain, Stone and Breeze into fifty discoveries, from Steam to Dawn. Your collection saves; three hourly goals reset for the whole room to race.',
-    ok: 1
+    ok: 1, thumb: '/games/covers/kindred-elements.svg'
   },
   {
     id: 'rulebound',
@@ -363,6 +363,24 @@ const MASTER_GAMES = [
     sh: 'sq',
     d: 'The gatekeeper adds one absurd rule every round — mention a colour, name a planet, the letter E is banned — and your one phrase must obey them all. How many rules can you survive?',
     ok: 1
+  },
+  {
+    id: 'pen-fight-3d', n: 'Pen Fight 3D', s: 'custom', c: ['3d','multiplayer','casual'], p: 2,
+    h: ['#E3262E','#FFFFFF'], sh: 'sq',
+    d: 'School-desk classic in 3D. Drag to aim, flick to strike, and knock the rival pen clean off the table. Best of five rounds.',
+    ok: 1, thumb: '/games/covers/pen-fight-3d.svg'
+  },
+  {
+    id: 'penguin-knockout', n: 'Penguin Knockout', s: 'custom', c: ['multiplayer','casual'], p: 2,
+    h: ['#7CC7E8','#E3262E'], sh: 'ci',
+    d: 'Slippery penguins, shrinking ice. Dash into rivals and bump everyone else into the sea — last penguin standing wins.',
+    ok: 1, thumb: '/games/covers/penguin-knockout.svg'
+  },
+  {
+    id: 'seven-stones', n: 'Seven Stones', s: 'custom', c: ['casual','multiplayer'], p: 2,
+    h: ['#FFB02E','#E3262E'], sh: 'hex',
+    d: 'Lagori, the street classic. Smash the seven-stone stack with one throw, then rebuild it before the fielder tags you.',
+    ok: 1, thumb: '/games/covers/seven-stones.svg'
   },
   {
     id: 'drift',
@@ -445,14 +463,15 @@ const MASTER_GAMES = [
 
 const CATS = [
   ['all', 'All games'],
-  ['popular', 'Popular'],
-  ['2p', '2 players'],
-  ['puzzle', 'Puzzles'],
-  ['action', 'Action & runners'],
-  ['squad', 'Squad & IO'],
-  ['racing', 'Sports & racing'],
-  ['story', 'Story']
+  ['3d', '3D games'],
+  ['multiplayer', 'Multiplayer room'],
+  ['casual', 'Casual'],
+  ['racing', 'Racing']
 ];
+// Owner-curated quality shelf (2026-12-20): only these 7 are shown for now.
+// Every other catalog game stays in code, hidden until it earns its place.
+const FEATURED_GAME_IDS = ['metro-rush','pen-fight-3d','penguin-knockout','seven-stones','lantern-dash','monsoon-circuit','kindred-elements'];
+const FEATURED_GAMES = FEATURED_GAME_IDS.map((id) => MASTER_GAMES.find((g) => g.id === id)).filter(Boolean);
 
 const SECTIONS = [
   ['custom', 'Our custom games', 'Built in house'],
@@ -460,7 +479,7 @@ const SECTIONS = [
   ['partner', 'Partnered games', 'From studios we work with']
 ];
 
-const TOP_SLIDE_IDS = ['metro-rush', 'skydash', '2048', 'ttt', 'lantern-dash', 'hex', 'ember-vale'];
+const TOP_SLIDE_IDS = FEATURED_GAME_IDS;
 
 // Playable = explicitly ok AND (real embedded URL or built-in in-room game).
 // Placeholder catalog entries (no ok / no launchUrl) must never open a room.
@@ -912,7 +931,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   // Filtered games for showcase rows
   const filteredCatalog = useMemo(() => {
     const tokens = searchQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    return MASTER_GAMES.filter((g) => {
+    return FEATURED_GAMES.filter((g) => {
       const matchCat = activeCategory === 'all' || g.c.includes(activeCategory);
       if (!matchCat) return false;
       if (!tokens.length) return true;
@@ -999,7 +1018,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           </div>
           <div className="coplay-sgi">
             {CATS.map(([cId, label]) => {
-              const count = cId === 'all' ? MASTER_GAMES.length : MASTER_GAMES.filter((g) => g.c.includes(cId)).length;
+              const count = cId === 'all' ? FEATURED_GAMES.length : FEATURED_GAMES.filter((g) => g.c.includes(cId)).length;
               const isActive = activeView === 'home' && activeCategory === cId;
               return (
                 <button
@@ -1016,30 +1035,6 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
                 </button>
               );
             })}
-          </div>
-        </div>
-
-        {/* Sections Group */}
-        <div className={`coplay-sg ${collapsedGroups.has('sec') ? 'collapsed' : ''}`}>
-          <div className="coplay-sec-hdr" onClick={() => toggleGroup('sec')}>
-            <span>SECTIONS</span>
-            <i></i>
-          </div>
-          <div className="coplay-sgi">
-            {SECTIONS.map(([sId, title]) => (
-              <button
-                key={sId}
-                className="coplay-nav-link"
-                onClick={() => {
-                  setActiveView('home');
-                  setMobileMenuOpen(false);
-                  const el = document.getElementById(`section-${sId}`);
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                <span>{title.replace('Our ', '')}</span>
-              </button>
-            ))}
           </div>
         </div>
 
@@ -1197,7 +1192,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           <button
             type="button"
             className="btn-coplay-yellow"
-            onClick={() => launchGamePlay('ttt', 2)}
+            onClick={() => launchGamePlay('pen-fight-3d', 2)}
           >
             <Swords size={15} />
             <span>Play with a friend</span>
@@ -1220,299 +1215,40 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             VIEW A: HOME VIEW (HERO + 3D DECK + TRENDING + SHOWCASE ROWS)
             ────────────────────────────────────────────────────────────────── */}
         {activeView === 'home' && (
-          <main className={`coplay-home-main ${isTransitioningToGame ? 'fading-out' : ''}`}>
-            {/* 1. Hero Title Banner with Rising Staggered Letters & Yellow Underline */}
-            <section className="coplay-hero-banner">
-              <span className="coplay-hero-kicker">
-                <Flame size={14} /> MULTIPLAYER GAMING ARCADE
-              </span>
-              <h1 className="coplay-hero-title">
-                {Array.from('COPLAY').map((char, idx) => (
-                  <span 
-                    key={idx} 
-                    className="coplay-hero-letter" 
-                    style={{ '--i': idx }}
-                  >
-                    {char}
-                  </span>
+          <main className={`coplay-home-main coplay-shelf ${isTransitioningToGame ? 'fading-out' : ''}`}>
+            <section className="coplay-shelf-head">
+              <h1>CoPlay</h1>
+              <p>Seven games, made properly. Pick one, open a room, invite a friend.</p>
+            </section>
+            {filteredCatalog.length === 0 ? (
+              <div className="coplay-shelf-empty">
+                <b>No games match “{searchQuery.trim()}”</b>
+                <p>Try “pen”, “penguin” or “stones”.</p>
+                <button type="button" className="btn-coplay-yellow" onClick={() => { setSearchQuery(''); setActiveCategory('all'); }}>Clear search</button>
+              </div>
+            ) : (
+              <section className="coplay-shelf-grid" aria-label="Games">
+                {filteredCatalog.map((game) => (
+                  <article key={game.id} className="coplay-rect-card" onClick={() => openGameDetail(game.id)}>
+                    <div className="coplay-rect-art">
+                      <RenderGameSvg game={game} className="coplay-rect-img" />
+                      <span className="coplay-rect-badge">{getCategoryLabel(game)}</span>
+                    </div>
+                    <div className="coplay-rect-body">
+                      <h2>{game.n}</h2>
+                      <p>{game.d}</p>
+                      <div className="coplay-rect-actions">
+                        <button type="button" className="btn-coplay-yellow" onClick={(e) => { e.stopPropagation(); launchGamePlay(game.id, 2); }}>
+                          <Play size={15} /> Play with friend
+                        </button>
+                        <button type="button" className="btn-coplay-ghost" onClick={(e) => { e.stopPropagation(); launchGamePlay(game.id, 1); }}>Solo</button>
+                      </div>
+                    </div>
+                  </article>
                 ))}
-              </h1>
-              <div className="coplay-hero-underline"></div>
-              <p className="coplay-hero-sub">
-                Play together, from anywhere · Solo · Duo · Trio · Squad
-              </p>
-            </section>
-
-            {/* 2. Horizontal 3D Interactive Carousel / Deck (hidden while
-                searching: it is unfiltered and made search look broken) */}
-            {!isSearching && (
-            <section className="coplay-deck-section">
-              <div className="coplay-deck-header">
-                <div className="coplay-deck-heading-group">
-                  <h2 className="coplay-deck-title">Play top games here</h2>
-                  <span className="coplay-deck-subtitle">Scroll sideways · Play inside the slide</span>
-                </div>
-                <div className="coplay-deck-nav-buttons">
-                  <button 
-                    className="coplay-circle-btn" 
-                    onClick={() => scrollToSlide(Math.max(0, activeSlideIndex - 1))}
-                    aria-label="Previous slide"
-                  >
-                    ←
-                  </button>
-                  <button 
-                    className="coplay-circle-btn" 
-                    onClick={() => scrollToSlide(Math.min(TOP_SLIDE_IDS.length - 1, activeSlideIndex + 1))}
-                    aria-label="Next slide"
-                  >
-                    →
-                  </button>
-                </div>
-              </div>
-
-              <div 
-                className="coplay-deck-frame" 
-                ref={dkRef}
-                onMouseMove={(e) => {
-                  const dk = dkRef.current;
-                  if (!dk) return;
-                  const rect = dk.getBoundingClientRect();
-                  const x = (e.clientX - rect.left) / rect.width - 0.5;
-                  const y = (e.clientY - rect.top) / rect.height - 0.5;
-                  dk.style.transform = `perspective(1800px) rotateX(${2.5 - y * 5}deg) rotateY(${x * 6}deg)`;
-                }}
-                onMouseLeave={() => {
-                  if (dkRef.current) dkRef.current.style.transform = '';
-                }}
-              >
-                <div 
-                  className="coplay-deck-track" 
-                  ref={trkRef} 
-                  onScroll={updateDeck3DEffect}
-                >
-                  {TOP_SLIDE_IDS.map((gId, sIdx) => {
-                    const g = MASTER_GAMES.find((m) => m.id === gId) || MASTER_GAMES[0];
-                    return (
-                      <article key={gId} className="coplay-slide-card">
-                        <div className="coplay-slide-info">
-                          <span className="coplay-badge-pill">
-                            {g.ok ? 'Play right here' : 'Top game'} · {getModeLabel(g)}
-                          </span>
-                          <h2 className="coplay-slide-title">{g.n}</h2>
-                          <p className="coplay-slide-desc">{g.d}</p>
-                          <div className="coplay-slide-actions">
-                            <button 
-                              type="button" 
-                              className="btn-coplay-yellow"
-                              onClick={() => launchGamePlay(g.id, g.p === 'any' ? 3 : g.p)}
-                            >
-                              Open room
-                            </button>
-                            <button 
-                              type="button" 
-                              className="btn-coplay-ghost"
-                              onClick={() => openGameDetail(g.id)}
-                            >
-                              Game details
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Interactive In-Slide Canvas for 2048 & Tic Tac Duel */}
-                        <div className="coplay-slide-play-panel">
-                          {gId === '2048' ? (
-                            <>
-                              <div className="coplay-slide-play-header">
-                                <span>SCORE</span>
-                                <b>{slide2048Score}</b>
-                              </div>
-                              <div className="coplay-2048-board">
-                                {slide2048Board.map((val, cellIdx) => {
-                                  const c = TILE_COLORS[Math.min(val, 2048)] || TILE_COLORS[0];
-                                  return (
-                                    <div 
-                                      key={cellIdx} 
-                                      className="coplay-2048-tile"
-                                      style={{ background: c[0], color: c[1] }}
-                                    >
-                                      {val || ''}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                              <button 
-                                type="button" 
-                                className="btn-coplay-ghost btn-coplay-sm"
-                                onClick={init2048}
-                              >
-                                New game
-                              </button>
-                              {slide2048Over && (
-                                <div className="coplay-slide-overlay">
-                                  <b>Game over</b>
-                                  <span>Final Score: {slide2048Score}</span>
-                                  <button type="button" className="btn-coplay-yellow btn-coplay-sm" onClick={init2048}>
-                                    Play again
-                                  </button>
-                                </div>
-                              )}
-                            </>
-                          ) : gId === 'ttt' ? (
-                            <>
-                              <div className="coplay-slide-play-header">
-                                <span>YOU ✕ &nbsp;vs&nbsp; COMPUTER ○</span>
-                              </div>
-                              <div className="coplay-ttt-board">
-                                {slideTTTBoard.map((cell, cellIdx) => (
-                                  <button
-                                    key={cellIdx}
-                                    className={`coplay-ttt-cell ${cell ? cell.toLowerCase() : ''}`}
-                                    disabled={!!cell || !!slideTTTWinner}
-                                    onClick={() => handleTTTClick(cellIdx)}
-                                  >
-                                    {cell}
-                                  </button>
-                                ))}
-                              </div>
-                              <button 
-                                type="button" 
-                                className="btn-coplay-ghost btn-coplay-sm"
-                                onClick={resetTTT}
-                              >
-                                Reset board
-                              </button>
-                              {slideTTTWinner && (
-                                <div className="coplay-slide-overlay">
-                                  <b>
-                                    {slideTTTWinner === 'X' ? 'You win! 🎉' : slideTTTWinner === 'O' ? 'Computer wins!' : 'Draw!'}
-                                  </b>
-                                  <span>{slideTTTWinner === 'draw' ? 'Nobody blinked' : 'Three in a row'}</span>
-                                  <button type="button" className="btn-coplay-yellow btn-coplay-sm" onClick={resetTTT}>
-                                    Rematch
-                                  </button>
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <RenderGameSvg game={g} className="coplay-slide-artwork" />
-                              <span className="coplay-badge-pill">Opens in live room</span>
-                            </>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Dots indicator */}
-              <div className="coplay-deck-dots">
-                {TOP_SLIDE_IDS.map((_, i) => (
-                  <button
-                    key={i}
-                    className={`coplay-deck-dot ${i === activeSlideIndex ? 'active' : ''}`}
-                    onClick={() => scrollToSlide(i)}
-                    aria-label={`Slide ${i + 1}`}
-                  />
-                ))}
-              </div>
-            </section>
-
+              </section>
             )}
-            {/* 3. Trending Now 3D Carousel Stage */}
-            {!isSearching && (
-            <section className="coplay-trending-section">
-              <div className="coplay-row-header" style={{ padding: 0 }}>
-                <h2 className="coplay-row-title">Trending now</h2>
-                <span className="coplay-row-desc">Click center card to inspect</span>
-              </div>
-              <div className="coplay-stage-3d">
-                {trendingList.map((g, idx) => {
-                  const n = trendingList.length;
-                  const diff = ((idx - trendingIndex + n + n / 2) % n) - n / 2;
-                  const absDiff = Math.abs(diff);
-                  const isCenter = diff === 0;
-                  const spacing = 190;
-
-                  return (
-                    <div
-                      key={g.id}
-                      className="coplay-card-3d"
-                      style={{
-                        transform: `translateX(${diff * spacing}px) scale(${isCenter ? 1.18 : 0.86 - absDiff * 0.04})`,
-                        opacity: absDiff > 2.5 ? 0 : isCenter ? 1 : Math.max(0.2, 0.75 - absDiff * 0.22),
-                        filter: isCenter ? 'none' : `blur(${absDiff * 1.5}px)`,
-                        zIndex: 10 - Math.round(absDiff),
-                        pointerEvents: absDiff > 2.5 ? 'none' : 'auto'
-                      }}
-                      onClick={() => {
-                        if (isCenter) openGameDetail(g.id);
-                        else setTrendingIndex(idx);
-                      }}
-                    >
-                      <RenderGameSvg game={g} />
-                      <span className="card-mode">{getModeLabel(g)}</span>
-                      <span className="card-category">{getCategoryLabel(g)}</span>
-                      <b>{g.n}</b>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="coplay-trending-controls">
-                <button className="coplay-circle-btn" onClick={prevTrending} aria-label="Previous">
-                  ←
-                </button>
-                <button className="coplay-circle-btn" onClick={nextTrending} aria-label="Next">
-                  →
-                </button>
-              </div>
-            </section>
-
-            )}
-            {/* 4. Categorized Game Showcase Rows */}
-            <section className="coplay-showcase-section">
-              {filteredCatalog.length === 0 && (
-                <div className="coplay-row-group" style={{ textAlign: 'center', padding: '32px 16px' }}>
-                  <b>No games match “{searchQuery.trim()}”</b>
-                  <p style={{ opacity: 0.75 }}>Try a different name, or clear the search.</p>
-                  <button type="button" className="btn-coplay-yellow" onClick={() => { setSearchQuery(''); setActiveCategory('all'); }}>
-                    Clear search
-                  </button>
-                </div>
-              )}
-              {SECTIONS.map(([sId, title, desc]) => {
-                // Playable games first; placeholders stay visible but
-                // clearly gated as Coming soon (never a gray-box room).
-                const list = filteredCatalog.filter((g) => g.s === sId)
-                  .sort((a, b) => Number(isPlayableGame(b)) - Number(isPlayableGame(a)));
-                if (!list.length) return null;
-                return (
-                  <div key={sId} id={`section-${sId}`} className="coplay-row-group">
-                    <div className="coplay-row-header">
-                      <h3 className="coplay-row-title">{title}</h3>
-                      <span className="coplay-row-desc">{desc}</span>
-                    </div>
-                    <div className="coplay-row-scroll">
-                      {list.map((game) => (
-                        <div 
-                          key={game.id} 
-                          className="coplay-game-card"
-                          onClick={() => openGameDetail(game.id)}
-                        >
-                          <RenderGameSvg game={game} />
-                          <span className="card-mode">{getModeLabel(game)}</span>
-                          
-                          <span className="card-category">{getCategoryLabel(game)}</span>
-                          <span className="card-category">{isPlayableGame(game) ? 'Playable' : game.remaster ? 'Remastering' : 'Coming soon'}</span>
-                          <b>{game.n}</b>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
+            <p className="coplay-shelf-note">More games are being remastered and will join this shelf when they are ready.</p>
           </main>
         )}
 

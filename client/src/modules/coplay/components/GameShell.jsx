@@ -284,21 +284,21 @@ export default function GameShell({
 
       if (typeof payload.score === 'number') {
         setLocalScore(payload.score);
-        webrtc.sendScore(payload.score);
+        webrtc.sendScore?.(payload.score);
       }
 
       if (payload.board) {
-        webrtc.sendBoardUpdate(payload.board);
+        webrtc.sendBoardUpdate?.(payload.board);
       }
 
       if (payload.over) {
         setLocalOver(true);
-        webrtc.sendEliminated();
+        webrtc.sendEliminated?.();
       }
 
       if (payload.won) {
         setLocalWon(true);
-        webrtc.sendVictory();
+        webrtc.sendVictory?.();
       }
     };
 

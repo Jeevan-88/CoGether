@@ -25,6 +25,9 @@ export const BUILTIN_GAME_IDS = new Set([
   'serpent-trail',     // grid serpent
   'kindred-elements',  // discovery / crafting tree
   'rulebound',         // escalating-rule gatekeeper puzzle
+  'pen-fight-3d',      // 3D desk pen flicking
+  'penguin-knockout',  // ice arena bumper
+  'seven-stones',      // lagori stack + rebuild
 ]);
 
 export function isBuiltinGame(id) {
