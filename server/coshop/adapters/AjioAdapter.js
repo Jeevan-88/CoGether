@@ -38,14 +38,17 @@ class AjioAdapter extends RetailerAdapter {
       }
     });
 
-    this.affiliateTag = process.env.AJIO_AFFILIATE_TAG || 'cogether_ajio';
+    // No invented tags: null until AJIO affiliate approval sets the env var.
+    this.affiliateTag = process.env.AJIO_AFFILIATE_TAG || null;
   }
 
   generateAffiliateUrl(product, tag = this.affiliateTag) {
     const rawUrl = product.productUrl || `https://www.ajio.com/p/${product.retailerProductId}`;
     const url = new URL(rawUrl);
-    url.searchParams.set('utm_source', 'cogether');
-    url.searchParams.set('utm_campaign', tag);
+    if (tag) {
+      url.searchParams.set('utm_source', 'cogether');
+      url.searchParams.set('utm_campaign', tag);
+    }
     return url.toString();
   }
 

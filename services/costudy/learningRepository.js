@@ -137,12 +137,16 @@ class LearningRepository {
   async recordNodeProgress(userId, nodeId, { status = 'COMPLETED', score = 100, masteryPct = 100 } = {}) {
     const query = `
       INSERT INTO costudy.user_progress (user_id, node_id, status, score, mastery_pct, completed_at, updated_at)
-      VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+      VALUES ($1, $2, $3, $4, $5,
+              CASE WHEN $3::varchar IN ('COMPLETED', 'MASTERED') THEN NOW() ELSE NULL END, NOW())
       ON CONFLICT (user_id, node_id) DO UPDATE SET
         status = EXCLUDED.status,
         score = GREATEST(costudy.user_progress.score, EXCLUDED.score),
         mastery_pct = GREATEST(costudy.user_progress.mastery_pct, EXCLUDED.mastery_pct),
-        completed_at = CASE WHEN costudy.user_progress.completed_at IS NULL THEN NOW() ELSE costudy.user_progress.completed_at END,
+        completed_at = CASE
+          WHEN EXCLUDED.status IN ('COMPLETED', 'MASTERED')
+            THEN COALESCE(costudy.user_progress.completed_at, NOW())
+          ELSE costudy.user_progress.completed_at END,
         updated_at = NOW()
       RETURNING *;
     `;

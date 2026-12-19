@@ -9,7 +9,7 @@ import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
 import MergedCameraView from './MergedCameraView';
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
-import { searchCatalog, totalLocalLessons } from './data/localCatalog.js';
+import { searchCatalog, totalLocalLessons, mergeCompletedNodeIds } from './data/localCatalog.js';
 
 /**
  * CoStudy World — 2D Learning City & Gamified CSE Knowledge World
@@ -59,6 +59,10 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        if (!cancelled && data?.success) {
+          // Sync server completions into local progress (cross-device).
+          mergeCompletedNodeIds(data.completedNodeIds);
+        }
         if (!cancelled && data?.success && data?.progress) {
           setPlayerStats((prev) => ({
             ...prev,

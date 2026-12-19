@@ -1,0 +1,254 @@
+[
+  {
+    "slug": "gentle-foaming-cleanser",
+    "title": "Gentle Foaming Face Cleanser",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "gentle foaming face cleanser fragrance free"
+  },
+  {
+    "slug": "broad-spectrum-sunscreen-spf50",
+    "title": "Broad-Spectrum Sunscreen SPF 50",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "sunscreen spf 50 broad spectrum pa++++"
+  },
+  {
+    "slug": "ceramide-moisturiser",
+    "title": "Ceramide Moisturiser for Dry Skin",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "ceramide moisturiser cream dry skin"
+  },
+  {
+    "slug": "electric-toothbrush",
+    "title": "Rechargeable Electric Toothbrush",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "rechargeable electric toothbrush"
+  },
+  {
+    "slug": "women-cotton-kurta",
+    "title": "Women’s Cotton Kurta",
+    "category": "women",
+    "merchant": "Amazon India",
+    "searchQuery": "women cotton kurta"
+  },
+  {
+    "slug": "women-running-shoes",
+    "title": "Women’s Running Shoes",
+    "category": "women",
+    "merchant": "Amazon India",
+    "searchQuery": "women running shoes cushioned"
+  },
+  {
+    "slug": "women-everyday-tote-bag",
+    "title": "Everyday Tote Bag",
+    "category": "women",
+    "merchant": "Amazon India",
+    "searchQuery": "women tote bag laptop"
+  },
+  {
+    "slug": "men-cotton-tshirt-pack",
+    "title": "Men’s Cotton T-Shirts (Pack)",
+    "category": "men",
+    "merchant": "Amazon India",
+    "searchQuery": "men cotton tshirt pack of 3"
+  },
+  {
+    "slug": "men-slim-fit-jeans",
+    "title": "Men’s Slim-Fit Stretch Jeans",
+    "category": "men",
+    "merchant": "Amazon India",
+    "searchQuery": "men slim fit stretch jeans"
+  },
+  {
+    "slug": "men-trimmer",
+    "title": "Beard & Hair Trimmer",
+    "category": "men",
+    "merchant": "Amazon India",
+    "searchQuery": "beard trimmer men cordless"
+  },
+  {
+    "slug": "cotton-bedsheet-set",
+    "title": "Cotton Bedsheet Set",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "cotton bedsheet set king size"
+  },
+  {
+    "slug": "stainless-steel-water-bottle",
+    "title": "Insulated Steel Water Bottle (1L)",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "insulated stainless steel water bottle 1 litre"
+  },
+  {
+    "slug": "led-desk-lamp",
+    "title": "LED Desk Lamp with Adjustable Arm",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "led desk lamp adjustable study"
+  },
+  {
+    "slug": "non-stick-cookware-set",
+    "title": "Non-Stick Cookware Set",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "non stick cookware set induction"
+  },
+  {
+    "slug": "adjustable-dumbbell-set",
+    "title": "Adjustable Dumbbell Set",
+    "category": "fitness",
+    "merchant": "Amazon India",
+    "searchQuery": "adjustable dumbbell set home workout"
+  },
+  {
+    "slug": "yoga-mat-6mm",
+    "title": "Anti-Skid Yoga Mat (6mm)",
+    "category": "fitness",
+    "merchant": "Amazon India",
+    "searchQuery": "yoga mat 6mm anti skid"
+  },
+  {
+    "slug": "resistance-bands-set",
+    "title": "Resistance Bands Set",
+    "category": "fitness",
+    "merchant": "Amazon India",
+    "searchQuery": "resistance bands set fabric"
+  },
+  {
+    "slug": "whey-protein-1kg",
+    "title": "Whey Protein (1kg)",
+    "category": "fitness",
+    "merchant": "Amazon India",
+    "searchQuery": "whey protein 1kg"
+  },
+  {
+    "slug": "baby-cotton-clothing-set",
+    "title": "Baby Cotton Clothing Set",
+    "category": "baby-toddler",
+    "merchant": "Amazon India",
+    "searchQuery": "baby cotton clothing set newborn"
+  },
+  {
+    "slug": "baby-wipes-pack",
+    "title": "Baby Wipes (Value Pack)",
+    "category": "baby-toddler",
+    "merchant": "Amazon India",
+    "searchQuery": "baby wipes alcohol free pack"
+  },
+  {
+    "slug": "toddler-sipper-cup",
+    "title": "Toddler Sipper Cup",
+    "category": "baby-toddler",
+    "merchant": "Amazon India",
+    "searchQuery": "toddler sipper cup spill proof"
+  },
+  {
+    "slug": "badminton-racket",
+    "title": "Badminton Racket (Graphite)",
+    "category": "sporting",
+    "merchant": "Amazon India",
+    "searchQuery": "badminton racket graphite"
+  },
+  {
+    "slug": "cricket-tennis-ball-pack",
+    "title": "Cricket Tennis Balls (Pack)",
+    "category": "sporting",
+    "merchant": "Amazon India",
+    "searchQuery": "cricket tennis ball pack"
+  },
+  {
+    "slug": "cycling-helmet",
+    "title": "Cycling Helmet",
+    "category": "sporting",
+    "merchant": "Amazon India",
+    "searchQuery": "cycling helmet adjustable"
+  },
+  {
+    "slug": "football-size-5",
+    "title": "Football (Size 5)",
+    "category": "sporting",
+    "merchant": "Amazon India",
+    "searchQuery": "football size 5"
+  },
+  {
+    "slug": "assam-tea-leaves",
+    "title": "Assam Tea Leaves (500g)",
+    "category": "food-drinks",
+    "merchant": "Amazon India",
+    "searchQuery": "assam tea leaves 500g"
+  },
+  {
+    "slug": "roasted-makhana-pack",
+    "title": "Roasted Makhana Snack Pack",
+    "category": "food-drinks",
+    "merchant": "Amazon India",
+    "searchQuery": "roasted makhana snack pack"
+  },
+  {
+    "slug": "cold-pressed-mustard-oil",
+    "title": "Cold-Pressed Mustard Oil (1L)",
+    "category": "food-drinks",
+    "merchant": "Amazon India",
+    "searchQuery": "cold pressed mustard oil 1 litre"
+  },
+  {
+    "slug": "wooden-brain-teaser-puzzle",
+    "title": "Wooden Brain-Teaser Puzzle",
+    "category": "toys-games",
+    "merchant": "Amazon India",
+    "searchQuery": "wooden brain teaser puzzle"
+  },
+  {
+    "slug": "board-game-family",
+    "title": "Family Board Game",
+    "category": "toys-games",
+    "merchant": "Amazon India",
+    "searchQuery": "family board game"
+  },
+  {
+    "slug": "building-blocks-set",
+    "title": "Building Blocks Set",
+    "category": "toys-games",
+    "merchant": "Amazon India",
+    "searchQuery": "building blocks set kids"
+  },
+  {
+    "slug": "dog-food-dry-3kg",
+    "title": "Dry Dog Food (3kg)",
+    "category": "pet-supplies",
+    "merchant": "Amazon India",
+    "searchQuery": "dry dog food adult 3kg"
+  },
+  {
+    "slug": "cat-litter-5kg",
+    "title": "Clumping Cat Litter (5kg)",
+    "category": "pet-supplies",
+    "merchant": "Amazon India",
+    "searchQuery": "clumping cat litter 5kg"
+  },
+  {
+    "slug": "pet-grooming-brush",
+    "title": "Pet Grooming Brush",
+    "category": "pet-supplies",
+    "merchant": "Amazon India",
+    "searchQuery": "pet grooming brush deshedding"
+  },
+  {
+    "slug": "wireless-earbuds",
+    "title": "Wireless Earbuds with Charging Case",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "wireless earbuds bluetooth"
+  },
+  {
+    "slug": "laptop-stand-aluminium",
+    "title": "Aluminium Laptop Stand",
+    "category": "home",
+    "merchant": "Amazon India",
+    "searchQuery": "aluminium laptop stand adjustable"
+  }
+]

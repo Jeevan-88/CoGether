@@ -226,9 +226,11 @@ export function searchCatalogProducts(query = '', { category = 'all' } = {}) {
  *                  must show the honest "link not yet active" state;
  *                  plainMerchantUrl is an untagged merchant search link
  *                  the UI may offer, labelled as earning no commission.
- * - 'ready'      : an approved tag is configured; href is the merchant
- *                  URL with that tag. (Server-side GET /go/<slug> 302 +
- *                  click logging is still a server TODO — see report.)
+ * - 'ready'      : an approved tag is configured client-side; href is
+ *                  the merchant URL with that tag. In production the
+ *                  server GET /go/<slug> is authoritative (single
+ *                  AMAZON_ASSOCIATE_TAG env value); the UI panel checks
+ *                  it via ?format=json and links through /go when ready.
  */
 export function resolveGoLink(slug, config = AFFILIATE_CONFIG) {
   const product = getCatalogProduct(slug);

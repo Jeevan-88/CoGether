@@ -777,6 +777,24 @@ export function getCompletedNodeIds() {
   }
 }
 
+/**
+ * Merge server-side completed node ids (GET /api/v1/costudy/progress)
+ * into local progress, so completion syncs across devices. Union only:
+ * local completions are never removed by a server response.
+ */
+export function mergeCompletedNodeIds(nodeIds) {
+  try {
+    const done = getCompletedNodeIds();
+    for (const id of Array.isArray(nodeIds) ? nodeIds : []) {
+      if (typeof id === 'string' && id) done.add(id);
+    }
+    globalThis.localStorage?.setItem(PROGRESS_KEY, JSON.stringify([...done]));
+    return done;
+  } catch {
+    return getCompletedNodeIds();
+  }
+}
+
 export function markNodeCompletedLocally(nodeId) {
   try {
     const done = getCompletedNodeIds();

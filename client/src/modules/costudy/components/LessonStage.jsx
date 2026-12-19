@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import CodeSandbox from './CodeSandbox';
 import { API_URL } from '../../../config/api.js';
 import { getLocalNode, markNodeCompletedLocally, getCompletedNodeIds } from '../data/localCatalog.js';
+import { useAuth } from '../../../core/AuthContext.jsx';
 
 const API_BASE = API_URL;
 
@@ -81,6 +82,7 @@ function renderMarkdown(md) {
 }
 
 export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToRoadmap }) {
+  const { user, accessToken } = useAuth();
   const [nodeData, setNodeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeStep, setActiveStep] = useState('LEARN');
@@ -101,7 +103,27 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
       try {
         const res = await fetch(`${API_BASE}/api/v1/costudy/nodes/${nodeId}`);
         const json = await res.json().catch(() => null);
-        if (json?.success && json.lesson) data = { ...json, source: 'server' };
+        if (json?.success && json.lesson) {
+          // Server lessons carry content_markdown; the local catalog copy
+          // of the same lesson carries sections/quiz/reading time. Merge
+          // so seeding the server never removes the quiz step.
+          const localLesson = getLocalNode(nodeId)?.lesson;
+          data = {
+            ...json,
+            source: 'server',
+            lesson: {
+              ...json.lesson,
+              sections: json.lesson.sections || localLesson?.sections,
+              quiz: json.lesson.quiz || localLesson?.quiz,
+              reading_time_minutes:
+                json.lesson.reading_time_minutes || localLesson?.reading_time_minutes,
+              key_takeaways:
+                json.lesson.key_takeaways?.length
+                  ? json.lesson.key_takeaways
+                  : localLesson?.key_takeaways
+            }
+          };
+        }
       } catch {
         // API unreachable — local catalog below covers it.
       }
@@ -161,15 +183,22 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
   const allAnswered = quiz.length > 0 && quiz.every((_, i) => answers[i] !== undefined);
 
   const handleComplete = () => {
+    // Local completion always works (offline/guest fallback).
     markNodeCompletedLocally(nodeId);
     setCompleted(true);
-    // Persist server-side only when the lesson came from the server;
-    // local-only node ids have no DB row yet (seed pending).
-    if (nodeData.source === 'server') {
+    // Persist server-side for signed-in users (all catalog nodes are
+    // seeded server-side now). Guests keep device-local progress only;
+    // the API requires a non-guest token and writes only own progress.
+    if (accessToken && !user?.isGuest) {
+      const pct = quiz.length ? Math.round((quizScore / quiz.length) * 100) : 100;
       fetch(`${API_BASE}/api/v1/costudy/nodes/${nodeId}/complete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'COMPLETED', score: 100, masteryPct: 100 })
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        credentials: 'include',
+        body: JSON.stringify({ status: 'COMPLETED', score: pct, masteryPct: pct })
       }).catch(() => {});
     }
     if (onNodeComplete) onNodeComplete(nodeId, { quizScore, quizTotal: quiz.length });

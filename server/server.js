@@ -32,6 +32,12 @@ const { discoveryService } = require('./services/cowatch/discoveryService');
 // CoWatch extension-sync / authoritative state / rights gating (see
 // server/routes/cowatch.js, server/services/cowatch/{playbackState,rightsGate}.js)
 const { createCowatchSyncRouter } = require('./routes/cowatch');
+// CoShop /go/<slug> affiliate redirect + CoStudy progress (authenticated,
+// own-user only) + CoStudy catalog seed (see server/routes/{coshop,costudy}.js,
+// server/services/{coshop/goRedirect,costudy/seedCatalog}.js)
+const { createCoshopGoRouter } = require('./routes/coshop');
+const { createCostudyProgressRouter } = require('./routes/costudy');
+const { seedCostudyCatalogOnBoot } = require('./services/costudy/seedCatalog');
 const { computeAuthoritativeState, validateExtensionSyncPayload } = require('./services/cowatch/playbackState');
 const { gateMovieCatalogEntry, sanitizeRoomMovie } = require('./services/cowatch/rightsGate');
 let movieCatalogData = [];
@@ -189,6 +195,12 @@ app.use((err, req, res, next) => {
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/billing', billingRouter);
 app.use('/api/v1/telemetry', telemetryRouter);
+// CoShop affiliate redirect (503 honest not-active until the single
+// AMAZON_ASSOCIATE_TAG config value is set after affiliate approval).
+app.use('/go', createCoshopGoRouter());
+// CoStudy per-user progress; mounted before the inline CoStudy routes
+// below, falls through for districts/buildings/roadmap/nodes reads.
+app.use('/api/v1/costudy', createCostudyProgressRouter());
 
 
 // CoPlay Game Catalog Synchronizer (Seeds PostgreSQL coplay.games table)
@@ -791,61 +803,8 @@ app.post('/api/v1/costudy/interview/evaluate', async (req, res) => {
   }
 });
 
-// 10. Record Node Progress / Completion
-app.post('/api/v1/costudy/nodes/:id/complete', async (req, res) => {
-  try {
-    let userId = 'anonymous';
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const verified = verifyToken(authHeader.split(' ')[1]);
-        const claims = verified?.valid ? verified.claims : verified;
-        if (claims?.userId || claims?.id || claims?.sub) userId = claims.userId || claims.id || claims.sub;
-      } catch (e) {}
-    }
-    const { status = 'COMPLETED', score = 100, masteryPct = 100 } = req.body;
-    const record = await learningRepository.recordNodeProgress(userId, req.params.id, {
-      status,
-      score,
-      masteryPct
-    });
-    res.json({ success: true, progress: record });
-  } catch (err) {
-    logger.error('Failed to record node completion:', { error: err.message });
-    res.status(500).json({ success: false, error: 'Failed to record progress' });
-  }
-});
-
-// 11. Get Total User City Progress & Unlocks
-app.get('/api/v1/costudy/progress', async (req, res) => {
-  try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const verified = verifyToken(authHeader.split(' ')[1]);
-        const claims = verified?.valid ? verified.claims : verified;
-        userId = claims?.userId || claims?.id || claims?.sub;
-      } catch (e) {}
-    }
-    if (!userId) {
-      return res.json({ success: true, completedNodes: [], unlocks: [], totalScore: 0 });
-    }
-    const progress = await learningRepository.getUserCityProgress(userId);
-    res.json({
-      success: true,
-      ...progress,
-      progress: {
-        xp: Number(progress?.totalScore) || 0,
-        level: 1 + Math.floor((Number(progress?.totalScore) || 0) / 200),
-        streakDays: Number(progress?.streakDays) || 0
-      }
-    });
-  } catch (err) {
-    logger.error('Failed to get user city progress:', { error: err.message });
-    res.status(500).json({ success: false, error: 'Failed to retrieve progress' });
-  }
-});
+// 10/11. Node completion + user progress: server/routes/costudy.js
+// (authenticated, own-user only; the old anonymous inline handlers are gone).
 
 // CoShop Massive Product Discovery & Social Shopping Engine
 const SearchIndex = require('./coshop/engine/searchIndex');
@@ -3178,6 +3137,9 @@ app.use((err, req, res, _next) => {
       logger.warn('Auto-migration on boot failed (continuing in dev/test)', { error: err?.message });
     }
   }
+  // CoStudy catalog seed (9 courses / 26 lessons, idempotent upserts)
+  // after migrations; no-op without a real DB, failure is non-fatal.
+  await seedCostudyCatalogOnBoot(db).catch(() => {});
   server.listen(PORT, () => {
     logger.info(`CoGether Platform listening on port ${PORT}`, { env: process.env.NODE_ENV || 'development' });
     console.log(`⚡ WebRTC Signaling & Games Server listening on http://localhost:${PORT}`);

@@ -38,15 +38,18 @@ class MyntraAdapter extends RetailerAdapter {
       }
     });
 
-    this.affiliateCode = process.env.MYNTRA_AFFILIATE_CODE || 'cogether_myntra';
+    // No invented codes: null until Myntra affiliate approval sets the env var.
+    this.affiliateCode = process.env.MYNTRA_AFFILIATE_CODE || null;
   }
 
   generateAffiliateUrl(product, code = this.affiliateCode) {
     const rawUrl = product.productUrl || `https://www.myntra.com/${product.retailerProductId}`;
     const url = new URL(rawUrl);
-    url.searchParams.set('utm_source', 'cogether_affiliate');
-    url.searchParams.set('utm_medium', 'cogether_shop');
-    url.searchParams.set('affId', code);
+    if (code) {
+      url.searchParams.set('utm_source', 'cogether_affiliate');
+      url.searchParams.set('utm_medium', 'cogether_shop');
+      url.searchParams.set('affId', code);
+    }
     return url.toString();
   }
 

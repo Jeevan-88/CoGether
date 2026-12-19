@@ -2,13 +2,17 @@
  * CoShop affiliate plumbing (client side).
  *
  * PLACEHOLDER CONFIG — no affiliate program is joined yet and NO real
- * tracking ID exists. Do not invent one. When Jeevan completes signup
- * (PAN + bank for Amazon Associates India / Cuelinks / EarnKaro / Admitad),
- * fill in the approved IDs here (tracking IDs are not secrets) and flip
- * `goRedirectReady` only after the server implements GET /go/<slug>
- * (302, destination allowlist, click logging — see affiliate research §4.3).
- * Until then outbound links are plain merchant links with no tag, so
- * nothing earns commission and nothing claims otherwise.
+ * tracking ID exists. Do not invent one. The server endpoint
+ * GET /go/<slug> now exists (server/routes/coshop.js): it answers an
+ * honest 503 not-active until the SINGLE server config value
+ * AMAZON_ASSOCIATE_TAG is set to an approved tag after Jeevan completes
+ * signup (PAN + bank for Amazon Associates India / Cuelinks / EarnKaro /
+ * Admitad), then 302-redirects with that tag. The CoShop panel asks the
+ * server (?format=json) so no client change is needed at activation.
+ * The IDs below stay null: client-side links remain plain untagged
+ * merchant links (nothing earns commission, nothing claims otherwise).
+ * `goRedirectReady` stays false because showroom products are not all
+ * catalog slugs, so their direct links must not route through /go.
  */
 export const AFFILIATE_CONFIG = {
   // TODO(Jeevan): replace placeholders after program approval.
@@ -16,7 +20,7 @@ export const AFFILIATE_CONFIG = {
   cuelinksPublisherId: null,
   earnkaroId: null,
   admitadPublisherId: null,
-  // Server /go/<slug> redirect endpoint is NOT implemented yet.
+  // Server /go/<slug> exists; showroom direct links stay off it (above).
   goRedirectReady: false
 };
 

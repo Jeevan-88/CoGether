@@ -92,13 +92,27 @@ export default function CoShopHub({
   // Right Navigation Active State ('home' | 'categories' | 'cart' | 'deals' | 'bag' | 'wishlist')
   const [activeNav, setActiveNav] = useState('home');
   const [activeCuratedCategory, setActiveCuratedCategory] = useState('beauty');
-  // /go/<slug> resolution (client side until the server redirect exists):
-  // honest "link not yet active" state while no affiliate tag is configured.
+  // /go/<slug> resolution: local catalog state immediately, then the
+  // server is authoritative (GET /go/<slug>?format=json). While no
+  // affiliate tag is configured server-side it reports not-active and
+  // the panel shows the honest plain-link state; once the single
+  // AMAZON_ASSOCIATE_TAG value is set, the panel links through /go.
   const [goSlug, setGoSlug] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const pathMatch = window.location.pathname.match(/^\/go\/([^/]+)/);
     return params.get('go') || (pathMatch ? decodeURIComponent(pathMatch[1]) : null);
   });
+  const [goServerStatus, setGoServerStatus] = useState(null);
+  useEffect(() => {
+    setGoServerStatus(null);
+    if (!goSlug) return undefined;
+    let cancelled = false;
+    fetch(`${API_URL}/go/${encodeURIComponent(goSlug)}?format=json`)
+      .then((r) => r.json().catch(() => null))
+      .then((data) => { if (!cancelled && data?.status) setGoServerStatus(data); })
+      .catch(() => {}); // API unreachable: local honest state stands.
+    return () => { cancelled = true; };
+  }, [goSlug]);
   const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
 
   useEffect(() => {
@@ -1156,16 +1170,25 @@ export default function CoShopHub({
                   {formatIndicativePrice(resolved.product)} · {resolved.product.price.note}
                 </p>
               )}
-              <p data-testid="coshop-go-status" style={{ lineHeight: 1.5 }}>{resolved.message}</p>
+              <p data-testid="coshop-go-status" style={{ lineHeight: 1.5 }}>
+                {goServerStatus?.status === 'ready' ? goServerStatus.message : resolved.message}
+              </p>
               <p style={{ fontSize: '12px', color: '#555', lineHeight: 1.5 }}>{resolved.disclosure}</p>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '14px' }}>
-                {resolved.status === 'ready' && (
+                {goServerStatus?.status === 'ready' && resolved.product && (
+                  <a href={`${API_URL}/go/${resolved.product.slug}?p=catalog`} target="_blank" rel={AFFILIATE_LINK_REL}
+                     data-testid="coshop-go-affiliate-link"
+                     style={{ background: '#111', color: '#fff', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none' }}>
+                    Continue to {resolved.product.merchant.name} ↗
+                  </a>
+                )}
+                {goServerStatus?.status !== 'ready' && resolved.status === 'ready' && (
                   <a href={resolved.href} target="_blank" rel={AFFILIATE_LINK_REL}
                      style={{ background: '#111', color: '#fff', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none' }}>
                     Continue to {resolved.product.merchant.name} ↗
                   </a>
                 )}
-                {resolved.status === 'not-active' && resolved.plainMerchantUrl && (
+                {goServerStatus?.status !== 'ready' && resolved.status === 'not-active' && resolved.plainMerchantUrl && (
                   <a href={resolved.plainMerchantUrl} target="_blank" rel="noopener noreferrer"
                      data-testid="coshop-go-plain-link"
                      style={{ background: '#111', color: '#fff', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none' }}>

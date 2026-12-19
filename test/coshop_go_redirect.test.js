@@ -1,0 +1,194 @@
+/**
+ * CoShop GET /go/<slug> affiliate redirect (simulation: no DB/Redis).
+ *
+ * Covers: unknown slug 404, malformed slug 400, honest not-active 503
+ * with disclosure + plain untagged merchant URL (no redirect, no fake
+ * tag) while AMAZON_ASSOCIATE_TAG is unset/placeholder, active 302 with
+ * exactly the configured tag, ?format=json status for the UI panel,
+ * rate limiting, adapter fake-tag removal, and server/client catalog +
+ * disclosure parity.
+ *
+ * Run: node test/coshop_go_redirect.test.js
+ */
+process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+
+const assert = require('assert');
+const { createCoshopGoRouter } = require('../server/routes/coshop');
+const {
+  CATALOG, AFFILIATE_DISCLOSURE, getAffiliateTag, resolveGoLink
+} = require('../server/services/coshop/goRedirect');
+
+let passed = 0, failed = 0;
+async function check(name, fn) {
+  try { await fn(); passed++; console.log(`  PASS ${name}`); }
+  catch (err) { failed++; console.log(`  FAIL ${name}: ${err.message}`); }
+}
+
+// Direct router invocation (express lives in server/node_modules; this
+// mirrors test/cowatch_extension_sync.test.js). Returns a fetch-like
+// { status, headers.get, json() }.
+function makeGet(deps) {
+  const router = createCoshopGoRouter(deps);
+  return (url) => new Promise((resolve) => {
+    const u = new URL(url, 'http://test');
+    const req = {
+      method: 'GET', url: u.pathname.replace(/^\/go/, '') || '/',
+      path: u.pathname, query: Object.fromEntries(u.searchParams),
+      headers: {}, cookies: {}, ip: '127.0.0.1', get: () => undefined
+    };
+    let status = 200; const headers = {};
+    const res = {
+      status(code) { status = code; return res; },
+      setHeader(k, v) { headers[k.toLowerCase()] = v; return res; },
+      redirect(code, loc) {
+        headers.location = loc;
+        resolve({ status: code, headers: { get: (k) => headers[k.toLowerCase()] ?? null },
+                  json: async () => ({}) });
+      },
+      json(data) {
+        resolve({ status, headers: { get: (k) => headers[k.toLowerCase()] ?? null },
+                  json: async () => data });
+      }
+    };
+    router(req, res, () => resolve({ status: 404,
+      headers: { get: () => null }, json: async () => ({ error: 'NO_ROUTE' }) }));
+  });
+}
+const allowAll = async () => ({ allowed: true });
+
+(async () => {
+  console.log('CoShop /go redirect suite');
+
+  await check('server catalog snapshot parity with client catalog (36 entries)', async () => {
+    const client = await import('../client/src/modules/coshop/catalog.js');
+    const affiliate = await import('../client/src/modules/coshop/affiliate.js');
+    assert.strictEqual(CATALOG.length, 36);
+    assert.strictEqual(client.CATALOG_PRODUCTS.length, 36);
+    const serverBySlug = new Map(CATALOG.map((p) => [p.slug, p]));
+    for (const p of client.CATALOG_PRODUCTS) {
+      const s = serverBySlug.get(p.slug);
+      assert.ok(s, `${p.slug} missing server-side`);
+      assert.strictEqual(s.title, p.title, p.slug);
+      assert.strictEqual(s.searchQuery, p.merchant.searchQuery, p.slug);
+      assert.strictEqual(s.merchant, p.merchant.name, p.slug);
+      assert.strictEqual(p.affiliate.tag, null, `${p.slug} tag must stay null`);
+    }
+    assert.strictEqual(AFFILIATE_DISCLOSURE, affiliate.AFFILIATE_DISCLOSURE);
+    assert.strictEqual(affiliate.AFFILIATE_CONFIG.amazonAssociateTag, null);
+  });
+
+  await check('tag config: unset/placeholder/invalid never activates', () => {
+    assert.strictEqual(getAffiliateTag({}), null);
+    assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: '' }), null);
+    assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: 'TODO' }), null);
+    assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: 'yourtag-21' }), null);
+    assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: 'bad tag&x=1' }), null);
+    assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: ' approved-21 ' }), 'approved-21');
+  });
+
+  await check('resolveGoLink unit states', () => {
+    assert.strictEqual(resolveGoLink('yoga-mat-6mm', {}).status, 'not-active');
+    assert.strictEqual(resolveGoLink('yoga-mat-6mm', {}).affiliateUrl, null);
+    assert.strictEqual(resolveGoLink('nope-not-real', {}).status, 'not-found');
+    assert.strictEqual(resolveGoLink('../etc', {}).status, 'invalid-slug');
+    assert.strictEqual(resolveGoLink('UPPER', {}).status, 'invalid-slug');
+    const ready = resolveGoLink('yoga-mat-6mm', { AMAZON_ASSOCIATE_TAG: 'approved-21' });
+    assert.strictEqual(ready.status, 'ready');
+    assert.match(ready.affiliateUrl, /^https:\/\/www\.amazon\.in\/s\?k=yoga%20mat%206mm%20anti%20skid&tag=approved-21&linkCode=ll1$/);
+  });
+
+  await (async () => { const get = makeGet({ env: {}, consumeRateLimit: allowAll }); const base = '';
+    await check('not-active: 503 JSON, disclosure, plain untagged URL, no redirect', async () => {
+      const res = await get(`${base}/go/yoga-mat-6mm?p=catalog`);
+      assert.strictEqual(res.status, 503);
+      assert.strictEqual(res.headers.get('location'), null);
+      const body = await res.json();
+      assert.strictEqual(body.error, 'AFFILIATE_NOT_ACTIVE');
+      assert.strictEqual(body.status, 'not-active');
+      assert.match(body.disclosure, /Affiliate disclosure/);
+      assert.match(body.message, /not yet active/i);
+      assert.match(body.plainMerchantUrl, /^https:\/\/www\.amazon\.in\/s\?k=/);
+      assert.ok(!body.plainMerchantUrl.includes('tag='), 'plain link must be untagged');
+      assert.ok(!JSON.stringify(body).includes('cogether-21'));
+    });
+    await check('unknown slug: 404 with disclosure', async () => {
+      const res = await get(`${base}/go/does-not-exist`);
+      assert.strictEqual(res.status, 404);
+      const body = await res.json();
+      assert.strictEqual(body.error, 'PRODUCT_NOT_FOUND');
+      assert.match(body.disclosure, /disclosure/i);
+    });
+    await check('malformed slug: 400', async () => {
+      const res = await get(`${base}/go/Bad_Slug!`);
+      assert.strictEqual(res.status, 400);
+      assert.strictEqual((await res.json()).error, 'INVALID_SLUG');
+      const empty = await get(`${base}/go/`);
+      assert.strictEqual(empty.status, 400);
+    });
+    await check('format=json reports not-active without redirect', async () => {
+      const res = await get(`${base}/go/yoga-mat-6mm?format=json`);
+      assert.strictEqual(res.status, 503);
+      assert.strictEqual((await res.json()).status, 'not-active');
+    });
+  })();
+
+  await (async () => { const get = makeGet(
+    { env: { AMAZON_ASSOCIATE_TAG: 'approved-21' }, consumeRateLimit: allowAll }); const base = '';
+      await check('active: 302 to merchant with exactly the configured tag', async () => {
+        const res = await get(`${base}/go/yoga-mat-6mm?p=catalog`);
+        assert.strictEqual(res.status, 302);
+        const loc = res.headers.get('location');
+        assert.match(loc, /^https:\/\/www\.amazon\.in\/s\?k=yoga%20mat%206mm%20anti%20skid&tag=approved-21&linkCode=ll1$/);
+        assert.strictEqual(res.headers.get('cache-control'), 'no-store');
+        assert.match(res.headers.get('x-robots-tag'), /noindex/);
+      });
+      await check('active format=json: ready, tag never echoed', async () => {
+        const res = await get(`${base}/go/yoga-mat-6mm?format=json`);
+        assert.strictEqual(res.status, 200);
+        const body = await res.json();
+        assert.strictEqual(body.status, 'ready');
+        assert.strictEqual(body.goPath, '/go/yoga-mat-6mm');
+        assert.ok(!JSON.stringify(body).includes('approved-21'));
+        assert.match(body.disclosure, /disclosure/i);
+      });
+      await check('active but unknown slug still 404 (no open redirect)', async () => {
+        const res = await get(`${base}/go/https-evil-example`);
+        assert.strictEqual(res.status, 404);
+        assert.strictEqual(res.headers.get('location'), null);
+      });
+  })();
+
+  await (async () => { const get = makeGet(
+    { env: {}, consumeRateLimit: async () => ({ allowed: false }) }); const base = '';
+      await check('rate limited: 429', async () => {
+        const res = await get(`${base}/go/yoga-mat-6mm`);
+        assert.strictEqual(res.status, 429);
+        assert.strictEqual((await res.json()).error, 'RATE_LIMITED');
+      });
+  })();
+
+  await check('retailer adapters carry no invented affiliate tags', () => {
+    const saved = { ...process.env };
+    delete process.env.AMAZON_ASSOCIATE_TAG;
+    delete process.env.FLIPKART_AFFILIATE_ID;
+    delete process.env.MYNTRA_AFFILIATE_CODE;
+    delete process.env.AJIO_AFFILIATE_TAG;
+    try {
+      const Amazon = require('../server/coshop/adapters/AmazonAdapter');
+      const Flipkart = require('../server/coshop/adapters/FlipkartAdapter');
+      const Myntra = require('../server/coshop/adapters/MyntraAdapter');
+      const Ajio = require('../server/coshop/adapters/AjioAdapter');
+      assert.strictEqual(new Amazon().associateTag, null);
+      assert.strictEqual(new Flipkart().affiliateId, null);
+      assert.strictEqual(new Myntra().affiliateCode, null);
+      assert.strictEqual(new Ajio().affiliateTag, null);
+      const url = new Amazon().generateAffiliateUrl({ retailerProductId: 'B000000000' });
+      assert.ok(!url.includes('tag='), `untagged until approved: ${url}`);
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  console.log(`\nCoShop /go: ${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

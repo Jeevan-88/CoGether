@@ -9,10 +9,14 @@ import { getCourseTree, getCompletedNodeIds } from '../data/localCatalog.js';
  * shown muted as "coming soon" — never as open courses.
  */
 export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelectLesson }) {
-  const completedIds = useMemo(() => getCompletedNodeIds(), []);
+  // Read fresh each render: server progress merges into local storage
+  // asynchronously (CoStudyWorld), and the tree must reflect it.
+  const completedIds = getCompletedNodeIds();
+  const completedKey = [...completedIds].sort().join(',');
   const tree = useMemo(
     () => getCourseTree(completedIds, searchQuery),
-    [completedIds, searchQuery]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [completedKey, searchQuery]
   );
   const searching = Boolean(searchQuery.trim());
   // Default: expand districts that have written lessons.

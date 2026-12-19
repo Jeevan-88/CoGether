@@ -38,13 +38,14 @@ class FlipkartAdapter extends RetailerAdapter {
       }
     });
 
-    this.affiliateId = process.env.FLIPKART_AFFILIATE_ID || 'cogether_fk';
+    // No invented IDs: null until Flipkart affiliate approval sets the env var.
+    this.affiliateId = process.env.FLIPKART_AFFILIATE_ID || null;
   }
 
   generateAffiliateUrl(product, affId = this.affiliateId) {
     const rawUrl = product.productUrl || `https://www.flipkart.com/product/p/${product.retailerProductId}`;
     const url = new URL(rawUrl);
-    url.searchParams.set('affid', affId);
+    if (affId) url.searchParams.set('affid', affId);
     return url.toString();
   }
 

@@ -43,14 +43,17 @@ class AmazonAdapter extends RetailerAdapter {
       }
     });
 
-    this.associateTag = process.env.AMAZON_ASSOCIATE_TAG || 'cogether-21';
+    // No invented tags: null until Amazon Associates approval sets the env var.
+    this.associateTag = process.env.AMAZON_ASSOCIATE_TAG || null;
   }
 
   generateAffiliateUrl(product, tag = this.associateTag) {
     const rawUrl = product.productUrl || `https://www.amazon.in/dp/${product.retailerProductId}`;
     const url = new URL(rawUrl);
-    url.searchParams.set('tag', tag);
-    url.searchParams.set('linkCode', 'll1');
+    if (tag) {
+      url.searchParams.set('tag', tag);
+      url.searchParams.set('linkCode', 'll1');
+    }
     return url.toString();
   }
 

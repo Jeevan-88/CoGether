@@ -1,0 +1,2032 @@
+{
+  "districts": [
+    {
+      "id": "dist_foundation",
+      "slug": "foundation",
+      "name": "Foundation District",
+      "theme_color": "#FFE082",
+      "description": "Mathematics, Physics, Discrete Math & Engineering Logic.",
+      "order_index": 1,
+      "icon": "Binary",
+      "grid_x": 100,
+      "grid_y": 100
+    },
+    {
+      "id": "dist_programming",
+      "slug": "programming",
+      "name": "Programming District",
+      "theme_color": "#80D8FF",
+      "description": "C, C++, Java, Python, Data Structures & Algorithms.",
+      "order_index": 2,
+      "icon": "Code2",
+      "grid_x": 680,
+      "grid_y": 100
+    },
+    {
+      "id": "dist_web",
+      "slug": "web",
+      "name": "Web District",
+      "theme_color": "#CCFF00",
+      "description": "HTML, CSS, JavaScript, TypeScript, React & Node.js.",
+      "order_index": 3,
+      "icon": "Globe",
+      "grid_x": 1260,
+      "grid_y": 100
+    },
+    {
+      "id": "dist_cs",
+      "slug": "computer-science",
+      "name": "Computer Science District",
+      "theme_color": "#B388FF",
+      "description": "Theory of Computation, Compilers, Architecture & OS.",
+      "order_index": 4,
+      "icon": "Cpu",
+      "grid_x": 1840,
+      "grid_y": 100
+    },
+    {
+      "id": "dist_db",
+      "slug": "database",
+      "name": "Database District",
+      "theme_color": "#FF80AB",
+      "description": "SQL, DBMS, PostgreSQL, Redis & Schema Architecture.",
+      "order_index": 5,
+      "icon": "Database",
+      "grid_x": 100,
+      "grid_y": 620
+    },
+    {
+      "id": "dist_net",
+      "slug": "network",
+      "name": "Network District",
+      "theme_color": "#A7FFEB",
+      "description": "Computer Networks, Protocols, Routing & Sockets.",
+      "order_index": 6,
+      "icon": "Radio",
+      "grid_x": 680,
+      "grid_y": 620
+    },
+    {
+      "id": "dist_systems",
+      "slug": "systems",
+      "name": "Systems District",
+      "theme_color": "#FFD180",
+      "description": "Linux, Distributed Systems, Concurrency & Low-Level Code.",
+      "order_index": 7,
+      "icon": "Terminal",
+      "grid_x": 1260,
+      "grid_y": 620
+    },
+    {
+      "id": "dist_se",
+      "slug": "software-engineering",
+      "name": "Software Engineering District",
+      "theme_color": "#EA80FC",
+      "description": "Design Patterns, System Design, Testing & Microservices.",
+      "order_index": 8,
+      "icon": "Layers",
+      "grid_x": 1840,
+      "grid_y": 620
+    },
+    {
+      "id": "dist_data",
+      "slug": "data",
+      "name": "Data District",
+      "theme_color": "#84FFFF",
+      "description": "Data Analysis, Pandas, Big Data & Apache Spark.",
+      "order_index": 9,
+      "icon": "BarChart",
+      "grid_x": 100,
+      "grid_y": 1140
+    },
+    {
+      "id": "dist_ai",
+      "slug": "ai",
+      "name": "AI District",
+      "theme_color": "#FF3366",
+      "description": "Math for AI, Statistics, ML, Deep Learning & LLMs.",
+      "order_index": 10,
+      "icon": "Sigma",
+      "grid_x": 680,
+      "grid_y": 1140
+    },
+    {
+      "id": "dist_cloud",
+      "slug": "cloud",
+      "name": "Cloud District",
+      "theme_color": "#B9F6CA",
+      "description": "AWS, Docker, Kubernetes, Terraform & Observability.",
+      "order_index": 11,
+      "icon": "Server",
+      "grid_x": 1260,
+      "grid_y": 1140
+    },
+    {
+      "id": "dist_devops",
+      "slug": "devops",
+      "name": "DevOps District",
+      "theme_color": "#FF9E80",
+      "description": "Linux Admin, CI/CD, GitOps & SRE.",
+      "order_index": 12,
+      "icon": "GitBranch",
+      "grid_x": 1840,
+      "grid_y": 1140
+    },
+    {
+      "id": "dist_security",
+      "slug": "cybersecurity",
+      "name": "Cybersecurity District",
+      "theme_color": "#FF5252",
+      "description": "Network Security, SOC, Pentesting & Cryptography.",
+      "order_index": 13,
+      "icon": "Shield",
+      "grid_x": 100,
+      "grid_y": 1660
+    },
+    {
+      "id": "dist_ece",
+      "slug": "electronics",
+      "name": "Electronics / ECE District",
+      "theme_color": "#FFFF8D",
+      "description": "Digital Logic, Microprocessors, Embedded & IoT.",
+      "order_index": 14,
+      "icon": "Zap",
+      "grid_x": 680,
+      "grid_y": 1660
+    },
+    {
+      "id": "dist_career",
+      "slug": "career",
+      "name": "Career District",
+      "theme_color": "#69F0AE",
+      "description": "Frontend, Backend, Full Stack & AI Portfolios.",
+      "order_index": 15,
+      "icon": "Award",
+      "grid_x": 1260,
+      "grid_y": 1660
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bld_html",
+      "district_id": "dist_web",
+      "slug": "html-building",
+      "name": "HTML Building",
+      "category": "Document Engineering",
+      "icon": "FileCode",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_css",
+      "district_id": "dist_web",
+      "slug": "css-building",
+      "name": "CSS Building",
+      "category": "Visual Design Systems",
+      "icon": "Palette",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_javascript",
+      "district_id": "dist_web",
+      "slug": "javascript-building",
+      "name": "JavaScript Building",
+      "category": "Interactive Client Systems",
+      "icon": "Zap",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_typescript",
+      "district_id": "dist_web",
+      "slug": "typescript-building",
+      "name": "TypeScript Building",
+      "category": "Typed Web Applications",
+      "icon": "Shield",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_react",
+      "district_id": "dist_web",
+      "slug": "react-building",
+      "name": "React Building",
+      "category": "Component Architecture",
+      "icon": "Layers",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_nodejs",
+      "district_id": "dist_web",
+      "slug": "nodejs-building",
+      "name": "Node.js Building",
+      "category": "Server Runtimes & APIs",
+      "icon": "Server",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_c",
+      "district_id": "dist_programming",
+      "slug": "c-building",
+      "name": "C Building",
+      "category": "Systems Programming",
+      "icon": "Terminal",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_cpp",
+      "district_id": "dist_programming",
+      "slug": "cpp-building",
+      "name": "C++ Building",
+      "category": "Object Oriented Programming",
+      "icon": "Boxes",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_java",
+      "district_id": "dist_programming",
+      "slug": "java-building",
+      "name": "Java Building",
+      "category": "Enterprise Computing",
+      "icon": "Terminal",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_python",
+      "district_id": "dist_programming",
+      "slug": "python-building",
+      "name": "Python Building",
+      "category": "Automation & Scripting",
+      "icon": "FileCode2",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_dsa",
+      "district_id": "dist_programming",
+      "slug": "dsa-building",
+      "name": "Data Structures Building",
+      "category": "Memory & Organization",
+      "icon": "FolderTree",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_algo",
+      "district_id": "dist_programming",
+      "slug": "algo-building",
+      "name": "Algorithms Building",
+      "category": "Computational Complexity",
+      "icon": "GitBranch",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_sql",
+      "district_id": "dist_db",
+      "slug": "sql-building",
+      "name": "SQL Building",
+      "category": "Relational Query Language",
+      "icon": "Database",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_dbms",
+      "district_id": "dist_db",
+      "slug": "dbms-building",
+      "name": "DBMS Building",
+      "category": "Database Engine Foundations",
+      "icon": "Database",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_postgres",
+      "district_id": "dist_db",
+      "slug": "postgres-building",
+      "name": "PostgreSQL Building",
+      "category": "Advanced Relational Store",
+      "icon": "Database",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_redis",
+      "district_id": "dist_db",
+      "slug": "redis-building",
+      "name": "Redis Building",
+      "category": "In-Memory Caching & Streams",
+      "icon": "Zap",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_math_ai",
+      "district_id": "dist_ai",
+      "slug": "math-ai-building",
+      "name": "Mathematics for AI",
+      "category": "Linear Algebra & Calculus",
+      "icon": "Sigma",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_ml",
+      "district_id": "dist_ai",
+      "slug": "ml-building",
+      "name": "Machine Learning Building",
+      "category": "Statistical Models",
+      "icon": "BarChart",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_deep_learning",
+      "district_id": "dist_ai",
+      "slug": "deep-learning-building",
+      "name": "Deep Learning Building",
+      "category": "Neural Architectures",
+      "icon": "Layers",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_llm_rag",
+      "district_id": "dist_ai",
+      "slug": "llm-rag-building",
+      "name": "LLMs & RAG Building",
+      "category": "Generative Intelligence",
+      "icon": "Eye",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_docker",
+      "district_id": "dist_cloud",
+      "slug": "docker-building",
+      "name": "Docker Building",
+      "category": "Container Virtualization",
+      "icon": "Boxes",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_k8s",
+      "district_id": "dist_cloud",
+      "slug": "k8s-building",
+      "name": "Kubernetes Building",
+      "category": "Cluster Orchestration",
+      "icon": "Settings",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_aws",
+      "district_id": "dist_cloud",
+      "slug": "aws-building",
+      "name": "AWS Building",
+      "category": "Cloud Infrastructure",
+      "icon": "Globe",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_os",
+      "district_id": "dist_cs",
+      "slug": "os-building",
+      "name": "Operating Systems Building",
+      "category": "Kernels & Process Scheduling",
+      "icon": "Settings",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_networks",
+      "district_id": "dist_net",
+      "slug": "networks-building",
+      "name": "Computer Networks Building",
+      "category": "OSI & TCP/IP Stack",
+      "icon": "Wifi",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_soc",
+      "district_id": "dist_security",
+      "slug": "soc-building",
+      "name": "SOC Security Center",
+      "category": "Incident Response & Threat Intel",
+      "icon": "Shield",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_career_frontend",
+      "district_id": "dist_career",
+      "slug": "career-frontend",
+      "name": "Frontend Engineer Arena",
+      "category": "Client Engineering Capstone",
+      "icon": "Palette",
+      "status": "AVAILABLE"
+    },
+    {
+      "id": "bld_career_backend",
+      "district_id": "dist_career",
+      "slug": "career-backend",
+      "name": "Backend Engineer Arena",
+      "category": "APIs, DBs & Scalability Capstone",
+      "icon": "Server",
+      "status": "AVAILABLE"
+    }
+  ],
+  "courses": [
+    {
+      "subject": {
+        "id": "sub_html",
+        "slug": "html-foundations",
+        "name": "HTML & Web Document Engineering",
+        "description": "Semantic markup, forms, media and accessibility — the structure every web page is built on.",
+        "syllabus_code": "CS-WEB101",
+        "building_id": "bld_html",
+        "icon": "FileCode"
+      },
+      "nodes": [
+        {
+          "id": "node_html_01",
+          "node_order": 1,
+          "slug": "reception-architecture",
+          "title": "HTML Architecture & Document Anatomy",
+          "location_type": "RECEPTION",
+          "description": "DOCTYPE, the head/body split, and how a browser turns markup into a DOM tree.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_html_01",
+            "title": "Anatomy of an HTML Document",
+            "summary": "Every page starts as a text file the browser parses into a tree of elements. Learn the skeleton once and every page you ever read makes sense.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "<!DOCTYPE html> switches the browser into standards mode — always include it.",
+              "The <head> holds metadata (charset, viewport, title); the <body> holds what is painted.",
+              "Elements nest into a tree (the DOM); correct nesting is what makes CSS and JS predictable."
+            ],
+            "sections": [
+              {
+                "heading": "A document is a tree, not a picture",
+                "body": "When a browser loads an HTML file it reads it top to bottom and builds a tree of nodes called the DOM (Document Object Model). The <html> element is the root, <head> and <body> are its two children, and everything you see — headings, paragraphs, buttons — hangs somewhere under <body>. CSS styles nodes in this tree and JavaScript reads and changes them, so understanding the tree is understanding the page."
+              },
+              {
+                "heading": "The five lines every page needs",
+                "body": "A minimal, correct document declares its type, language, character encoding, viewport behaviour and title before any visible content. The viewport line is what stops phones from rendering your page as a shrunken desktop site.",
+                "code": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>My Page</title>\n  </head>\n  <body>\n    <h1>Hello</h1>\n  </body>\n</html>"
+              },
+              {
+                "heading": "Nesting rules",
+                "body": "Most elements come in pairs: an opening tag and a closing tag, with content between them. Elements must close in the reverse order they opened — <p><strong>bold</strong></p> is valid, <p><strong>bold</p></strong> is not, and browsers will silently \"repair\" it into a tree you did not intend. A few elements (meta, img, br, input) are void: they never have a closing tag or children."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "What does <!DOCTYPE html> do?",
+                "options": [
+                  "Loads the HTML library",
+                  "Tells the browser to use standards-mode rendering",
+                  "Sets the page language"
+                ],
+                "answerIndex": 1,
+                "explanation": "Without it, browsers fall back to quirks mode, an emulation of 1990s layout bugs."
+              },
+              {
+                "question": "Where does the <title> element belong?",
+                "options": [
+                  "Inside <body>",
+                  "Inside <head>",
+                  "After </html>"
+                ],
+                "answerIndex": 1,
+                "explanation": "Title is metadata, so it lives in the head; it labels the tab, not the page body."
+              }
+            ],
+            "sandbox_starter_code": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>My First Page</title>\n</head>\n<body>\n  <h1>Hello, CoStudy</h1>\n  <p>Edit me and press Run.</p>\n</body>\n</html>"
+          }
+        },
+        {
+          "id": "node_html_02",
+          "node_order": 2,
+          "slug": "elements-lab-text",
+          "title": "Elements Lab: Text, Lists & Hypertext",
+          "location_type": "ELEMENTS LAB",
+          "description": "Headings, paragraphs, lists and links — the vocabulary of written web content.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_html_02",
+            "title": "Text, Lists and Links",
+            "summary": "Headings give a page its outline, lists group related items, and anchors connect documents into the web.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Use one <h1> per page and never skip heading levels for looks — size is CSS’s job.",
+              "<ul> is for unordered items, <ol> when order matters; list items are always <li>.",
+              "Link text should describe the destination (\"Read the syllabus\", not \"click here\")."
+            ],
+            "sections": [
+              {
+                "heading": "Headings are an outline",
+                "body": "Screen readers and search engines read your headings as a table of contents. A page about a trip might have an <h1> for the trip name, <h2> for each day, and <h3> for stops within a day. If you pick a heading level because you like its default size, the outline stops making sense for anyone not looking at the screen."
+              },
+              {
+                "heading": "Lists group meaning",
+                "body": "Any time you write three or more related items — ingredients, steps, menu entries — a list element tells assistive technology \"these belong together, and there are N of them\". Navigation menus are conventionally a <ul> of links inside a <nav>.",
+                "code": "<h2>Packing list</h2>\n<ul>\n  <li>Notebook</li>\n  <li>Charger</li>\n  <li>Water bottle</li>\n</ul>\n\n<h2>Morning routine</h2>\n<ol>\n  <li>Wake up</li>\n  <li>Revise yesterday’s lesson</li>\n  <li>Breakfast</li>\n</ol>"
+              },
+              {
+                "heading": "Anchors make the web",
+                "body": "An <a> element with an href attribute is a hyperlink. The href can be a full URL, a path on the same site, or a fragment like #fees that jumps to the element with id=\"fees\" on the same page. Add rel=\"noopener\" when opening a new tab with target=\"_blank\" so the new page cannot script-control yours."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Your page has an <h1> and needs a sub-section title. Which element?",
+                "options": [
+                  "<h1> again, styled smaller",
+                  "<h2>",
+                  "<h4> because it looks right"
+                ],
+                "answerIndex": 1,
+                "explanation": "Heading levels express outline depth; styling handles appearance."
+              },
+              {
+                "question": "Which list fits recipe steps that must happen in order?",
+                "options": [
+                  "<ul>",
+                  "<ol>",
+                  "<dl> only"
+                ],
+                "answerIndex": 1,
+                "explanation": "<ol> numbers items and announces their position."
+              }
+            ],
+            "sandbox_starter_code": "<h1>My Study Plan</h1>\n<h2>This week</h2>\n<ol>\n  <li>Finish HTML Building</li>\n  <li>Start CSS Building</li>\n</ol>\n<p>More at <a href=\"#plan\">the plan</a>.</p>"
+          }
+        },
+        {
+          "id": "node_html_03",
+          "node_order": 3,
+          "slug": "forms-workshop",
+          "title": "Forms Workshop: Inputs, Validation & State",
+          "location_type": "FORMS WORKSHOP",
+          "description": "Labels, input types and built-in validation — collecting data users can actually complete.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_html_03",
+            "title": "Forms People Can Finish",
+            "summary": "A form is a conversation. Labels, the right input types and native validation do most of the work before any JavaScript runs.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "Every input needs a <label> connected with for/id — it enlarges the click target and names the field for screen readers.",
+              "type=\"email\", type=\"number\" etc. give free validation and the right mobile keyboard.",
+              "required, minlength and pattern are checked by the browser before submission."
+            ],
+            "sections": [
+              {
+                "heading": "Labels are not decoration",
+                "body": "Clicking a label focuses its input, which matters on small screens and for anyone with motor difficulties. The connection is explicit: the label’s for attribute must equal the input’s id. Placeholder text is not a label — it vanishes as soon as typing starts, taking the instructions with it."
+              },
+              {
+                "heading": "Let the browser validate",
+                "body": "Before writing validation code, use what HTML gives you. An email input rejects text without an @, a number input can carry min and max, and required blocks empty submission with a localised message. JavaScript validation then becomes a second layer, not the only one.",
+                "code": "<form action=\"/apply\" method=\"post\">\n  <label for=\"name\">Full name</label>\n  <input id=\"name\" name=\"name\" required minlength=\"2\" />\n\n  <label for=\"email\">Email</label>\n  <input id=\"email\" name=\"email\" type=\"email\" required />\n\n  <button type=\"submit\">Apply</button>\n</form>"
+              },
+              {
+                "heading": "Names carry the data",
+                "body": "When a form submits, the browser sends name=value pairs. An input without a name attribute sends nothing, however beautifully it is styled. Radio buttons share one name to form a group where only one can be selected; checkboxes each keep their own name (or share one for multi-value groups)."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "How is a label connected to its input?",
+                "options": [
+                  "By being placed above it",
+                  "label for = input id",
+                  "By sharing a CSS class"
+                ],
+                "answerIndex": 1,
+                "explanation": "The for/id pair is the programmatic link assistive tech uses."
+              },
+              {
+                "question": "An input has an id but no name. On submit, its value…",
+                "options": [
+                  "Is sent using the id",
+                  "Is not sent at all",
+                  "Is sent as \"undefined\""
+                ],
+                "answerIndex": 1,
+                "explanation": "Only named controls contribute data to a submission."
+              }
+            ],
+            "sandbox_starter_code": "<form>\n  <label for=\"city\">Your city</label>\n  <input id=\"city\" name=\"city\" required />\n  <button type=\"submit\">Save</button>\n</form>"
+          }
+        },
+        {
+          "id": "node_html_04",
+          "node_order": 4,
+          "slug": "semantic-arena",
+          "title": "Semantic Arena: Layout Landmarks",
+          "location_type": "SEMANTIC ARENA",
+          "description": "header, nav, main, article, footer — naming page regions so machines understand them.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_html_04",
+            "title": "Semantic Landmarks",
+            "summary": "A page built from named regions can be navigated by keyboard, screen reader and search crawler. A page built from anonymous divs cannot.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Landmarks (header, nav, main, footer) let screen-reader users jump between regions.",
+              "There should be exactly one visible <main> per page.",
+              "Reach for <div> only when no element describes the content — it means \"no meaning\"."
+            ],
+            "sections": [
+              {
+                "heading": "Div soup vs named regions",
+                "body": "Two pages can look identical while meaning completely different things. <div class=\"header\"> tells a machine nothing; <header> announces \"introductory region\". Screen readers offer landmark navigation — press a key, jump to main content, skip the menu — but only if the landmarks exist."
+              },
+              {
+                "heading": "The standard skeleton",
+                "body": "Most pages share a shape: a header with the site name and navigation, one main region with the unique content, articles or sections inside it, and a footer with the small print. Start from this skeleton and you rarely need extra wrappers.",
+                "code": "<body>\n  <header>\n    <p>CoGether</p>\n    <nav><a href=\"/\">Home</a> <a href=\"/study\">Study</a></nav>\n  </header>\n  <main>\n    <article>\n      <h1>Why semantics matter</h1>\n      <p>…</p>\n    </article>\n  </main>\n  <footer><p>Made with care.</p></footer>\n</body>"
+              },
+              {
+                "heading": "article vs section",
+                "body": "An <article> is content that would make sense lifted out on its own — a blog post, a product card, a comment. A <section> is a thematic chunk of a larger whole and should normally start with a heading. When in doubt, ask: \"would this appear in an RSS feed by itself?\" If yes, article; if no, section."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "How many visible <main> elements should a page have?",
+                "options": [
+                  "One per section",
+                  "Exactly one",
+                  "As many as needed"
+                ],
+                "answerIndex": 1,
+                "explanation": "Main marks the unique primary content; duplicates break landmark navigation."
+              },
+              {
+                "question": "A standalone blog post in a list is best marked up as…",
+                "options": [
+                  "<article>",
+                  "<aside>",
+                  "<div class=\"post\">"
+                ],
+                "answerIndex": 0,
+                "explanation": "Article = self-contained, independently distributable content."
+              }
+            ],
+            "sandbox_starter_code": "<header><nav><a href=\"#\">Home</a></nav></header>\n<main>\n  <article>\n    <h1>My first article</h1>\n    <p>Semantic and proud.</p>\n  </article>\n</main>\n<footer>Footer</footer>"
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_css",
+        "slug": "css-mastery",
+        "name": "Modern CSS & Visual Styling",
+        "description": "Selectors, the cascade, Flexbox and Grid — turning structured documents into designed interfaces.",
+        "syllabus_code": "CS-WEB102",
+        "building_id": "bld_css",
+        "icon": "Palette"
+      },
+      "nodes": [
+        {
+          "id": "node_css_01",
+          "node_order": 1,
+          "slug": "selectors-cascade",
+          "title": "Selectors & the Cascade",
+          "location_type": "STYLE STUDIO",
+          "description": "How the browser decides which rule wins when several target the same element.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_css_01",
+            "title": "Which Rule Wins? The Cascade",
+            "summary": "CSS conflicts are not random. Specificity, order and inheritance follow rules you can predict — and debug.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Specificity ranks: inline style > id > class/attribute > element.",
+              "Equal specificity? The rule written later wins.",
+              "Inherited properties (color, font) flow to children; box properties (margin, border) do not."
+            ],
+            "sections": [
+              {
+                "heading": "Selectors aim, declarations paint",
+                "body": "A CSS rule has a selector (which elements) and declarations (what changes). p { color: navy } targets every paragraph. .warning targets elements with class=\"warning\", and #fees targets the single element with id=\"fees\". Classes are the workhorse: reusable, and specific enough without being brittle."
+              },
+              {
+                "heading": "Specificity, counted",
+                "body": "When two rules set the same property on the same element, the browser compares specificity as a score: count ids, then classes, then elements. #fees (1,0,0) beats .card .price (0,2,0) beats div p (0,0,2). This is why sprinkling ids through a stylesheet eventually forces you into !important — avoid both, and let classes and source order do the work.",
+                "code": "p { color: #333; }          /* (0,0,1) */\n.note { color: #555; }       /* (0,1,0) wins over p */\n.card .note { color: navy; } /* (0,2,0) wins over .note */"
+              },
+              {
+                "heading": "Inheritance saves typing",
+                "body": "Set font-family and color on body and every descendant inherits them unless overridden. Margins and borders do not inherit — imagine the chaos if every nested element copied its parent’s border. Knowing which properties inherit explains most \"why is this text that colour?\" mysteries."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Which selector has the highest specificity?",
+                "options": [
+                  ".card .title",
+                  "#title",
+                  "div h2"
+                ],
+                "answerIndex": 1,
+                "explanation": "One id (1,0,0) outranks any number of classes."
+              },
+              {
+                "question": "Two identical-specificity rules conflict. The winner is…",
+                "options": [
+                  "The first written",
+                  "The last written",
+                  "Neither — both are dropped"
+                ],
+                "answerIndex": 1,
+                "explanation": "Source order is the final tiebreaker in the cascade."
+              }
+            ],
+            "sandbox_starter_code": "<style>\n  p { color: #555; }\n  .note { color: navy; font-weight: bold; }\n</style>\n<p>Plain paragraph.</p>\n<p class=\"note\">This one wins by class.</p>"
+          }
+        },
+        {
+          "id": "node_css_02",
+          "node_order": 2,
+          "slug": "flexbox-layout",
+          "title": "Flexbox: One-Dimensional Layout",
+          "location_type": "LAYOUT LAB",
+          "description": "Rows and columns that align, space and wrap — the layout system behind most components.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_css_02",
+            "title": "Flexbox Without Tears",
+            "summary": "Flexbox lays items along one axis. Master the container properties and navbars, card rows and centering become one-liners.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "display:flex on the parent; children become flex items automatically.",
+              "justify-content aligns along the main axis, align-items across it.",
+              "gap spaces items without margin hacks; flex-wrap lets rows break gracefully."
+            ],
+            "sections": [
+              {
+                "heading": "Container first",
+                "body": "Flexbox is switched on at the parent. The parent’s flex-direction (row by default) defines the main axis; everything else is relative to that axis. Most confusion comes from forgetting which axis is which after switching to column.",
+                "code": ".toolbar {\n  display: flex;\n  justify-content: space-between; /* main axis: horizontal */\n  align-items: center;            /* cross axis: vertical */\n  gap: 12px;\n}"
+              },
+              {
+                "heading": "Centering, finally",
+                "body": "The classic interview joke — \"center a div\" — is two declarations with flexbox: justify-content:center and align-items:center on a parent with a defined height. The child needs no margins, transforms or absolute positioning."
+              },
+              {
+                "heading": "Let items share space",
+                "body": "flex:1 on an item tells it to grow and absorb leftover space; two items with flex:1 split evenly, flex:2 takes twice the share of flex:1. Combined with flex-wrap:wrap and a min-width on cards, a row becomes a responsive grid-ish layout with no media queries."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "In a row flex container, justify-content controls…",
+                "options": [
+                  "Vertical alignment",
+                  "Horizontal distribution",
+                  "Item size"
+                ],
+                "answerIndex": 1,
+                "explanation": "Main axis is horizontal in row direction."
+              },
+              {
+                "question": "Two items, flex:2 and flex:1, share 300px of free space as…",
+                "options": [
+                  "150 / 150",
+                  "200 / 100",
+                  "300 / 0"
+                ],
+                "answerIndex": 1,
+                "explanation": "Free space splits in proportion to grow factors."
+              }
+            ],
+            "sandbox_starter_code": "<style>\n  .row { display:flex; gap:10px; }\n  .box { flex:1; background:#CCFF00; border:2px solid #0B0B0B; padding:16px; text-align:center; font-weight:bold; }\n</style>\n<div class=\"row\"><div class=\"box\">A</div><div class=\"box\">B</div><div class=\"box\">C</div></div>"
+          }
+        },
+        {
+          "id": "node_css_03",
+          "node_order": 3,
+          "slug": "css-grid",
+          "title": "CSS Grid: Two-Dimensional Layout",
+          "location_type": "LAYOUT LAB",
+          "description": "Rows and columns together — page shells, galleries and dashboards.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_css_03",
+            "title": "Grid for Page Layout",
+            "summary": "Flexbox arranges items along one axis; Grid controls rows and columns at once, which makes it the right tool for overall page structure.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "display:grid plus grid-template-columns defines the column tracks.",
+              "fr units share leftover space proportionally, like flex-grow for tracks.",
+              "repeat(auto-fit, minmax(220px, 1fr)) makes a responsive card grid with no media queries."
+            ],
+            "sections": [
+              {
+                "heading": "Tracks, gaps and fr",
+                "body": "A grid container declares its tracks; children flow into cells. The fr unit distributes free space: 1fr 2fr gives the second column twice the first. gap spaces tracks without margins, exactly like flexbox."
+              },
+              {
+                "heading": "The responsive card grid",
+                "body": "One declaration replaces a stack of breakpoints: auto-fit creates as many columns as fit, minmax stops them shrinking below 220px or stretching beyond an equal share. Cards wrap onto new rows automatically as the viewport narrows.",
+                "code": ".cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n  gap: 16px;\n}"
+              },
+              {
+                "heading": "Grid or flexbox?",
+                "body": "Use flexbox when content should decide sizes along a line (navbars, button rows). Use grid when you are imposing a two-dimensional structure (page shell, gallery, dashboard). Real layouts use both: grid for the page, flex inside each cell."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "grid-template-columns: 1fr 3fr on a 800px container (no gap) gives…",
+                "options": [
+                  "400 / 400",
+                  "200 / 600",
+                  "800 / 0"
+                ],
+                "answerIndex": 1,
+                "explanation": "Free space splits 1:3, so 200px and 600px."
+              },
+              {
+                "question": "minmax(220px, 1fr) means each column is…",
+                "options": [
+                  "Exactly 220px",
+                  "At least 220px, otherwise an equal share",
+                  "At most 220px"
+                ],
+                "answerIndex": 1,
+                "explanation": "minmax sets a floor and a ceiling for the track size."
+              }
+            ],
+            "sandbox_starter_code": "<style>\n  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; font-family:sans-serif; }\n  .card { background:#CCFF00; border:2px solid #0B0B0B; padding:18px; font-weight:bold; text-align:center; }\n</style>\n<div class=\"cards\"><div class=\"card\">HTML</div><div class=\"card\">CSS</div><div class=\"card\">JS</div><div class=\"card\">React</div></div>\n<p>Resize the preview — cards wrap by themselves.</p>"
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_javascript",
+        "slug": "javascript-core",
+        "name": "JavaScript & Interactive Web",
+        "description": "Variables, functions, arrays and events — making pages respond to people.",
+        "syllabus_code": "CS-WEB201",
+        "building_id": "bld_javascript",
+        "icon": "Zap"
+      },
+      "nodes": [
+        {
+          "id": "node_js_01",
+          "node_order": 1,
+          "slug": "variables-functions",
+          "title": "Variables, Values & Functions",
+          "location_type": "SCRIPT LAB",
+          "description": "let/const, the core value types, and functions as reusable named behaviour.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_js_01",
+            "title": "Values, Variables and Functions",
+            "summary": "JavaScript programs are values flowing through functions. Declare bindings with const by default and let when reassignment is the point.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "const for bindings that never reassign, let for those that do; avoid var.",
+              "Core types: number, string, boolean, null, undefined, object, array.",
+              "A function returns a value; without return it gives back undefined."
+            ],
+            "sections": [
+              {
+                "heading": "Bindings, not boxes",
+                "body": "A variable is a name bound to a value. const name = \"Asha\" binds name once; trying to rebind it throws. let score = 0 allows score = score + 10 later. Note that const objects can still mutate — const locks the binding, not the contents — so const user = { xp: 0 }; user.xp = 50 is legal."
+              },
+              {
+                "heading": "Functions package behaviour",
+                "body": "A function takes inputs (parameters), does work, and returns an output. Arrow syntax is the compact modern form. Functions are values too: they can be stored, passed and returned, which is how event handlers and array methods like map work.",
+                "code": "const greet = (name) => `Hello, ${name}!`;\n\nfunction xpForLevel(level) {\n  return level * 100;\n}\n\nconsole.log(greet(\"Asha\"));   // Hello, Asha!\nconsole.log(xpForLevel(3));   // 300"
+              },
+              {
+                "heading": "Equality without traps",
+                "body": "Use === (strict equality) always. The loose == performs type coercion with surprising results (\"0\" == false is true). Truthiness matters in conditions: 0, \"\", null, undefined and NaN are falsy; everything else, including \"0\" and [], is truthy."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "const list = [1,2]; list.push(3); — what happens?",
+                "options": [
+                  "TypeError",
+                  "Works: list is now [1,2,3]",
+                  "list becomes [3]"
+                ],
+                "answerIndex": 1,
+                "explanation": "const prevents rebinding, not mutation of the value."
+              },
+              {
+                "question": "\"5\" === 5 evaluates to…",
+                "options": [
+                  "true",
+                  "false",
+                  "TypeError"
+                ],
+                "answerIndex": 1,
+                "explanation": "Strict equality checks type as well as value."
+              }
+            ],
+            "sandbox_starter_code": "<script>\n  const greet = (name) => `Hello, ${name}!`;\n  document.body.innerHTML = `<h1>${greet(\"learner\")}</h1>`;\n</script>"
+          }
+        },
+        {
+          "id": "node_js_02",
+          "node_order": 2,
+          "slug": "arrays-events",
+          "title": "Arrays, Loops & DOM Events",
+          "location_type": "INTERACTION LAB",
+          "description": "Transform lists with map/filter, and react to clicks by updating the DOM.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_js_02",
+            "title": "Lists and Clicks",
+            "summary": "Most interfaces are a list rendered on screen plus reactions to input. map/filter handle the list; addEventListener handles the input.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "map transforms every item, filter keeps some, find returns the first match.",
+              "Prefer these over manual index loops — intent is clearer and off-by-one bugs vanish.",
+              "addEventListener attaches behaviour without inline onclick attributes."
+            ],
+            "sections": [
+              {
+                "heading": "Transform, don’t mutate",
+                "body": "Given scores = [40, 85, 62], the passing scores are scores.filter(s => s >= 50) and their labels are .map(s => s + \" marks\"). Each method returns a new array, leaving the original untouched — code that does not mutate its inputs is far easier to reason about and test.",
+                "code": "const lessons = [\n  { title: \"HTML\", done: true },\n  { title: \"CSS\", done: false },\n  { title: \"JS\", done: false }\n];\nconst remaining = lessons\n  .filter((l) => !l.done)\n  .map((l) => l.title);\n// remaining = [\"CSS\", \"JS\"]"
+              },
+              {
+                "heading": "Events: the page talks back",
+                "body": "document.querySelector finds elements; addEventListener registers a function to run when something happens. Inside the handler you typically read state, update it, and re-render the affected part of the DOM. Keeping one source of truth (a variable) and rendering from it beats scattering state across the DOM.",
+                "code": "let count = 0;\nconst label = document.querySelector(\"#count\");\ndocument.querySelector(\"#inc\")\n  .addEventListener(\"click\", () => {\n    count += 1;\n    label.textContent = count;\n  });"
+              }
+            ],
+            "quiz": [
+              {
+                "question": "[1,2,3].map(n => n * 2) returns…",
+                "options": [
+                  "[1,2,3]",
+                  "[2,4,6]",
+                  "6"
+                ],
+                "answerIndex": 1,
+                "explanation": "map builds a new array from the callback results."
+              },
+              {
+                "question": "filter returns…",
+                "options": [
+                  "The first matching item",
+                  "A new array of matching items",
+                  "true/false"
+                ],
+                "answerIndex": 1,
+                "explanation": "find returns one item; filter returns all matches as an array."
+              }
+            ],
+            "sandbox_starter_code": "<button id=\"inc\">+1</button> <span id=\"count\">0</span>\n<script>\n  let count = 0;\n  const label = document.querySelector(\"#count\");\n  document.querySelector(\"#inc\").addEventListener(\"click\", () => {\n    count += 1;\n    label.textContent = count;\n  });\n</script>"
+          }
+        },
+        {
+          "id": "node_js_03",
+          "node_order": 3,
+          "slug": "async-fetch",
+          "title": "Async JavaScript & Fetch",
+          "location_type": "NETWORK LAB",
+          "description": "Promises and async/await: waiting for data without freezing the page.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_js_03",
+            "title": "Promises and async/await",
+            "summary": "Network requests take time. Promises represent a future value; async/await lets you write that waiting in straight-line code.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "A Promise is pending, then fulfilled with a value or rejected with an error.",
+              "await pauses only the async function, never the whole page.",
+              "Always handle failure: try/catch around await, and check response.ok for HTTP errors."
+            ],
+            "sections": [
+              {
+                "heading": "Why not just wait?",
+                "body": "JavaScript runs on one thread that also paints the page and responds to clicks. Blocking it for a two-second network request would freeze the interface. Instead, fetch returns a Promise immediately and the browser notifies your code when the response arrives."
+              },
+              {
+                "heading": "async/await in practice",
+                "body": "Mark a function async and await Promises inside it. Two traps: fetch only rejects on network failure, not on 404/500 (check response.ok), and forgetting await gives you a Promise object instead of data.",
+                "code": "async function loadLessons() {\n  try {\n    const res = await fetch(\"/api/lessons\");\n    if (!res.ok) throw new Error(`HTTP ${res.status}`);\n    const lessons = await res.json();\n    return lessons;\n  } catch (err) {\n    console.error(\"Could not load lessons\", err);\n    return [];\n  }\n}"
+              },
+              {
+                "heading": "Parallel when independent",
+                "body": "Awaiting requests one after another serialises them. When calls do not depend on each other, start them together and await Promise.all — total time becomes the slowest single request instead of the sum."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "fetch() rejects when…",
+                "options": [
+                  "The server returns 404",
+                  "The network request itself fails",
+                  "The JSON is empty"
+                ],
+                "answerIndex": 1,
+                "explanation": "HTTP error statuses still fulfil the Promise; check response.ok yourself."
+              },
+              {
+                "question": "await inside an async function…",
+                "options": [
+                  "Blocks the whole browser tab",
+                  "Pauses only that function until the Promise settles",
+                  "Makes the code synchronous for everyone"
+                ],
+                "answerIndex": 1,
+                "explanation": "Other code and rendering continue while the function waits."
+              }
+            ],
+            "sandbox_starter_code": "<p id=\"out\">Loading…</p>\n<script>\n  // Simulated fetch with a Promise that resolves after 800ms.\n  const fakeFetch = () => new Promise((resolve) =>\n    setTimeout(() => resolve({ title: \"Async lesson loaded\" }), 800));\n  (async () => {\n    const data = await fakeFetch();\n    document.querySelector(\"#out\").textContent = data.title;\n  })();\n</script>"
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_python_local",
+        "slug": "python-basics",
+        "name": "Python Basics",
+        "description": "Variables, loops, functions and lists — a first programming language that reads like plain English.",
+        "syllabus_code": "CS-PY101",
+        "building_id": "bld_python",
+        "icon": "FileCode2"
+      },
+      "nodes": [
+        {
+          "id": "node_py_01",
+          "node_order": 1,
+          "slug": "variables-types",
+          "title": "Variables & Types in Python",
+          "location_type": "SCRIPT LAB",
+          "description": "Assignment, numbers, strings and f-strings — Python’s gentle on-ramp.",
+          "estimated_minutes": 10,
+          "lesson": {
+            "id": "lesson_py_01",
+            "title": "First Steps in Python",
+            "summary": "Python needs no declarations or semicolons. Assign a value, and the name exists; indentation, not braces, defines blocks.",
+            "reading_time_minutes": 5,
+            "key_takeaways": [
+              "Assignment creates a name: score = 10. Types attach to values, not names.",
+              "f-strings embed values in text: f\"Score: {score}\".",
+              "Indentation is syntax — a block is the lines indented under a colon."
+            ],
+            "sections": [
+              {
+                "heading": "Names and values",
+                "body": "Python variables are labels stuck onto values. score = 10 sticks the label score on the integer 10; score = \"ten\" moves the label to a string. The main built-in types are int, float, str, bool, list and dict. type(score) tells you what a label currently points at."
+              },
+              {
+                "heading": "Printing with f-strings",
+                "body": "Prefix a string with f and braces become placeholders evaluated in place. This replaces clumsy concatenation and works for any type.",
+                "code": "name = \"Meera\"\nxp = 250\nprint(f\"{name} has {xp} XP\")\nprint(f\"Next level at {xp + 50} XP\")"
+              },
+              {
+                "heading": "Indentation is structure",
+                "body": "Where C-like languages use braces, Python uses consistent indentation (four spaces by convention). The lines indented under if, for or def form its block. Mixing tabs and spaces causes errors — pick spaces and let your editor enforce it."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "After x = 5 then x = \"five\", type(x) is…",
+                "options": [
+                  "int",
+                  "str",
+                  "Error: type cannot change"
+                ],
+                "answerIndex": 1,
+                "explanation": "Python names are untyped labels; the value carries the type."
+              },
+              {
+                "question": "Which prints \"XP: 250\" when xp = 250?",
+                "options": [
+                  "print(\"XP: {xp}\")",
+                  "print(f\"XP: {xp}\")",
+                  "print(\"XP: \" xp)"
+                ],
+                "answerIndex": 1,
+                "explanation": "The f prefix enables placeholder substitution."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_py_02",
+          "node_order": 2,
+          "slug": "loops-functions",
+          "title": "Loops, Lists & Functions",
+          "location_type": "AUTOMATION LAB",
+          "description": "Iterate over lists, accumulate results, and package logic into functions.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_py_02",
+            "title": "Loops and Functions",
+            "summary": "A for loop visits each item in a list; a function names a reusable computation. Together they automate almost anything repetitive.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "for item in list: iterates values directly — no index bookkeeping.",
+              "range(n) generates 0..n-1 when you do need positions.",
+              "def name(args): … return value — indentation defines the body."
+            ],
+            "sections": [
+              {
+                "heading": "Iterating lists",
+                "body": "Python’s for loop reads like English: for lesson in lessons. To total numbers, keep an accumulator starting at 0 and add each item. List comprehensions compress the common pattern of building a new list: [s * 2 for s in scores].",
+                "code": "scores = [40, 85, 62]\ntotal = 0\nfor s in scores:\n    total += s\nprint(total)            # 187\nprint([s for s in scores if s >= 50])  # [85, 62]"
+              },
+              {
+                "heading": "Functions",
+                "body": "Define once with def, call many times. Parameters are local names for the arguments passed in; return sends a value back to the caller. A function without return gives back None.",
+                "code": "def average(values):\n    return sum(values) / len(values)\n\nprint(average([40, 85, 62]))  # 62.33…"
+              }
+            ],
+            "quiz": [
+              {
+                "question": "range(3) produces…",
+                "options": [
+                  "1, 2, 3",
+                  "0, 1, 2",
+                  "0, 1, 2, 3"
+                ],
+                "answerIndex": 1,
+                "explanation": "range stops before its end value."
+              },
+              {
+                "question": "A function with no return statement returns…",
+                "options": [
+                  "0",
+                  "None",
+                  "It raises an error"
+                ],
+                "answerIndex": 1,
+                "explanation": "None is Python’s \"no value\" value."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_py_03",
+          "node_order": 3,
+          "slug": "dicts-files",
+          "title": "Dictionaries & Reading Files",
+          "location_type": "DATA LAB",
+          "description": "Key-value data with dicts, and reading text files safely with with.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_py_03",
+            "title": "Dictionaries and Files",
+            "summary": "A dict maps keys to values — the shape of JSON, config and most real-world records. Files are read with a with block that guarantees closing.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "student = {\"name\": \"Asha\", \"xp\": 250}; student[\"xp\"] reads, student.get(\"city\", \"—\") is safe for missing keys.",
+              "Iterate with .items() to get key and value together.",
+              "with open(path) as f: closes the file automatically, even on error."
+            ],
+            "sections": [
+              {
+                "heading": "Dicts model records",
+                "body": "Where a list is ordered items, a dict is labelled fields. Looking up a key is effectively instant regardless of size, which is why dicts also power counting: counts[word] = counts.get(word, 0) + 1 tallies frequencies in one line.",
+                "code": "student = {\"name\": \"Asha\", \"xp\": 250}\nstudent[\"xp\"] += 50\nfor key, value in student.items():\n    print(key, \"=\", value)"
+              },
+              {
+                "heading": "Reading files safely",
+                "body": "The with statement is a context manager: it opens the file, hands it to your block, and closes it when the block ends — including when an exception interrupts. Reading line by line keeps memory flat for large files.",
+                "code": "with open(\"notes.txt\", encoding=\"utf-8\") as f:\n    for line in f:\n        print(line.strip())"
+              }
+            ],
+            "quiz": [
+              {
+                "question": "student.get(\"city\", \"unknown\") when \"city\" is absent returns…",
+                "options": [
+                  "KeyError",
+                  "\"unknown\"",
+                  "None always"
+                ],
+                "answerIndex": 1,
+                "explanation": "get with a default avoids KeyError for optional fields."
+              },
+              {
+                "question": "The with block guarantees…",
+                "options": [
+                  "The file is cached",
+                  "The file is closed afterwards",
+                  "The file is deleted"
+                ],
+                "answerIndex": 1,
+                "explanation": "Context managers run cleanup even when exceptions occur."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_math_ai_local",
+        "slug": "maths-for-ai",
+        "name": "Mathematics for AI",
+        "description": "Functions, rates of change and vectors — the maths that machine learning is built from, in plain language.",
+        "syllabus_code": "BS-MA201",
+        "building_id": "bld_math_ai",
+        "icon": "Sigma"
+      },
+      "nodes": [
+        {
+          "id": "node_math_01",
+          "node_order": 1,
+          "slug": "functions-rates",
+          "title": "Functions & Rates of Change",
+          "location_type": "ANALYSIS HALL",
+          "description": "What a derivative actually measures, and why training a model is just following slopes downhill.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_math_01",
+            "title": "Derivatives: How Fast Is It Changing?",
+            "summary": "A function maps inputs to outputs. Its derivative at a point is the slope there — how much the output moves when the input nudges.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Slope = rise over run: change in output divided by change in input.",
+              "A derivative is that slope measured over an infinitely small nudge.",
+              "Gradient descent: repeatedly step opposite the slope to reduce error."
+            ],
+            "sections": [
+              {
+                "heading": "Slope you can feel",
+                "body": "Ride a bicycle up a hill: gradient tells you how much height you gain per metre forward. For f(x) = x², near x = 3 the curve climbs steeply; near x = 0 it is almost flat. The derivative f′(x) = 2x captures this: at x = 3 the slope is 6, at x = 0 it is 0, and for negative x the slope is negative — the curve descends as x increases toward zero."
+              },
+              {
+                "heading": "Why AI cares",
+                "body": "Training a model means adjusting its parameters to reduce an error function. The gradient — the derivative with respect to every parameter at once — points in the direction of steepest increase in error, so stepping the opposite way (gradient descent) reduces it. Every neural network you will ever train is, at heart, this one idea repeated millions of times."
+              },
+              {
+                "heading": "A tiny worked example",
+                "body": "Suppose error E(w) = (w − 4)², minimised at w = 4. The derivative is 2(w − 4). Start at w = 0: derivative −8, so step w by +0.1 × 8 = 0.8 → w = 0.8. Repeat and w walks toward 4, steps shrinking as the slope flattens. The 0.1 is the learning rate: too big and you overshoot forever, too small and training crawls."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "For f(x) = x², the slope at x = 5 is…",
+                "options": [
+                  "5",
+                  "10",
+                  "25"
+                ],
+                "answerIndex": 1,
+                "explanation": "f′(x) = 2x, so at x = 5 the slope is 10."
+              },
+              {
+                "question": "Gradient descent steps…",
+                "options": [
+                  "Along the gradient",
+                  "Opposite the gradient",
+                  "Randomly"
+                ],
+                "answerIndex": 1,
+                "explanation": "The gradient points uphill in error; we want downhill."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_math_02",
+          "node_order": 2,
+          "slug": "vectors-matrices",
+          "title": "Vectors & Matrices as Data",
+          "location_type": "LINEAR ALGEBRA LAB",
+          "description": "A vector is a list of numbers with direction; a matrix transforms vectors. That is most of ML’s data plumbing.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_math_02",
+            "title": "Vectors and Matrices, Practically",
+            "summary": "A student record [age, marks, attendance] is a vector. A matrix is a grid that can rotate, scale and mix such vectors — exactly what a neural layer does.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "A vector is an ordered list of numbers; dimension = how many.",
+              "Dot product multiplies matching entries and adds them — a similarity score.",
+              "Matrix × vector: each output entry is a dot product of a matrix row with the vector."
+            ],
+            "sections": [
+              {
+                "heading": "Data as vectors",
+                "body": "Represent anything measurable as a list of numbers and it becomes a point in a space: a house as [area, rooms, age], a word embedding as 300 numbers capturing meaning. Distance between points then means similarity, which powers recommendations and search."
+              },
+              {
+                "heading": "The dot product",
+                "body": "For a = [2, 3] and b = [4, 1], the dot product is 2·4 + 3·1 = 11. Geometrically it is large when vectors point the same way, zero when perpendicular, negative when opposed. A neuron computes a dot product of inputs with weights, adds a bias, and passes it through an activation — that is the whole unit.",
+                "code": "a = [2, 3]\nb = [4, 1]\ndot = sum(x * y for x, y in zip(a, b))  # 11"
+              },
+              {
+                "heading": "Matrices transform",
+                "body": "Multiplying a matrix by a vector produces a new vector whose entries are dot products of each row with the input. Stack such transformations with non-linearities between them and you have a deep network: each layer re-expresses the data in a more useful coordinate system."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Dot product of [1, 2] and [3, 4] is…",
+                "options": [
+                  "10",
+                  "11",
+                  "14"
+                ],
+                "answerIndex": 1,
+                "explanation": "1·3 + 2·4 = 3 + 8 = 11."
+              },
+              {
+                "question": "A single neuron’s core computation is…",
+                "options": [
+                  "Sorting its inputs",
+                  "Dot product of inputs and weights, plus bias",
+                  "Averaging its weights"
+                ],
+                "answerIndex": 1,
+                "explanation": "Weighted sum (dot product) + bias, then an activation function."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_dsa",
+        "slug": "data-structures",
+        "name": "Data Structures & Algorithms",
+        "description": "Arrays, linked lists, stacks, queues and trees — choosing the right container for the job.",
+        "syllabus_code": "PC-CS301",
+        "building_id": "bld_dsa",
+        "icon": "FolderTree"
+      },
+      "nodes": [
+        {
+          "id": "node_dsa_01",
+          "node_order": 1,
+          "slug": "arrays-linked-lists",
+          "title": "Arrays vs Linked Lists",
+          "location_type": "MEMORY LAB",
+          "description": "Contiguous memory vs chained nodes: why indexing is instant in one and insertion is cheap in the other.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_dsa_01",
+            "title": "Arrays and Linked Lists",
+            "summary": "An array stores items side by side in memory, so item i lives at a computable address. A linked list scatters nodes and chains them with pointers.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Array index access is O(1): address = base + i × item size.",
+              "Inserting into the middle of an array shifts everything after it — O(n).",
+              "Linked-list insertion is O(1) once you hold the node, but reaching it is O(n)."
+            ],
+            "sections": [
+              {
+                "heading": "Why arrays index instantly",
+                "body": "Because elements are contiguous and equal-sized, the computer computes any element’s address with one multiplication and addition — no searching. The price is rigidity: inserting at the front means moving every existing element one slot over, and growing beyond capacity means copying the whole array to a bigger block."
+              },
+              {
+                "heading": "Chains of nodes",
+                "body": "A linked-list node holds a value and a pointer to the next node. Nodes can live anywhere in memory. Splicing a new node between two known nodes is just rewiring two pointers, but finding the 500th element means walking 500 pointers — there is no address arithmetic to shortcut it.",
+                "code": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\nhead = Node(10, Node(20, Node(30)))"
+              },
+              {
+                "heading": "Choosing",
+                "body": "Reach for an array (Python list, JS array) by default: cache-friendly, indexable, and inserts at the end are amortised O(1). Linked structures earn their keep inside other structures — hash-table buckets, LRU caches, graph adjacency — where splicing matters more than indexing."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Accessing array[500] costs…",
+                "options": [
+                  "O(1)",
+                  "O(log n)",
+                  "O(n)"
+                ],
+                "answerIndex": 0,
+                "explanation": "Address arithmetic jumps straight to the element."
+              },
+              {
+                "question": "Inserting at the front of a large array is…",
+                "options": [
+                  "O(1)",
+                  "O(n) — everything shifts",
+                  "Impossible"
+                ],
+                "answerIndex": 1,
+                "explanation": "Contiguity forces every element to move one slot."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_dsa_02",
+          "node_order": 2,
+          "slug": "stacks-queues-trees",
+          "title": "Stacks, Queues & Trees",
+          "location_type": "STRUCTURES HALL",
+          "description": "Last-in-first-out, first-in-first-out, and branching hierarchies — three shapes behind undo buttons, job queues and file systems.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_dsa_02",
+            "title": "Stacks, Queues and Trees",
+            "summary": "Restrict how items enter and leave and you get predictable behaviour: stacks undo, queues schedule fairly, trees organise hierarchies.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Stack = LIFO: push/pop at one end. Powers undo and function calls.",
+              "Queue = FIFO: enqueue at back, dequeue at front. Powers task scheduling.",
+              "A tree node has children; a binary search tree keeps left < node < right for O(log n) search."
+            ],
+            "sections": [
+              {
+                "heading": "Stacks: the pile of plates",
+                "body": "You add and remove from the top only. Browsers keep a stack of visited pages for Back; editors stack actions for Undo; and every function call pushes a frame onto the call stack, popped when it returns. Checking balanced brackets is the classic stack exercise: push openers, and each closer must match the top."
+              },
+              {
+                "heading": "Queues: the fair line",
+                "body": "First come, first served. Print jobs, message queues and breadth-first search all process in arrival order. Implement with a deque (double-ended queue) so removing from the front is O(1) — popping index 0 of a plain array shifts everything and quietly turns your queue O(n) per operation."
+              },
+              {
+                "heading": "Trees: hierarchy with rules",
+                "body": "A tree is nodes with parent/child links and no cycles: file systems, HTML DOM, organisation charts. A binary search tree adds an ordering rule — everything in the left subtree is smaller, everything in the right is larger — so each comparison discards half the remaining tree, giving O(log n) search when the tree stays balanced.",
+                "code": "# Searching a BST: go left if target < node, else right\ndef contains(node, target):\n    while node:\n        if target == node.value:\n            return True\n        node = node.left if target < node.value else node.right\n    return False"
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Undo history is naturally a…",
+                "options": [
+                  "Queue",
+                  "Stack",
+                  "Tree"
+                ],
+                "answerIndex": 1,
+                "explanation": "Most recent action is undone first — LIFO."
+              },
+              {
+                "question": "In a BST, values smaller than a node live in its…",
+                "options": [
+                  "Right subtree",
+                  "Left subtree",
+                  "Parent"
+                ],
+                "answerIndex": 1,
+                "explanation": "Left < node < right is the BST invariant."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_dsa_03",
+          "node_order": 3,
+          "slug": "big-o-searching",
+          "title": "Big-O & Binary Search",
+          "location_type": "COMPLEXITY HALL",
+          "description": "Describe how work grows with input size, and halve the search space each step.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_dsa_03",
+            "title": "Big-O and Binary Search",
+            "summary": "Big-O describes growth, not speed: how the number of steps scales as input grows. Binary search is the classic payoff for keeping data sorted.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "O(1) constant, O(log n) halving, O(n) linear, O(n²) nested loops — in increasing pain.",
+              "Constants are dropped: 3n + 10 steps is O(n).",
+              "Binary search needs sorted data and runs in O(log n): a million items take ~20 comparisons."
+            ],
+            "sections": [
+              {
+                "heading": "Growth beats stopwatches",
+                "body": "Timing code on your laptop tells you about your laptop. Big-O tells you about the algorithm: double the input and O(n) work doubles, O(n²) work quadruples, O(log n) work grows by one step. At small sizes anything works; at large sizes growth decides."
+              },
+              {
+                "heading": "Halving the problem",
+                "body": "To find a name in a sorted list, check the middle. Too early? Discard the left half. Too late? Discard the right. Each comparison halves what remains, so 1,000,000 items need at most 20 checks — versus up to a million for linear scan. The precondition is sorted data; sorting once (O(n log n)) pays off if you search many times.",
+                "code": "def binary_search(items, target):\n    lo, hi = 0, len(items) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if items[mid] == target:\n            return mid\n        if items[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1"
+              }
+            ],
+            "quiz": [
+              {
+                "question": "A nested loop over n items inside another loop over n items is…",
+                "options": [
+                  "O(n)",
+                  "O(n²)",
+                  "O(log n)"
+                ],
+                "answerIndex": 1,
+                "explanation": "Every outer iteration runs the full inner loop: n × n steps."
+              },
+              {
+                "question": "Binary search on 1024 sorted items needs at most about…",
+                "options": [
+                  "1024 comparisons",
+                  "10 comparisons",
+                  "512 comparisons"
+                ],
+                "answerIndex": 1,
+                "explanation": "Halving 1024 ten times reaches 1: log2(1024) = 10."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_sql_local",
+        "slug": "sql-basics",
+        "name": "SQL & Relational Databases",
+        "description": "Tables, SELECT queries, filtering and JOINs — asking structured questions of structured data.",
+        "syllabus_code": "PC-CS401",
+        "building_id": "bld_sql",
+        "icon": "Database"
+      },
+      "nodes": [
+        {
+          "id": "node_sql_01",
+          "node_order": 1,
+          "slug": "select-where",
+          "title": "SELECT & WHERE: Asking Questions",
+          "location_type": "QUERY LAB",
+          "description": "Read rows from a table, filter them, and sort the result — the 80% of SQL you use daily.",
+          "estimated_minutes": 10,
+          "lesson": {
+            "id": "lesson_sql_01",
+            "title": "Your First Queries",
+            "summary": "SQL is declarative: you describe the rows you want, the database figures out how to fetch them.",
+            "reading_time_minutes": 5,
+            "key_takeaways": [
+              "SELECT chooses columns, FROM chooses the table, WHERE filters rows.",
+              "ORDER BY sorts; LIMIT caps how many rows come back.",
+              "Text values use single quotes; = compares, LIKE pattern-matches with %."
+            ],
+            "sections": [
+              {
+                "heading": "The shape of a query",
+                "body": "Read a query as a sentence: \"From the students table, give me name and xp, for rows where xp is at least 200, sorted by xp descending, top 5.\" Each clause has one job, and the database is free to execute them in whatever order is fastest.",
+                "code": "SELECT name, xp\nFROM students\nWHERE xp >= 200\nORDER BY xp DESC\nLIMIT 5;"
+              },
+              {
+                "heading": "Filtering precisely",
+                "body": "WHERE conditions combine with AND/OR and parentheses. BETWEEN covers ranges, IN covers lists, IS NULL finds missing values (note: = NULL never matches anything, because NULL means \"unknown\"). LIKE 'A%' matches names starting with A; % is the wildcard."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Which clause filters rows?",
+                "options": [
+                  "SELECT",
+                  "WHERE",
+                  "ORDER BY"
+                ],
+                "answerIndex": 1,
+                "explanation": "WHERE keeps only rows satisfying its condition."
+              },
+              {
+                "question": "To find rows where email is missing you write…",
+                "options": [
+                  "email = NULL",
+                  "email IS NULL",
+                  "email == \"\""
+                ],
+                "answerIndex": 1,
+                "explanation": "NULL comparisons need IS NULL; = NULL is never true."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_sql_02",
+          "node_order": 2,
+          "slug": "joins",
+          "title": "JOINs: Connecting Tables",
+          "location_type": "RELATIONS HALL",
+          "description": "Split data across tables to avoid duplication, then stitch it back together at query time.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_sql_02",
+            "title": "JOINs Without the Headache",
+            "summary": "Students in one table, enrolments in another, courses in a third. A JOIN matches rows across tables on a shared key.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "Foreign keys (student_id in enrolments) link tables without duplicating data.",
+              "INNER JOIN keeps only matches; LEFT JOIN keeps every left row, NULLs where unmatched.",
+              "Always qualify columns (students.name) when both tables share column names."
+            ],
+            "sections": [
+              {
+                "heading": "Why split tables at all?",
+                "body": "Storing a student’s name on every enrolment row means renaming them requires updating many rows — miss one and your data disagrees with itself. Instead, students holds each person once, enrolments holds (student_id, course_id) pairs, and queries join them when a combined view is needed."
+              },
+              {
+                "heading": "Matching rows",
+                "body": "JOIN … ON states how rows correspond. The result is a wider virtual table combining matched rows from both sides.",
+                "code": "SELECT students.name, courses.title\nFROM enrolments\nJOIN students ON students.id = enrolments.student_id\nJOIN courses  ON courses.id  = enrolments.course_id;"
+              },
+              {
+                "heading": "INNER vs LEFT",
+                "body": "An inner join drops students with no enrolments. A LEFT JOIN starting FROM students keeps every student, filling course columns with NULL where there is no match — exactly what you want for \"show all students and their courses, if any\"."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "LEFT JOIN from students to enrolments keeps…",
+                "options": [
+                  "Only students with enrolments",
+                  "All students, NULLs where no enrolment",
+                  "Only enrolments"
+                ],
+                "answerIndex": 1,
+                "explanation": "LEFT JOIN preserves every row of the left table."
+              },
+              {
+                "question": "The ON clause specifies…",
+                "options": [
+                  "Sort order",
+                  "How rows match across tables",
+                  "Which columns to hide"
+                ],
+                "answerIndex": 1,
+                "explanation": "ON is the matching condition, usually key equality."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_react_local",
+        "slug": "react-basics",
+        "name": "React Basics",
+        "description": "Components, props, state and lists — building interfaces from small, reusable pieces.",
+        "syllabus_code": "CS-WEB301",
+        "building_id": "bld_react",
+        "icon": "Layers"
+      },
+      "nodes": [
+        {
+          "id": "node_react_01",
+          "node_order": 1,
+          "slug": "components-props",
+          "title": "Components & Props",
+          "location_type": "COMPONENT STUDIO",
+          "description": "A component is a function that returns UI; props are its inputs.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_react_01",
+            "title": "Thinking in Components",
+            "summary": "React interfaces are trees of components. Each component receives data through props and describes what should appear on screen for that data.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "A component is a JavaScript function whose name starts with a capital letter and which returns JSX.",
+              "Props flow one way: parent to child. A child never edits its props.",
+              "Small components that do one thing are easier to reuse, test and debug than one giant page component."
+            ],
+            "sections": [
+              {
+                "heading": "UI as a function of data",
+                "body": "In plain DOM code you write instructions: find this element, change its text, hide that one. In React you describe the result: \"given these props, the screen looks like this.\" When the data changes, React works out which DOM updates are needed. This shift — from step-by-step instructions to a description — is the whole idea of React."
+              },
+              {
+                "heading": "Props are inputs",
+                "body": "A component receives a single props object. Destructuring it in the parameter list is the common style. Because props are read-only, the same component always renders the same output for the same props, which makes behaviour predictable.",
+                "code": "function LessonCard({ title, minutes, done }) {\n  return (\n    <article className=\"card\">\n      <h3>{title}</h3>\n      <p>{minutes} mins {done ? \"· ✓ done\" : \"\"}</p>\n    </article>\n  );\n}\n\n// Usage:\n<LessonCard title=\"Flexbox\" minutes={14} done={true} />"
+              },
+              {
+                "heading": "Composition beats configuration",
+                "body": "Instead of one mega-component with twenty optional props, nest small components: a Page contains a Header and a LessonList, which contains LessonCards. The special children prop lets a wrapper component render whatever is placed inside it, like a Card that frames any content."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Props in React flow…",
+                "options": [
+                  "Child to parent",
+                  "Parent to child, read-only",
+                  "Both ways automatically"
+                ],
+                "answerIndex": 1,
+                "explanation": "Data flows down through props; children communicate upward by calling callback props."
+              },
+              {
+                "question": "A React component must…",
+                "options": [
+                  "Be a class",
+                  "Return JSX (or null) and start with a capital letter",
+                  "Manipulate the DOM directly"
+                ],
+                "answerIndex": 1,
+                "explanation": "Capitalised function components returning JSX are the standard form."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_react_02",
+          "node_order": 2,
+          "slug": "state-events",
+          "title": "State & Events with useState",
+          "location_type": "STATE LAB",
+          "description": "useState gives a component memory; events update that memory and React re-renders.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_react_02",
+            "title": "State: A Component’s Memory",
+            "summary": "Props come from outside; state is data a component owns and changes over time — a counter, a typed search query, whether a panel is open.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "const [value, setValue] = useState(initial) declares state; call the setter to change it.",
+              "Never mutate state directly — pass a new value (for objects/arrays, a new copy).",
+              "Updating state re-renders the component with the new value."
+            ],
+            "sections": [
+              {
+                "heading": "Why a plain variable is not enough",
+                "body": "If you store a count in a normal let variable and increment it on click, nothing tells React to redraw, so the screen keeps showing the old number. useState solves both halves: it preserves the value between renders and schedules a re-render when the setter is called."
+              },
+              {
+                "heading": "Events and updates",
+                "body": "Attach handlers with onClick, onChange and friends, passing a function — not calling it. For updates that depend on the previous value, pass a function to the setter so rapid clicks cannot read a stale value.",
+                "code": "function Counter() {\n  const [count, setCount] = useState(0);\n  return (\n    <button onClick={() => setCount((c) => c + 1)}>\n      Clicked {count} times\n    </button>\n  );\n}"
+              },
+              {
+                "heading": "State lives at the lowest common owner",
+                "body": "When two sibling components must share a value — a search box and a results list — lift the state up to their parent and pass it down as props. Keeping state as low as possible avoids re-rendering the whole tree for every keystroke."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "To add an item to a state array you should…",
+                "options": [
+                  "items.push(x)",
+                  "setItems([...items, x])",
+                  "items = [...items, x]"
+                ],
+                "answerIndex": 1,
+                "explanation": "State must be replaced with a new array so React detects the change."
+              },
+              {
+                "question": "onClick={handleClick()} is wrong because…",
+                "options": [
+                  "It calls the function during render instead of on click",
+                  "React needs strings",
+                  "It is actually correct"
+                ],
+                "answerIndex": 0,
+                "explanation": "Pass the function itself: onClick={handleClick} or onClick={() => handleClick()}."
+              }
+            ],
+            "sandbox_starter_code": "<button id=\"btn\">Clicked 0 times</button>\n<script>\n  // Vanilla version of the React counter idea:\n  // one source of truth (count), re-render from it.\n  let count = 0;\n  const btn = document.querySelector(\"#btn\");\n  btn.addEventListener(\"click\", () => {\n    count += 1;\n    btn.textContent = `Clicked ${count} times`;\n  });\n</script>"
+          }
+        },
+        {
+          "id": "node_react_03",
+          "node_order": 3,
+          "slug": "lists-keys-effects",
+          "title": "Lists, Keys & Effects",
+          "location_type": "DATA HALL",
+          "description": "Render arrays with map, identify rows with stable keys, and fetch data with useEffect.",
+          "estimated_minutes": 14,
+          "lesson": {
+            "id": "lesson_react_03",
+            "title": "Lists, Keys and Side Effects",
+            "summary": "Most real screens are lists of data. React renders them with map, tracks rows with keys, and runs side effects like fetching inside useEffect.",
+            "reading_time_minutes": 7,
+            "key_takeaways": [
+              "array.map(item => <Row key={item.id} ... />) is the standard list pattern.",
+              "Keys must be stable and unique among siblings — use data ids, not array indexes, when items can reorder.",
+              "useEffect(fn, [deps]) runs after render and re-runs when a dependency changes."
+            ],
+            "sections": [
+              {
+                "heading": "Keys tell React which row is which",
+                "body": "When a list changes, React compares old and new rows by key to decide what moved, was added or removed. Index keys break when items are inserted at the front: every row appears to change identity, so inputs and local state end up attached to the wrong item. A database id is the ideal key."
+              },
+              {
+                "heading": "Effects are for synchronising with the outside world",
+                "body": "Fetching data, subscribing to a socket, or setting document.title are side effects — things outside React’s render. useEffect runs them after the screen updates. The dependency array declares what the effect reads; an empty array means \"once, on mount\".",
+                "code": "function LessonList({ courseId }) {\n  const [lessons, setLessons] = useState([]);\n  useEffect(() => {\n    let cancelled = false;\n    fetch(`/api/courses/${courseId}/lessons`)\n      .then((r) => r.json())\n      .then((data) => { if (!cancelled) setLessons(data); });\n    return () => { cancelled = true; }; // cleanup\n  }, [courseId]);\n  return lessons.map((l) => <p key={l.id}>{l.title}</p>);\n}"
+              },
+              {
+                "heading": "Cleanup prevents ghosts",
+                "body": "The function an effect returns runs before the effect re-runs and when the component unmounts. Use it to cancel subscriptions and ignore stale fetch responses — otherwise a slow response for an old course can overwrite the new course’s lessons."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "The best key for a list of lessons from an API is…",
+                "options": [
+                  "The array index",
+                  "lesson.id",
+                  "Math.random()"
+                ],
+                "answerIndex": 1,
+                "explanation": "Stable ids preserve row identity across reorders; random keys remount every row each render."
+              },
+              {
+                "question": "useEffect(fn, []) runs…",
+                "options": [
+                  "On every render",
+                  "Once after the first render",
+                  "Never"
+                ],
+                "answerIndex": 1,
+                "explanation": "An empty dependency array means mount-only (plus cleanup on unmount)."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    },
+    {
+      "subject": {
+        "id": "sub_nodejs_local",
+        "slug": "nodejs-apis",
+        "name": "Node.js & APIs",
+        "description": "Run JavaScript on the server: HTTP requests, JSON responses, routing and environment config.",
+        "syllabus_code": "CS-WEB302",
+        "building_id": "bld_nodejs",
+        "icon": "Server"
+      },
+      "nodes": [
+        {
+          "id": "node_node_01",
+          "node_order": 1,
+          "slug": "http-server",
+          "title": "Your First HTTP Server",
+          "location_type": "SERVER LAB",
+          "description": "Node’s built-in http module: request in, response out.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_node_01",
+            "title": "HTTP Without a Framework",
+            "summary": "Every web API is a program that listens for HTTP requests and sends back responses. Node can do this with no dependencies at all.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "createServer receives a handler called for every request with (req, res).",
+              "A response needs a status code, headers and a body — then res.end().",
+              "req.method and req.url tell you what the client asked for."
+            ],
+            "sections": [
+              {
+                "heading": "Request, response, repeat",
+                "body": "A browser or app opens a connection and sends text like \"GET /lessons HTTP/1.1\" plus headers. Your handler inspects that request and writes a response: a status line (200 OK, 404 Not Found), headers describing the body, and the body itself. That contract is all HTTP is."
+              },
+              {
+                "heading": "A minimal server",
+                "body": "This server answers JSON on /health and 404 elsewhere. Frameworks like Express add routing and middleware on top of exactly this foundation.",
+                "code": "const http = require('node:http');\n\nconst server = http.createServer((req, res) => {\n  if (req.url === '/health') {\n    res.writeHead(200, { 'Content-Type': 'application/json' });\n    res.end(JSON.stringify({ ok: true }));\n  } else {\n    res.writeHead(404, { 'Content-Type': 'application/json' });\n    res.end(JSON.stringify({ error: 'not found' }));\n  }\n});\nserver.listen(3000, () => console.log('listening on :3000'));"
+              },
+              {
+                "heading": "One thread, many requests",
+                "body": "Node runs your JavaScript on a single thread with an event loop: while one request waits on a database, others are processed. The catch is that CPU-heavy synchronous work blocks everyone — keep handlers short and delegate heavy computation."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "A 404 status means…",
+                "options": [
+                  "Server crashed",
+                  "The requested resource was not found",
+                  "Login required"
+                ],
+                "answerIndex": 1,
+                "explanation": "404 = Not Found; 401/403 cover authentication/authorisation, 500 is a server error."
+              },
+              {
+                "question": "Node handles many concurrent requests mainly by…",
+                "options": [
+                  "A thread per request",
+                  "Non-blocking I/O on an event loop",
+                  "Running only one request at a time"
+                ],
+                "answerIndex": 1,
+                "explanation": "Waiting on I/O does not block the thread, so other requests proceed."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_node_02",
+          "node_order": 2,
+          "slug": "rest-json",
+          "title": "REST APIs & JSON",
+          "location_type": "API WORKSHOP",
+          "description": "Resources, verbs and status codes: designing endpoints other developers can guess.",
+          "estimated_minutes": 12,
+          "lesson": {
+            "id": "lesson_node_02",
+            "title": "Designing a REST API",
+            "summary": "REST maps operations onto HTTP verbs and resource URLs, so GET /lessons/42 reads exactly like what it does.",
+            "reading_time_minutes": 6,
+            "key_takeaways": [
+              "GET reads, POST creates, PUT/PATCH updates, DELETE removes.",
+              "URLs name resources (nouns), verbs say what to do — avoid /getLessons.",
+              "Return meaningful status codes: 201 created, 400 bad input, 404 missing, 500 your bug."
+            ],
+            "sections": [
+              {
+                "heading": "Resources and verbs",
+                "body": "Model your API around things: /courses, /courses/7/lessons, /lessons/42. The verb supplies the action, so one URL supports several operations. This predictability is why REST APIs feel familiar even when you have never seen them before."
+              },
+              {
+                "heading": "JSON in, JSON out",
+                "body": "Clients send JSON bodies with Content-Type: application/json; the server parses, validates, and replies with JSON. Validation is not optional: never trust that a field exists, is the right type, or is within range just because your own frontend sends it correctly.",
+                "code": "// POST /lessons  { \"title\": \"Flexbox\", \"minutes\": 14 }\napp.post('/lessons', (req, res) => {\n  const { title, minutes } = req.body || {};\n  if (!title || typeof minutes !== 'number') {\n    return res.status(400).json({ error: 'title and numeric minutes required' });\n  }\n  const lesson = createLesson({ title, minutes });\n  res.status(201).json(lesson);\n});"
+              },
+              {
+                "heading": "Errors are part of the API",
+                "body": "A good error response has a stable shape — for example { error: \"message\" } — and a status code that says whose fault it is: 4xx means the client sent something wrong, 5xx means the server failed. Clients code against these shapes, so changing them casually breaks integrations."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "Creating a new lesson should use…",
+                "options": [
+                  "GET /createLesson",
+                  "POST /lessons",
+                  "DELETE /lessons"
+                ],
+                "answerIndex": 1,
+                "explanation": "POST to the collection URL creates a member of that collection."
+              },
+              {
+                "question": "The client sends minutes as a string \"abc\". Correct response:",
+                "options": [
+                  "201",
+                  "400 with an error message",
+                  "500"
+                ],
+                "answerIndex": 1,
+                "explanation": "Invalid input is a client error: 400 Bad Request."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        },
+        {
+          "id": "node_node_03",
+          "node_order": 3,
+          "slug": "env-config-security",
+          "title": "Config, Secrets & Safe Defaults",
+          "location_type": "OPS CORNER",
+          "description": "Environment variables, never committing secrets, and validating input at the boundary.",
+          "estimated_minutes": 10,
+          "lesson": {
+            "id": "lesson_node_03",
+            "title": "Configuration and Secrets",
+            "summary": "The same code runs on your laptop and in production; what changes is configuration. Secrets belong in environment variables, never in the repository.",
+            "reading_time_minutes": 5,
+            "key_takeaways": [
+              "Read config from process.env with sensible local defaults for non-secret values.",
+              "API keys and passwords must never be committed to git — history remembers forever.",
+              "Fail fast at startup if a required variable is missing, not at 3 a.m. on first use."
+            ],
+            "sections": [
+              {
+                "heading": "Twelve-factor config",
+                "body": "Database URLs, ports and feature flags differ per environment, so they live outside the code. Locally a .env file (git-ignored) supplies them; in production the host injects them. Code reads process.env.DATABASE_URL the same way in both places."
+              },
+              {
+                "heading": "Secrets are not config you can share",
+                "body": "A leaked database password in a public repo will be found by scanners within minutes. If a secret is ever committed, rotating it (issuing a new one) is the only real fix — deleting the line does not erase git history.",
+                "code": "const port = Number(process.env.PORT || 3000);\nconst dbUrl = process.env.DATABASE_URL;\nif (!dbUrl) {\n  console.error('DATABASE_URL is required');\n  process.exit(1);\n}"
+              },
+              {
+                "heading": "Validate at the boundary",
+                "body": "Treat everything from the network as untrusted: check types and lengths, use parameterised queries instead of string-built SQL, and hash passwords with a dedicated algorithm (argon2/bcrypt) rather than storing or encrypting them reversibly."
+              }
+            ],
+            "quiz": [
+              {
+                "question": "You accidentally committed an API key. First step:",
+                "options": [
+                  "Delete the line and push",
+                  "Rotate/revoke the key, then clean history",
+                  "Rename the variable"
+                ],
+                "answerIndex": 1,
+                "explanation": "The key must be treated as compromised; only rotation makes it useless."
+              },
+              {
+                "question": "process.env is used for…",
+                "options": [
+                  "Storing user sessions",
+                  "Environment-specific configuration",
+                  "Caching"
+                ],
+                "answerIndex": 1,
+                "explanation": "Environment variables carry per-environment config and secrets."
+              }
+            ],
+            "sandbox_starter_code": null
+          }
+        }
+      ]
+    }
+  ]
+}
