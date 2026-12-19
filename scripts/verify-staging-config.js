@@ -278,6 +278,7 @@ async function connectChecks() {
         signal: AbortSignal.timeout(8000),
       });
       if (res.ok) pass('connect', 'RESEND_API_KEY', 'authenticated API ok (no mail sent)');
+      else if ([400,401,403].includes(res.status)) warn('connect', 'RESEND_API_KEY', `HTTP ${res.status} on /domains (sending-only keys cannot list domains; verify by test send)`);
       else fail('connect', 'RESEND_API_KEY', `Resend API returned HTTP ${res.status}`);
     } catch { fail('connect', 'RESEND_API_KEY', 'Resend API unreachable'); }
   }
