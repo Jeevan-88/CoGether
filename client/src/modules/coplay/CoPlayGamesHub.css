@@ -2026,3 +2026,23 @@
 .coplay-main-viewport{margin-left:0!important}
 .coplay-shelf{padding-left:clamp(76px,7vw,96px)}
 @media(max-width:640px){.coplay-shelf{padding-left:18px;padding-top:76px}.coplay-sidebar-toggle{top:74px}}
+
+/* ── CoPlay googly wordmark: soft rounded text + plastic eyes on the "o" ── */
+.coplay-shelf-head{text-align:center}
+.coplay-shelf-head h1.coplay-googly-title{display:inline-block;margin:.28em 0 0;font-family:'Fredoka','Outfit',system-ui,sans-serif;font-size:clamp(56px,8.5vw,96px);font-weight:600;letter-spacing:-.01em;line-height:1;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.coplay-googly-red{color:#e3262e}
+.coplay-googly-black{color:#1d1d1f}
+.coplay-googly-o{position:relative;color:#e3262e}
+.coplay-googly-eyes{position:absolute;left:50%;bottom:.82em;transform:translateX(-50%) rotate(-4deg);display:flex;gap:.015em;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.8,.64,1)}
+.coplay-googly-title:hover .coplay-googly-eyes{transform:translateX(-50%) rotate(-4deg) scale(1.13)}
+.coplay-googly-title.is-excited .coplay-googly-eyes{transform:translateX(-50%) rotate(3deg) scale(1.3)}
+.coplay-googly-eye{position:relative;display:block;width:.5em;height:.5em;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 34% 27%,#ffffff 0%,#ffffff 42%,#f4f4f7 68%,#dcdce2 90%,#c6c6cf 100%);border:.012em solid rgba(20,20,30,.14);box-shadow:inset -.035em -.055em .07em rgba(30,30,50,.20),inset .03em .04em .05em rgba(255,255,255,.95),0 .045em .075em rgba(20,20,30,.30);transition:transform .09s ease-in}
+.coplay-googly-eye.eye-1{margin-top:.035em;transform:rotate(5deg)}
+.coplay-googly-title.is-blinking .coplay-googly-eye{transform:scaleY(.07)}
+.coplay-googly-title.is-blinking .coplay-googly-eye.eye-1{transform:rotate(5deg) scaleY(.07)}
+/* glossy plastic dome highlight above the pupil */
+.coplay-googly-eye::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse 46% 30% at 33% 20%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.35) 55%,rgba(255,255,255,0) 78%);pointer-events:none}
+.coplay-googly-pupil{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 38% 32%,#4a4a52 0%,#17171c 46%,#000 78%);box-shadow:inset -.02em -.03em .04em rgba(0,0,0,.65),0 .012em .025em rgba(0,0,0,.35);will-change:transform}
+.coplay-googly-pupil::after{content:'';position:absolute;left:20%;top:14%;width:30%;height:30%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 60%,rgba(255,255,255,0) 100%)}
+.coplay-shelf-head p{text-align:center}
+@media(prefers-reduced-motion:reduce){.coplay-googly-eyes,.coplay-googly-eye{transition:none}}

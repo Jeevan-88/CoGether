@@ -11,6 +11,7 @@ import AuthModal from '../auth/AuthModal.jsx';
 import ProfileModal from '../auth/ProfileModal.jsx';
 import LeaderboardModal from './components/LeaderboardModal.jsx';
 import AppleGameDetail from './components/AppleGameDetail.jsx';
+import CoPlayGooglyTitle from './components/CoPlayGooglyTitle.jsx';
 import GamePlayer from './components/GamePlayer.jsx';
 import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
 import { generateRoomCode } from './roomInvite.js';
@@ -1222,7 +1223,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
         {activeView === 'home' && (
           <main className={`coplay-home-main coplay-shelf ${isTransitioningToGame ? 'fading-out' : ''}`}>
             <section className="coplay-shelf-head">
-              <h1>CoPlay</h1>
+              <CoPlayGooglyTitle />
               <p>Seven games, made properly. Pick one, open a room, invite a friend.</p>
             </section>
             {filteredCatalog.length === 0 ? (
