@@ -112,3 +112,32 @@ export function parseStudioSyncPayload(payload, selfId) {
   }
   return Object.keys(out).length ? out : null;
 }
+
+/**
+ * Studio is a full-page layer (no box): S/M/L size the person as a
+ * fraction of the page height instead of sizing a stage box.
+ */
+export const STUDIO_PERSON_HEIGHT = { S: 0.34, M: 0.46, L: 0.62 };
+export function studioPersonHeightRatio(preset) {
+  return STUDIO_PERSON_HEIGHT[preset] || STUDIO_PERSON_HEIGHT.M;
+}
+
+/**
+ * Pick the studio cutout under a normalized page point. Centres carry
+ * normalized w/h of the drawn person; a small pad makes grabbing easy.
+ * Returns the centre entry or null (page stays clickable elsewhere).
+ */
+export function pickStudioPerson(centers, point, pad = 0.02) {
+  let best = null;
+  for (const c of centers || []) {
+    if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
+    const halfW = (Number.isFinite(c.w) ? c.w : 0.18) / 2 + pad;
+    const halfH = (Number.isFinite(c.h) ? c.h : 0.4) / 2 + pad;
+    const dx = Math.abs(point.x - c.x);
+    const dy = Math.abs(point.y - c.y);
+    if (dx > halfW || dy > halfH) continue;
+    const score = (dx / halfW) ** 2 + (dy / halfH) ** 2;
+    if (!best || score < best.score) best = { ...c, score };
+  }
+  return best;
+}

@@ -23,6 +23,7 @@ export default function GameSocialRail({
   const [showCameraOptions, setShowCameraOptions] = useState(false);
   const [cameraMode, setCameraMode] = useState('dock');
   const [cameraSize, setCameraSize] = useState('M');
+  const [studioSync, setStudioSync] = useState(true);
   const [localMessages, setLocalMessages] = useState([]);
   const chatMessagesEndRef = useRef(null);
 
@@ -41,6 +42,7 @@ export default function GameSocialRail({
   const applyCameraOption = (detail) => {
     if (detail.mode) setCameraMode(detail.mode);
     if (detail.preset) setCameraSize(detail.preset);
+    if (typeof detail.sync === 'boolean') setStudioSync(detail.sync);
     window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail }));
   };
 
@@ -198,6 +200,15 @@ export default function GameSocialRail({
                     Hide camera
                   </button>
                 </div>
+                {cameraMode === 'studio' && (
+                  <div className="chat-camera-dropdown-row">
+                    <label className="chat-studio-sync" title="Off: moving people changes only your screen">
+                      <span>Sync positions</span>
+                      <input type="checkbox" data-testid="studio-sync-toggle" checked={studioSync}
+                        onChange={(e) => applyCameraOption({ sync: e.target.checked })} />
+                    </label>
+                  </div>
+                )}
               </div>
             )}
           </div>

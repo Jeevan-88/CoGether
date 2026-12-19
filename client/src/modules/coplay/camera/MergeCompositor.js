@@ -118,6 +118,11 @@ export class MergeCompositor {
     this.customPositions = positions || {};
   }
 
+  /** Full-page Studio: person height as a fraction of the page height. */
+  setPersonHeightRatio(ratio) {
+    this.options.personHeightRatio = Number.isFinite(ratio) ? ratio : null;
+  }
+
   /** Normalized centres of drawn participants (Studio drag hit-test). */
   getParticipantCenters() {
     const w = this.canvas.width || 1;
@@ -128,6 +133,8 @@ export class MergeCompositor {
         id: p.id, seatKey: p.seatKey,
         x: (p.lastDest.x + p.lastDest.width / 2) / w,
         y: (p.lastDest.y + p.lastDest.height / 2) / h,
+        w: p.lastDest.width / w,
+        h: p.lastDest.height / h,
       }));
   }
 
@@ -398,14 +405,21 @@ export class MergeCompositor {
           const bounds = mirrorX
             ? { minX: vidW - b.maxX * sx, maxX: vidW - b.minX * sx, minY: b.minY * sy, maxY: b.maxY * sy }
             : { minX: b.minX * sx, maxX: b.maxX * sx, minY: b.minY * sy, maxY: b.maxY * sy };
+          const personRatio = this.options.personHeightRatio;
           placement = computePlacement({
             bounds, videoWidth: vidW, videoHeight: vidH,
             stage: { width: w, height: h }, seat: p.seat,
-            opts: count > 2 ? { seatCenterRatio: p.currentX, targetPersonHeightRatio: 0.68 } : {},
+            opts: {
+              ...(count > 2 ? { seatCenterRatio: p.currentX } : {}),
+              targetPersonHeightRatio: Number.isFinite(personRatio)
+                ? personRatio
+                : (count > 2 ? 0.68 : undefined),
+            },
           });
           // Cap width so a wide/close person cannot swallow the stage;
-          // shrink around the seat centre + eye line.
-          const maxW = w * (count > 2 ? 0.42 : 0.62);
+          // shrink around the seat centre + eye line. On the full page
+          // (Studio) a person is one cutout among the page, not the page.
+          const maxW = w * (Number.isFinite(personRatio) ? 0.4 : (count > 2 ? 0.42 : 0.62));
           if (placement.dest.width > maxW) {
             const f = maxW / placement.dest.width;
             placement.dest.x = placement.seatCenterX - (placement.seatCenterX - placement.dest.x) * f;
@@ -429,7 +443,8 @@ export class MergeCompositor {
         // Fallback: legacy full-frame baseline placement (still mirrored,
         // still canonically seated).
         p.currentDest = null;
-        targetRenderHeight = h * 0.86 * p.currentScale;
+        const personRatio = this.options.personHeightRatio;
+        targetRenderHeight = h * (Number.isFinite(personRatio) ? personRatio * 1.12 : 0.86) * p.currentScale;
         targetRenderWidth = (vidW / vidH) * targetRenderHeight;
         drawX = p.currentX * w - targetRenderWidth / 2;
         drawY = h * this.baselineYRatio - targetRenderHeight * 0.88;

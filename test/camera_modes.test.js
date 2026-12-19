@@ -68,6 +68,22 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
     && m.parseStudioSyncPayload(null, 'Ravi') === null
     && m.parseStudioSyncPayload({ v: 1, from: 'x', positions: { A: { x: 'a', y: 1 } } }, 'Ravi') === null);
 
+  // Studio full-page: S/M/L size the person; hit-test picks only a person
+  check('studio person height S<M<L',
+    m.studioPersonHeightRatio('S') < m.studioPersonHeightRatio('M')
+    && m.studioPersonHeightRatio('M') < m.studioPersonHeightRatio('L')
+    && m.studioPersonHeightRatio('L') < 1);
+  const centers = [
+    { seatKey: 'Asha', x: 0.15, y: 0.2, w: 0.16, h: 0.46 },
+    { seatKey: 'Ravi', x: 0.85, y: 0.8, w: 0.16, h: 0.46 },
+  ];
+  check('studio hit-test finds person anywhere on page',
+    m.pickStudioPerson(centers, { x: 0.85, y: 0.8 })?.seatKey === 'Ravi'
+    && m.pickStudioPerson(centers, { x: 0.15, y: 0.2 })?.seatKey === 'Asha');
+  check('studio hit-test misses empty page (page stays clickable)',
+    m.pickStudioPerson(centers, { x: 0.5, y: 0.5 }) === null
+    && m.pickStudioPerson([], { x: 0.5, y: 0.5 }) === null);
+
   // Merge scenes: realistic rooms, no text, no neon/yellow, legacy ids map
   check('scenes exist', bg.BUILTIN_BACKGROUNDS.length >= 3);
   for (const scene of bg.BUILTIN_BACKGROUNDS) {
@@ -106,6 +122,18 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
   check('studio sync toggle + broadcast hook',
     overlay.includes('Sync positions') && overlay.includes('onStudioSync')
     && overlay.includes('STUDIO_SYNC_EVENT'));
+  const stageCss = read('client/src/modules/coplay/components/MergedCameraStage.css');
+  check('studio is a full-page fixed layer, page not blocked',
+    /\.is-studio\s*\{[^}]*position: fixed; inset: 0/.test(stageCss)
+    && /\.is-studio\s*\{[^}]*pointer-events: none/.test(stageCss)
+    && overlay.includes('camera-studio-layer')
+    && stage.includes('pickStudioPerson')
+    && stage.includes("addEventListener('pointerdown', onDown, true)"));
+  check('studio final drag position always syncs; comfort toggle in rail',
+    stage.includes('applyDrag(e, true)')
+    && overlay.includes('opts.final')
+    && read('client/src/modules/coplay/components/GameSocialRail.jsx')
+      .includes('studio-sync-toggle'));
 
   // Shared camera wired into CoWatch / CoShop / CoStudy
   check('cowatch uses shared overlay',

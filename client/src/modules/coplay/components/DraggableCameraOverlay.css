@@ -30,6 +30,13 @@
   border-radius: 0;
   cursor: default;
 }
+/* Studio layer spans the whole page; only the arrow anchor takes clicks */
+.camera-studio-layer { position: fixed; inset: 0; z-index: 99999; pointer-events: none; }
+.camera-studio-layer .camera-anchor { pointer-events: auto; z-index: 2; }
+/* Anchor sits bottom-left: options open upward, never off-screen */
+.camera-anchor .camera-panel {
+  top: auto; bottom: 40px; right: auto; left: 0;
+}
 
 /* ── Dock tiles fill the whole dock, slight arc ── */
 .camera-dock {

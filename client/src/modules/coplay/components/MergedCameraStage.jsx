@@ -3,14 +3,17 @@ import { getBackgroundById } from '../camera/BackgroundLibrary.js';
 import { PersonSegmenter } from '../camera/PersonSegmenter.js';
 import { MaskProcessor } from '../camera/MaskProcessor.js';
 import { MergeCompositor } from '../camera/MergeCompositor.js';
-import { clamp01, defaultStudioPositions } from '../camera/cameraModes.js';
+import { clamp01, defaultStudioPositions, pickStudioPerson } from '../camera/cameraModes.js';
 import './MergedCameraStage.css';
 
 /**
  * MergedCameraStage — cutouts only, no chrome.
- * variant 'merge': oval cutouts in a shared room scene.
- * variant 'studio': fully transparent, cutouts over the page, each
- * person draggable (positions keyed by username, normalized 0..1).
+ * variant 'merge': cutouts in a shared room scene.
+ * variant 'studio': fully transparent full-page layer (fixed, inset 0),
+ * each cutout draggable anywhere on the page — not confined to a box.
+ * The layer never blocks the page: only a press that lands on a person
+ * starts a drag. Positions keyed by username, normalized 0..1 of the
+ * page, so sync agrees across screen sizes.
  * All options live behind the overlay's arrow (DraggableCameraOverlay).
  */
 export default function MergedCameraStage({
@@ -28,6 +31,7 @@ export default function MergedCameraStage({
   customBgUrl = null,
   studioPositions = null,
   onStudioPositionsChange = null,
+  personHeightRatio = null,
 }) {
   const isStudio = variant === 'studio';
   const [status, setStatus] = useState('loading');
@@ -97,7 +101,10 @@ export default function MergedCameraStage({
     let mounted = true;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const compositor = new MergeCompositor(canvas, { transparent: isStudio });
+    const compositor = new MergeCompositor(canvas, {
+      transparent: isStudio,
+      personHeightRatio: isStudio ? personHeightRatio : null,
+    });
     compositorRef.current = compositor;
     compositor.setBackground(getBackgroundById(backgroundId, customBgUrl).dataUrl);
 
@@ -118,7 +125,11 @@ export default function MergedCameraStage({
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;
       if (!cw || !ch) return;
-      const scale = Math.min(window.devicePixelRatio || 1, 2, 1280 / cw, 720 / ch);
+      // Studio canvas spans the whole page: cap the backing store so a
+      // big monitor does not turn cutouts into a full-screen render bill.
+      const scale = isStudio
+        ? Math.min(window.devicePixelRatio || 1, 1.5, 1600 / cw, 900 / ch)
+        : Math.min(window.devicePixelRatio || 1, 2, 1280 / cw, 720 / ch);
       const w = Math.max(320, Math.round(cw * scale));
       const h = Math.max(180, Math.round(ch * scale));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -147,6 +158,10 @@ export default function MergedCameraStage({
   useEffect(() => {
     compositorRef.current?.setCustomPositions(isStudio ? positions : {});
   }, [isStudio, positions]);
+
+  useEffect(() => {
+    compositorRef.current?.setPersonHeightRatio(isStudio ? personHeightRatio : null);
+  }, [isStudio, personHeightRatio]);
 
   const getMaskProcessor = (id) => {
     if (!maskProcessorsRef.current.has(id)) {
@@ -225,43 +240,83 @@ export default function MergedCameraStage({
     return () => clearInterval(interval);
   }, [status, optedOutPeers, cameraEnabled, localStream, remoteStreams, currentUsername]);
 
-  // Studio: drag each cutout to where you want them.
-  const pointerPoint = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    return { x: clamp01((e.clientX - rect.left) / rect.width), y: clamp01((e.clientY - rect.top) / rect.height) };
-  };
-  const onPointerDown = (e) => {
-    if (!isStudio || !compositorRef.current) return;
-    const point = pointerPoint(e);
-    const centers = compositorRef.current.getParticipantCenters();
-    let best = null;
-    for (const c of centers) {
-      const d = Math.hypot(c.x - point.x, c.y - point.y);
-      if (d < 0.4 && (!best || d < best.d)) best = { ...c, d };
-    }
-    if (!best) return;
-    e.preventDefault();
-    e.stopPropagation();
-    canvasRef.current.setPointerCapture?.(e.pointerId);
-    dragRef.current = { seatKey: best.seatKey, dx: best.x - point.x, dy: best.y - point.y };
-  };
-  const onPointerMove = (e) => {
-    if (!dragRef.current) return;
-    const point = pointerPoint(e);
-    const { seatKey, dx, dy } = dragRef.current;
-    const next = {
-      ...positionsRef.current,
-      [seatKey]: { ...(positionsRef.current[seatKey] || { scale: 1 }), x: clamp01(point.x + dx), y: clamp01(point.y + dy) },
+  // Studio: drag each cutout anywhere on the page. The canvas layer is
+  // pointer-events:none, so the page underneath stays fully usable;
+  // window-level hit-testing starts a drag only when the press lands
+  // on a person (and never on buttons/inputs/panels).
+  useEffect(() => {
+    if (!isStudio) return undefined;
+    const pointOf = (e) => ({
+      x: clamp01(e.clientX / Math.max(1, window.innerWidth)),
+      y: clamp01(e.clientY / Math.max(1, window.innerHeight)),
+    });
+    const applyDrag = (e, final = false) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const point = pointOf(e);
+      const next = {
+        ...positionsRef.current,
+        [drag.seatKey]: {
+          ...(positionsRef.current[drag.seatKey] || { scale: 1 }),
+          x: clamp01(point.x + drag.dx),
+          y: clamp01(point.y + drag.dy),
+        },
+      };
+      if (onPositionsRef.current) onPositionsRef.current(next, { final });
+      else setInternalPositions(next);
     };
-    if (onPositionsRef.current) onPositionsRef.current(next);
-    else setInternalPositions(next);
-  };
-  const onPointerUp = () => { dragRef.current = null; };
+    const onDown = (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target?.closest?.('button, input, textarea, select, a, [role="button"], .camera-panel, .chat-camera-dropdown')) return;
+      const compositor = compositorRef.current;
+      if (!compositor) return;
+      const point = pointOf(e);
+      const hit = pickStudioPerson(compositor.getParticipantCenters(), point);
+      if (!hit) return; // not on a person: page keeps the press
+      e.preventDefault();
+      e.stopPropagation();
+      dragRef.current = { seatKey: hit.seatKey, dx: hit.x - point.x, dy: hit.y - point.y };
+      document.documentElement.classList.add('studio-dragging');
+    };
+    const onMove = (e) => {
+      if (dragRef.current) { applyDrag(e); return; }
+      // Grab cursor only while hovering a cutout.
+      const compositor = compositorRef.current;
+      if (!compositor || e.pointerType === 'touch') return;
+      const over = pickStudioPerson(compositor.getParticipantCenters(), pointOf(e));
+      const cursor = over ? 'grab' : '';
+      if (document.body.style.cursor !== cursor) document.body.style.cursor = cursor;
+    };
+    const onUp = (e) => {
+      if (!dragRef.current) return;
+      applyDrag(e, true); // final position always syncs (no throttle drop)
+      dragRef.current = null;
+      document.documentElement.classList.remove('studio-dragging');
+      document.body.style.cursor = '';
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      dragRef.current = null;
+      document.documentElement.classList.remove('studio-dragging');
+      document.body.style.cursor = '';
+    };
+  }, [isStudio]);
 
   const noOneOnCamera = (!localStream || !cameraEnabled) && Object.keys(remoteStreams).length === 0;
 
   return (
-    <div className={`merged-camera-stage-root ${isStudio ? 'is-studio' : 'is-merge'}`}>
+    <div
+      className={`merged-camera-stage-root ${isStudio ? 'is-studio' : 'is-merge'}`}
+      data-testid={isStudio ? 'studio-fullpage-layer' : undefined}
+      data-studio-positions={isStudio ? JSON.stringify(positions) : undefined}
+    >
       <video ref={localVideoRef} autoPlay playsInline muted className="merged-hidden-video" />
       {Object.entries(remoteStreams).map(([id, peer]) => (
         <video
@@ -284,10 +339,7 @@ export default function MergedCameraStage({
         width={640}
         height={360}
         className="merged-composite-canvas"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        aria-label={isStudio ? 'Studio cutouts — drag a person anywhere on the page' : undefined}
       />
 
       {status === 'error' && !noOneOnCamera && (

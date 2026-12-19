@@ -6,6 +6,7 @@ import { BUILTIN_BACKGROUNDS } from '../camera/BackgroundLibrary.js';
 import {
   CAMERA_MODES, STUDIO_SYNC_EVENT, presetSize, clampPosition,
   resizeFromDrag, defaultTileLayout, makeStudioSyncPayload, parseStudioSyncPayload,
+  studioPersonHeightRatio,
 } from '../camera/cameraModes.js';
 import './DraggableCameraOverlay.css';
 
@@ -151,11 +152,11 @@ export default function DraggableCameraOverlay({
 
   // Studio positions: local state + broadcast (socket if the room relays
   // it, plus the onStudioSync hook for hosts with their own channel).
-  const handleStudioPositions = useCallback((next) => {
+  const handleStudioPositions = useCallback((next, opts = {}) => {
     setStudioPositions(next);
-    if (!syncRef.current) return;
+    if (!syncRef.current) return; // comfort toggle off: move only my view
     const now = Date.now();
-    if (now - lastBroadcastRef.current < 50) return;
+    if (!opts.final && now - lastBroadcastRef.current < 50) return;
     lastBroadcastRef.current = now;
     const payload = makeStudioSyncPayload(next, currentUsername);
     try { socket?.emit?.(STUDIO_SYNC_EVENT, payload); } catch { /* local only */ }
@@ -180,6 +181,7 @@ export default function DraggableCameraOverlay({
       const d = e.detail || {};
       if (d.mode && CAMERA_MODES.includes(d.mode)) { setMode(d.mode); setCustomSize(null); }
       if (d.preset) applyPreset(d.preset);
+      if (typeof d.sync === 'boolean') setSyncEnabled(d.sync);
       if (d.close) onClose?.();
     };
     window.addEventListener('cogether:camera-options', onOptions);
@@ -347,7 +349,39 @@ export default function DraggableCameraOverlay({
     );
   }
 
-  // ── Dock / Merge / Studio: one box (studio box is invisible) ──
+  // ── Studio: full-page transparent layer, cutouts anywhere ──
+  // No box at all: the stage is fixed inset-0 and pointer-events:none;
+  // each person drags across the whole page. Only the small arrow
+  // anchor (options) floats. S/M/L size the person, not a box.
+  if (mode === 'studio') {
+    return (
+      <div className="camera-studio-layer">
+        <MergedCameraStage
+          key="studio"
+          variant="studio"
+          localStream={localStream}
+          remoteStreams={remoteStreams}
+          currentUsername={currentUsername}
+          cameraEnabled={cameraEnabled}
+          studioPositions={studioPositions}
+          onStudioPositionsChange={handleStudioPositions}
+          personHeightRatio={studioPersonHeightRatio(preset)}
+          onFallbackToNormal={() => setMode('dock')}
+          mediaError={mediaError}
+          mediaState={mediaState}
+          onRequestCamera={onRequestCamera}
+        />
+        {!externalControls && (
+          <div className="camera-anchor" style={{ left: pos.x, top: pos.y }}>
+            {arrow}
+            {panel}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Dock / Merge: one box ──
   return (
     <div
       className={`draggable-camera-overlay mode-${mode}`}
