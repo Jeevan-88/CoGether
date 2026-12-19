@@ -4939,3 +4939,64 @@
 }
 
 
+
+/* ===== Sprint 4 homepage QA fixes (keep existing look; usability/legal) ===== */
+.landing-page-official { overflow: visible; }
+.fullscreen-pure-black-hero { height: 100svh; min-height: 560px; }
+.hero-center-content-wrapper { margin-top: calc(50svh + clamp(70px, 12vw, 150px)); padding-bottom: 24px; }
+.genz-tagline-text { color:#fff; background:rgba(0,0,0,.72); padding:10px 18px; border-radius:999px; text-shadow:0 1px 8px #000; line-height:1.5; max-width:min(92vw,900px); }
+.hero-explore-row { display:flex; justify-content:center; margin-top:14px; }
+.hero-cta-explore { font:700 13px 'Inter','Segoe UI',sans-serif; letter-spacing:1.6px; text-transform:uppercase; padding:13px 28px; border-radius:30px; cursor:pointer; color:#fff; background:transparent; border:2px solid rgba(255,255,255,.65); }
+.hero-cta-explore:hover,.hero-cta-explore:focus-visible { background:#fff; color:#000; }
+button:focus-visible, a:focus-visible { outline:3px solid #facc15; outline-offset:3px; }
+.cube-tile-label { display:flex; align-items:center; justify-content:center; text-align:center; width:100%; height:100%; padding:6px; box-sizing:border-box; font:700 clamp(9px,1.1vw,15px)/1.2 'Inter',sans-serif; color:#111; background:linear-gradient(145deg,#f5e9d6,#facc15); }
+.torn-paper-white-banner { font:inherit; text-align:left; width:100%; cursor:pointer; }
+.banner-content-inner,.marquee-track { display:flex; }
+.banner-badge-tag { white-space:normal; line-height:1.35; }
+.switcher-label,.hanging-price-tag-badge,.btn-triangle-key-buy,.btn-truth-claim-key,.nodeck-card-action-btn { white-space:normal; overflow:visible; text-overflow:clip; height:auto; line-height:1.35; }
+.key-section-title,.ink-title-kanji,.katapult-condensed-headline,.hero-word-giant-1000-behind { max-width:96vw; overflow-wrap:break-word; }
+.copyright-text { max-width:900px; margin-inline:auto; line-height:1.6; padding:0 16px; }
+@media (max-width:1100px){
+  .hero-word-giant-1000-behind{font-size:clamp(44px,9vw,84px)!important}
+  .katapult-condensed-headline{font-size:clamp(52px,11vw,110px)!important}
+  .ink-title-kanji{font-size:clamp(30px,6vw,54px)!important}
+  .static-wooden-log-shelf-wrapper{max-width:96vw}
+  .static-letters-sitting-track{max-width:96vw}
+  .static-wood-letter-img{max-width:12vw;height:auto!important}
+  .coshop-tablet-screen-overlay{max-width:92vw}
+  .tablet-coshop-header-bar{flex-wrap:wrap;gap:6px}
+  .store-pill,.shared-cart-pill{white-space:normal}
+  .nodeck-huge-headline{font-size:clamp(26px,4.6vw,44px)!important;line-height:1.15!important}
+  .centered-costudy-headline-wrapper{max-width:98vw}
+  .costudy-text-row{font-size:clamp(40px,9vw,96px)!important}
+}
+@media (max-width:640px){
+  .genz-tagline-text{font-size:13px;letter-spacing:2px}
+  .hero-auth-cta-row{gap:8px}
+  .hero-cta-signup,.hero-cta-login,.hero-cta-guest,.hero-cta-explore{padding:11px 18px;font-size:12px}
+  .door-half-panel{width:100%!important}
+  .white-page-grid-split{grid-template-columns:1fr!important}
+  .nodeck-cards-grid{grid-template-columns:1fr!important}
+  .triangle-side-cards-wrapper{flex-direction:column}
+  .footer-watermark-row{flex-wrap:wrap;gap:12px;justify-content:center;text-align:center}
+  .marquee-app-item{white-space:normal}
+}
+@media (prefers-reduced-motion: reduce){
+  .landing-page-official *, .landing-page-official *::before, .landing-page-official *::after{
+    animation-duration:.01ms!important; animation-iteration-count:1!important;
+    transition-duration:.01ms!important; scroll-behavior:auto!important;
+  }
+  .marquee-track,.coplay-typo-track{animation:none!important;transform:none!important;flex-wrap:wrap}
+}
+/* ARCADE heading readable above cube instead of covered by it */
+.giant-1000-cube-overlay-stack{flex-direction:column;min-height:0}
+.hero-word-giant-1000-behind{position:relative;top:auto;left:auto;transform:none;font-size:clamp(52px,8vw,110px);z-index:2}
+.embedded-diagonal-cube-box{margin-top:8px}
+.section-stage-overlay{position:absolute;left:20px;bottom:20px;z-index:80;background:rgba(0,0,0,.82);color:#fff;border-radius:16px;padding:14px 18px;max-width:min(92vw,420px)}
+.section-stage-overlay h2{margin:0 0 6px;font-size:clamp(22px,3vw,34px);letter-spacing:1px}
+.section-stage-overlay p{margin:0 0 10px;line-height:1.45;color:#f5e9d6}
+.section-stage-overlay button{background:#facc15;color:#000;border:2px solid #000;border-radius:999px;padding:9px 18px;font-weight:800;cursor:pointer}
+@media (max-width:640px){.static-wooden-log-shelf-wrapper{transform:translateY(120px) scale(.62)!important}.section-stage-overlay{left:12px;right:12px;bottom:12px}}
+/* overflow on wrappers breaks position:sticky (empty pinned tails) */
+.sticky-pinned-red-stage-wrapper,.sticky-pinned-coplay-stage-wrapper,
+.sticky-pinned-coshop-stage-wrapper,.sticky-pinned-costudy-stage-wrapper{overflow:visible!important}

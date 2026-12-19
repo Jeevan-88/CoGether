@@ -30,8 +30,8 @@ export default function Navbar({
 
   // Target navbar logo center coordinates inside 80px fixed header
   const containerOffset = Math.max((winW - 1440) / 2, 0);
-  const navPaddingLeft = 32;
-  const navLogoTargetHeight = 70;
+  const navPaddingLeft = winW <= 1100 ? 16 : 32;
+  const navLogoTargetHeight = winW <= 640 ? 30 : winW <= 1100 ? 52 : 62;
   const navLogoTargetWidth = navLogoTargetHeight / logoAspect; // ~357.5px wide
   const navLogoTargetX = containerOffset + navPaddingLeft + (navLogoTargetWidth / 2);
   const navLogoTargetY = 40; // center of 80px fixed header
@@ -90,7 +90,7 @@ export default function Navbar({
           top: `${posY}px`,
           width: `${currentW}px`,
           height: `${currentH}px`,
-          zIndex: hideNavbar ? 0 : 250,
+          zIndex: hideNavbar ? 0 : 1,
           cursor: 'pointer',
           objectFit: 'contain',
           pointerEvents: hideNavbar ? 'none' : 'auto',

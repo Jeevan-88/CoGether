@@ -111,6 +111,10 @@ function MainApp() {
       setActiveTab('studyHub');
     }
     analytics.trackPageView(currentPath);
+    // New destination starts at the top (auth modal routes keep position).
+    if (currentPath !== '/login' && currentPath !== '/signup') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, [currentPath]);
 
   const handleNavigate = (path) => {

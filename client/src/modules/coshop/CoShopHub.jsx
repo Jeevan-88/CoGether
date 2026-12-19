@@ -481,6 +481,7 @@ export default function CoShopHub({
 
             {/* Dummy space right to ensure exact center alignment */}
             <div className="coshop-header-right-actions">
+              {(profile?.role === 'admin' || user?.role === 'admin' || profile?.isAdmin === true || user?.isAdmin === true) && (
               <button
                 type="button"
                 onClick={() => {
@@ -505,6 +506,7 @@ export default function CoShopHub({
               >
                 <PackagePlus size={14} /> Publish Items
               </button>
+              )}
             </div>
           </div>
 
