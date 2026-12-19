@@ -103,7 +103,7 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
       }
 
       setTimeout(() => {
-        navigateTo('/dashboard');
+        navigateTo('/coplay');
       }, 600);
     } catch (err) {
       setErrorMessage(formatNetworkError(err));

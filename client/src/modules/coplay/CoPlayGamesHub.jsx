@@ -1078,7 +1078,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             </button>
             <button
               className={`coplay-nav-link ${activeView === 'profile' ? 'active' : ''}`}
-              onClick={() => { setActiveView('profile'); setMobileMenuOpen(false); }}
+              onClick={() => { setMobileMenuOpen(false); if (isAuthenticated && !user?.isGuest) setShowProfileModal(true); else setShowAuthModal(true); }}
             >
               <span>Profile</span>
             </button>
@@ -1359,116 +1359,6 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           </div>
         )}
 
-        {/* ──────────────────────────────────────────────────────────────────
-            VIEW E: PROFILE PAGE (3D TILT CARD & STATS)
-            ────────────────────────────────────────────────────────────────── */}
-        {activeView === 'profile' && (
-          <div className="coplay-page-container">
-            <h1 className="coplay-page-title">Profile</h1>
-            <p className="coplay-page-sub">Your player card & history</p>
-
-            <div className="coplay-profile-stage">
-              <div 
-                className="coplay-profile-3d-card"
-                onMouseMove={(e) => {
-                  const card = e.currentTarget;
-                  const rect = card.getBoundingClientRect();
-                  const x = (e.clientX - rect.left) / rect.width - 0.5;
-                  const y = (e.clientY - rect.top) / rect.height - 0.5;
-                  card.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 9}deg)`;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = '';
-                }}
-              >
-                <div className="coplay-profile-big-av">
-                  {(playerState.name || 'G')[0].toUpperCase()}
-                </div>
-                <div className="coplay-profile-details">
-                  <h2 
-                    className="coplay-profile-name"
-                    contentEditable
-                    suppressContentEditableWarning
-                    onBlur={(e) => {
-                      const txt = e.currentTarget.textContent.trim() || 'Player';
-                      savePlayerState({ name: txt });
-                      showToast('Name updated');
-                    }}
-                  >
-                    {playerState.name}
-                  </h2>
-                  <span className="coplay-badge-pill" style={{ marginTop: '6px' }}>
-                    LEVEL {1 + Math.floor(playerState.xp / 200)} PLAYER
-                  </span>
-                  <div className="coplay-xp-track">
-                    <div 
-                      className="coplay-xp-fill" 
-                      style={{ width: `${(playerState.xp % 200) / 2}%` }}
-                    />
-                  </div>
-                  <small style={{ color: '#707070' }}>{playerState.xp % 200} / 200 XP to Level {2 + Math.floor(playerState.xp / 200)}</small>
-
-                  <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                    {isAuthenticated && !user?.isGuest ? (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-coplay-yellow btn-coplay-sm"
-                          onClick={() => { window.location.href = '/dashboard'; }}
-                        >
-                          Account Dashboard
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-coplay-sm"
-                          style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#f87171', cursor: 'pointer' }}
-                          onClick={async () => {
-                            if (logout) await logout();
-                            localStorage.removeItem('cogether_access_token');
-                            localStorage.removeItem('cogether_refresh_token');
-                            localStorage.removeItem('cogether_coplay_player');
-                            window.location.href = '/login';
-                          }}
-                        >
-                          Sign Out
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-coplay-yellow btn-coplay-sm"
-                          onClick={() => { window.location.href = '/login'; }}
-                        >
-                          Log In
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="coplay-stats-quad">
-                    <div className="coplay-stat-cell">
-                      <b>{playerState.games}</b>
-                      <span>Games</span>
-                    </div>
-                    <div className="coplay-stat-cell">
-                      <b>{playerState.wins}</b>
-                      <span>Wins</span>
-                    </div>
-                    <div className="coplay-stat-cell">
-                      <b>{playerState.best}</b>
-                      <span>Best 2048</span>
-                    </div>
-                    <div className="coplay-stat-cell">
-                      <b>{friends.length}</b>
-                      <span>Friends</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Floating Toast Notification */}

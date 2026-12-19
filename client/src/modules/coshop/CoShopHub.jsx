@@ -739,18 +739,11 @@ export default function CoShopHub({
                     onClick={() => {
                       setShowUserDropdown(false);
                       if (onOpenProfile) onOpenProfile();
-                      else window.location.href = '/dashboard';
+                      
                     }}
                     style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
                   >
                     Profile, Avatar &amp; Delete Account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.href = '/dashboard'; }}
-                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#d1d5db', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
-                  >
-                    Account Dashboard
                   </button>
                   <button
                     type="button"
@@ -1167,7 +1160,7 @@ export default function CoShopHub({
                 <span className="coshop-footer-col-title">Trust & Legal</span>
                 <a className="coshop-footer-link" href="/privacy" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/privacy'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Privacy Policy</a>
                 <a className="coshop-footer-link" href="/terms" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/terms'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Terms of Service</a>
-                <a className="coshop-footer-link" href="/dashboard" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/dashboard'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Account & Security</a>
+                <a className="coshop-footer-link" href="/dashboard" onClick={(e) => { e.preventDefault(); if (onOpenProfile) onOpenProfile(); }}>Member Card</a>
                 <a className="coshop-footer-link" href="https://github.com/Jeevan-88/CoGether" target="_blank" rel="noopener noreferrer">Open Architecture</a>
               </div>
             </div>

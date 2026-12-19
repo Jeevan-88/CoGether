@@ -34,7 +34,6 @@ const PricingModal = lazy(() => import('./modules/pricing/PricingModal.jsx'));
 const FriendsModal = lazy(() => import('./modules/social/FriendsModal.jsx'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.jsx'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.jsx'));
-const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.jsx'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.jsx'));
@@ -181,6 +180,7 @@ function MainApp() {
         setActiveRoom(null);
       }
 
+      if (window.location.pathname === '/dashboard') setShowProfile(true);
       if (route.auth === 'login' || route.auth === 'signup') {
         setShowAuth(true);
       } else if (route.auth === 'profile') {
@@ -254,17 +254,6 @@ function MainApp() {
     }
     if (currentPath === '/reset-password') {
       return <ResetPasswordPage onNavigate={handleNavigate} />;
-    }
-    if (currentPath === '/dashboard') {
-      return (
-        <DashboardPage
-          onNavigate={handleNavigate}
-          onSelectService={(service) => {
-            handleNavigate('/');
-            handleSelectCogetherService(service);
-          }}
-        />
-      );
     }
     if (currentPath === '/404') {
       return <NotFoundPage onNavigate={handleNavigate} onSelectService={handleSelectCogetherService} />;
@@ -412,7 +401,7 @@ function MainApp() {
     }
 
     // ── CO-PLAY MULTIPLAYER GAMES ARCADE HUB ──
-    if (currentPath === '/coplay' || currentPath === '/games' || currentPath === '/play' || activeTab === 'gamesHub') {
+    if (currentPath === '/coplay' || currentPath === '/games' || currentPath === '/play' || currentPath === '/dashboard' || activeTab === 'gamesHub') {
       return (
         <CoPlayGamesHub
           onBackToHome={() => {
@@ -479,7 +468,7 @@ function MainApp() {
           }}
           onOpenProfile={() => setShowProfile(true)}
           onOpenSocial={() => setIsSocialModalOpen(true)}
-          onOpenDashboard={() => handleNavigate('/dashboard')}
+          onOpenDashboard={() => setShowProfile(true)}
           onLogout={async () => {
             await logout?.();
             handleNavigate('/');
@@ -537,7 +526,7 @@ function MainApp() {
             setShowAuth(false);
             restoreSession();
             if (currentPath === '/login' || currentPath === '/signup') {
-              handleNavigate('/dashboard');
+              handleNavigate('/coplay'); setActiveTab('gamesHub');
             } else if (activeTab === 'home' && !activeRoom && !activeInviteToken) {
               setActiveTab('gamesHub');
             }

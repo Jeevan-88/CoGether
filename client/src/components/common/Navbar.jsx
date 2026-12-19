@@ -138,8 +138,8 @@ export default function Navbar({
               <button
                 type="button"
                 className="btn-dashboard-pill"
-                onClick={onOpenDashboard || (() => { window.location.href = '/dashboard'; })}
-                title="Go to Account Dashboard & Member Pass"
+                onClick={onOpenProfile || onOpenDashboard}
+                title="Open your member card"
               >
                 <div className="nav-avatar-circle">
                   {(displayName || 'U')[0].toUpperCase()}

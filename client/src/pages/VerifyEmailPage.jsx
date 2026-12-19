@@ -108,9 +108,9 @@ export default function VerifyEmailPage({ onNavigate }) {
             <button
               type="button"
               className="auth-submit-btn"
-              onClick={() => navigateTo(isAuthenticated ? '/dashboard' : '/login')}
+              onClick={() => navigateTo(isAuthenticated ? '/coplay' : '/login')}
             >
-              <span>{isAuthenticated ? 'Continue to Dashboard' : 'Sign In to CoGether'}</span>
+              <span>{isAuthenticated ? 'Continue to CoPlay' : 'Sign In to CoGether'}</span>
               <ArrowRight size={17} />
             </button>
           </div>

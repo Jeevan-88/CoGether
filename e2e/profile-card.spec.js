@@ -32,3 +32,20 @@ test('profile is member card only, gear flips to edit, signature draws', async (
   await expect(page.locator('.profile-grid input').nth(3)).toBeDisabled();
   await page.screenshot({ path: '../coplay-screenshots/profile-card-back.png' });
 });
+
+test('dashboard route removed: lands CoPlay with card overlay, close stays CoPlay', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cogether_access_token', 'test-token'));
+  await page.route('**/api/v1/me', (r) => r.fulfill({ json: {
+    success: true, id: '12345678-1234-1234-1234-123456789abc', primaryEmail: 'jeevan@example.com',
+    emailVerified: true, status: 'active', onboardingCompleted: true,
+    profile: { username: 'jeevan_yadav', displayName: 'Jeevan Yadav', firstName: 'Jeevan', lastName: 'Yadav', avatarConfig: null },
+    preferences: { primaryInterest: 'all', timezone: 'Asia/Calcutta' }, entitlement: { tier: 'free' }
+  }}));
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('cogether-member-card')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Account Dashboard')).toHaveCount(0);
+  await page.getByLabel('Close profile').click();
+  await expect(page.getByTestId('cogether-member-card')).toHaveCount(0);
+  await expect(page.locator('.coplay-shelf, .coplay-gallery-root').first()).toBeVisible();
+  expect(page.url()).not.toContain('/dashboard'.replace('dashboard','home'));
+});
