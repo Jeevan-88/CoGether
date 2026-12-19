@@ -8,10 +8,11 @@ import { sfx, isMuted, toggleMuted, muteBtnStyle } from './juice.jsx';
 
 /**
  * Penguin Knockout — original CoPlay arena brawler. You and five AI
- * penguins belly-bump on a melting ice floe under the aurora; last
+ * penguins belly-bump on a melting ice floe under a pastel sky; last
  * penguin dry wins the round, first to three rounds takes the match.
- * Canvas 2D, all vector-drawn (gradient ice, cracks, snow, scarves),
- * no external assets. WASD / arrows + Space dash, or drag / joystick
+ * Canvas 2D, all vector-drawn (glossy cracked ice, snow rim, clouds,
+ * icebergs, pink/mint scarves), styled after the cover art, no
+ * external assets. WASD / arrows + Space dash, or drag / joystick
  * + DASH button on touch.
  */
 
@@ -35,10 +36,14 @@ const SPARKLES = scatter(90 * 3, 777).reduce((acc, v, i, arr) => {
   if (i % 3 === 0) acc.push(arr.slice(i, i + 3));
   return acc;
 }, []);
-const STARS = scatter(70 * 3, 31337).reduce((acc, v, i, arr) => {
-  if (i % 3 === 0) acc.push(arr.slice(i, i + 3));
-  return acc;
-}, []);
+// Cover-art scarf colours by penguin id (logic keeps its own palette).
+const DISPLAY_SCARF = ['#FF8FAB', '#4FD1A5', '#B79CED', '#FFB26B', '#6EC1E4', '#FF7E7E'];
+const FONT = "'Fredoka', 'Barlow', system-ui, sans-serif";
+// Puffy cloud puffs: [x, y, scale, driftSpeed] in canvas units.
+const CLOUDS = [
+  [86, 58, 1.05, 5], [268, 38, 0.8, 7], [452, 66, 1.25, 4],
+  [598, 42, 0.85, 6], [168, 118, 0.62, 8], [540, 122, 0.7, 5.5],
+];
 
 function drawPenguin(ctx, p, t) {
   const speed = Math.hypot(p.vx, p.vy);
@@ -53,27 +58,32 @@ function drawPenguin(ctx, p, t) {
   const bob = Math.abs(Math.sin(t * (4 + speed * 0.045) + p.wobbleSeed * 7))
     * Math.min(3.2, speed * 0.012) + Math.sin(t * 2.2 + p.wobbleSeed) * 0.7;
   const dashing = p.dashT > 0;
+  const scarf = DISPLAY_SCARF[p.id % DISPLAY_SCARF.length];
 
   ctx.save();
   ctx.translate(x, y);
   if (falling) ctx.rotate(p.fallT * 5.5 * (p.id % 2 ? 1 : -1));
 
-  // Shadow on the ice (not while tumbling into the sea).
+  // Soft double shadow on the ice (not while tumbling into the sea).
   if (!falling) {
-    ctx.fillStyle = 'rgba(10,40,70,0.28)';
+    ctx.fillStyle = 'rgba(70,130,180,0.20)';
     ctx.beginPath();
-    ctx.ellipse(3, r * 0.92, r * 0.86, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(4, r * 0.95, r * 1.0, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(40,90,140,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(2, r * 0.92, r * 0.78, r * 0.27, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   // Player marker ring + dash cooldown arc.
   if (p.isPlayer && !falling) {
-    ctx.strokeStyle = 'rgba(255,194,31,0.9)';
+    ctx.strokeStyle = 'rgba(255,143,171,0.95)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, r * 0.92, r * 1.02, r * 0.36, 0, 0, Math.PI * 2);
     ctx.stroke();
     const ready = 1 - p.dashCd / PENGUIN.dashCooldown;
-    ctx.strokeStyle = ready >= 1 ? '#FFE500' : 'rgba(255,255,255,0.55)';
+    ctx.strokeStyle = ready >= 1 ? '#FF8FAB' : 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(0, 0, r * 1.28, -Math.PI / 2, -Math.PI / 2 + ready * Math.PI * 2);
@@ -82,9 +92,27 @@ function drawPenguin(ctx, p, t) {
 
   ctx.rotate(lean + waddle * 0.07);
   ctx.translate(0, -bob);
+  // Squash & stretch: stretch along travel when dashing/fast, jelly
+  // wobble when stunned, gentle breathing squash while idle.
+  const speedK = Math.min(1, speed / 420);
+  let squashX = 1 + speedK * 0.1;
+  let squashY = 1 - speedK * 0.07;
+  if (dashing) { squashX = 1.16; squashY = 0.86; }
+  if (p.stunT > 0) {
+    const jelly = Math.sin(t * 22 + p.wobbleSeed * 9) * 0.09;
+    squashX += jelly; squashY -= jelly;
+  }
+  if (speed < 24 && !falling) {
+    const breathe = Math.sin(t * 3 + p.wobbleSeed * 4) * 0.018;
+    squashX += breathe; squashY -= breathe;
+  }
+  ctx.scale(squashX, squashY);
 
-  // Feet — orange, alternating waddle steps.
-  ctx.fillStyle = '#F59E0B';
+  // Feet — glossy orange, alternating waddle steps.
+  const feetGrad = ctx.createLinearGradient(0, r * 0.78, 0, r * 1.12);
+  feetGrad.addColorStop(0, '#FFB94D');
+  feetGrad.addColorStop(1, '#EE7F12');
+  ctx.fillStyle = feetGrad;
   for (const side of [-1, 1]) {
     const step = Math.sin(t * (4 + speed * 0.045) + p.wobbleSeed * 7
       + (side > 0 ? Math.PI : 0)) * Math.min(5, speed * 0.02);
@@ -102,8 +130,8 @@ function drawPenguin(ctx, p, t) {
     ctx.translate(side * r * 0.78, -r * 0.08);
     ctx.rotate(side * (0.5 + flap * 0.7));
     const flip = ctx.createLinearGradient(0, 0, side * r * 0.4, r * 0.9);
-    flip.addColorStop(0, p.body);
-    flip.addColorStop(1, '#101827');
+    flip.addColorStop(0, '#54678C');
+    flip.addColorStop(1, '#232F47');
     ctx.fillStyle = flip;
     ctx.beginPath();
     ctx.ellipse(side * r * 0.14, r * 0.42, r * 0.24, r * 0.56, side * 0.35, 0, Math.PI * 2);
@@ -111,36 +139,48 @@ function drawPenguin(ctx, p, t) {
     ctx.restore();
   }
 
-  // Body — egg-shaped, shaded slate.
-  const bodyGrad = ctx.createRadialGradient(-r * 0.35, -r * 0.55, r * 0.2, 0, 0, r * 1.45);
-  bodyGrad.addColorStop(0, '#5B6B8C');
-  bodyGrad.addColorStop(0.45, p.body);
-  bodyGrad.addColorStop(1, '#0D1420');
+  // Body — plump rounded egg, soft slate with a glossy sheen.
+  const bodyGrad = ctx.createRadialGradient(-r * 0.38, -r * 0.6, r * 0.18, 0, 0, r * 1.5);
+  bodyGrad.addColorStop(0, '#7C8FB3');
+  bodyGrad.addColorStop(0.42, p.body);
+  bodyGrad.addColorStop(1, '#1B2740');
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.88, r * 1.06, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.92, r * 1.05, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Rim light on the aurora side.
-  ctx.strokeStyle = 'rgba(140,240,210,0.35)';
-  ctx.lineWidth = 2.4;
+  // Glossy highlight blob, top-left.
+  const sheen = ctx.createRadialGradient(-r * 0.42, -r * 0.62, 1, -r * 0.42, -r * 0.62, r * 0.55);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.5)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.88, r * 1.06, 0, Math.PI * 1.05, Math.PI * 1.62);
+  ctx.ellipse(-r * 0.42, -r * 0.62, r * 0.34, r * 0.5, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Warm rim light on the sun side.
+  ctx.strokeStyle = 'rgba(255,205,190,0.55)';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.92, r * 1.05, 0, Math.PI * 1.08, Math.PI * 1.58);
   ctx.stroke();
 
   // Belly — big soft white oval with its own shading.
   const belly = ctx.createRadialGradient(-r * 0.18, r * 0.1, r * 0.1, 0, r * 0.34, r * 0.95);
   belly.addColorStop(0, '#FFFFFF');
-  belly.addColorStop(0.75, '#EAF4FF');
-  belly.addColorStop(1, '#B9D4EE');
+  belly.addColorStop(0.72, '#F2F8FF');
+  belly.addColorStop(1, '#C4DDF2');
   ctx.fillStyle = belly;
   ctx.beginPath();
-  ctx.ellipse(0, r * 0.34, r * 0.58, r * 0.68, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, r * 0.36, r * 0.62, r * 0.66, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Face patch, eyes (blink + dizzy), beak, cheeks.
-  ctx.fillStyle = '#F7FBFF';
+  const faceGrad = ctx.createRadialGradient(0, -r * 0.72, r * 0.1, 0, -r * 0.6, r * 0.62);
+  faceGrad.addColorStop(0, '#FFFFFF');
+  faceGrad.addColorStop(1, '#E3F0FC');
+  ctx.fillStyle = faceGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -r * 0.62, r * 0.52, r * 0.44, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -r * 0.6, r * 0.56, r * 0.47, 0, 0, Math.PI * 2);
   ctx.fill();
   const lookX = Math.max(-1, Math.min(1, p.vx / 260)) * r * 0.09;
   const lookY = Math.max(-1, Math.min(1, p.vy / 260)) * r * 0.06;
@@ -162,38 +202,57 @@ function drawPenguin(ctx, p, t) {
       ctx.moveTo(ex - r * 0.11, ey); ctx.quadraticCurveTo(ex, ey + r * 0.07, ex + r * 0.11, ey);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#101827';
+      ctx.fillStyle = '#141D2E';
       ctx.beginPath();
-      ctx.ellipse(ex, ey, r * 0.105, r * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, ey, r * 0.125, r * 0.165, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(ex + r * 0.04, ey - r * 0.05, r * 0.04, 0, Math.PI * 2);
+      ctx.arc(ex + r * 0.045, ey - r * 0.06, r * 0.048, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex - r * 0.04, ey + r * 0.055, r * 0.024, 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  ctx.fillStyle = 'rgba(255,140,160,0.55)';
   for (const side of [-1, 1]) {
+    const blush = ctx.createRadialGradient(
+      side * r * 0.44, -r * 0.44, 1, side * r * 0.44, -r * 0.44, r * 0.17,
+    );
+    blush.addColorStop(0, 'rgba(255,150,170,0.75)');
+    blush.addColorStop(1, 'rgba(255,150,170,0)');
+    ctx.fillStyle = blush;
     ctx.beginPath();
-    ctx.ellipse(side * r * 0.42, -r * 0.46, r * 0.13, r * 0.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(side * r * 0.44, -r * 0.44, r * 0.17, r * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  const beak = ctx.createLinearGradient(0, -r * 0.58, 0, -r * 0.36);
-  beak.addColorStop(0, '#FFB02E');
-  beak.addColorStop(1, '#E8760A');
+  const beak = ctx.createLinearGradient(0, -r * 0.58, 0, -r * 0.34);
+  beak.addColorStop(0, '#FFC24D');
+  beak.addColorStop(1, '#F07F0E');
   ctx.fillStyle = beak;
   ctx.beginPath();
-  ctx.moveTo(-r * 0.17, -r * 0.55);
-  ctx.quadraticCurveTo(0, -r * 0.62, r * 0.17, -r * 0.55);
-  ctx.quadraticCurveTo(r * 0.08, -r * 0.38, 0, -r * 0.35);
-  ctx.quadraticCurveTo(-r * 0.08, -r * 0.38, -r * 0.17, -r * 0.55);
+  ctx.moveTo(-r * 0.18, -r * 0.55);
+  ctx.quadraticCurveTo(0, -r * 0.63, r * 0.18, -r * 0.55);
+  ctx.quadraticCurveTo(r * 0.09, -r * 0.37, 0, -r * 0.34);
+  ctx.quadraticCurveTo(-r * 0.09, -r * 0.37, -r * 0.18, -r * 0.55);
   ctx.fill();
+  // Open happy mouth under the beak (closed when dizzy/falling).
+  if (p.stunT <= 0 && !falling) {
+    ctx.fillStyle = '#8A3B2E';
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.36, r * 0.09, r * 0.07, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#FF9DB0';
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.335, r * 0.055, r * 0.035, 0, 0, Math.PI);
+    ctx.fill();
+  }
 
   // Scarf — band + fluttering tail streaming behind the motion.
   const tailWave = Math.sin(t * 9 + p.wobbleSeed * 5) * r * 0.14;
   const backX = speed > 30 ? -(p.vx / speed) : 0.55;
   const backY = speed > 30 ? -(p.vy / speed) : 0.3;
-  ctx.strokeStyle = p.scarf;
+  ctx.strokeStyle = scarf;
   ctx.lineWidth = r * 0.3;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -209,29 +268,60 @@ function drawPenguin(ctx, p, t) {
   ctx.moveTo(r * 0.34 + backX * r * 0.86, -r * 0.14 + backY * r * 0.86);
   ctx.lineTo(r * 0.34 + backX * r * 1.02, -r * 0.1 + backY * r * 1.02 - tailWave);
   ctx.stroke();
-  const scarfGrad = ctx.createLinearGradient(-r, 0, r, 0);
-  scarfGrad.addColorStop(0, p.scarf);
-  scarfGrad.addColorStop(0.5, '#FFFFFF');
-  scarfGrad.addColorStop(0.62, p.scarf);
-  scarfGrad.addColorStop(1, p.scarf);
+  const scarfGrad = ctx.createLinearGradient(-r, -r * 0.5, r, -r * 0.05);
+  scarfGrad.addColorStop(0, scarf);
+  scarfGrad.addColorStop(0.45, '#FFFFFF');
+  scarfGrad.addColorStop(0.58, scarf);
+  scarfGrad.addColorStop(1, scarf);
   ctx.fillStyle = scarfGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -r * 0.26, r * 0.66, r * 0.24, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -r * 0.25, r * 0.7, r * 0.26, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Knit stripes across the band.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.25, r * 0.7, r * 0.26, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = r * 0.09;
+  for (const fx of [-0.45, -0.18, 0.12, 0.42]) {
+    ctx.beginPath();
+    ctx.moveTo(r * fx, -r * 0.54);
+    ctx.lineTo(r * (fx + 0.1), r * 0.02);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Fringe on the tail tip.
+  ctx.strokeStyle = scarf;
+  ctx.lineWidth = r * 0.07;
+  ctx.lineCap = 'round';
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(r * 0.34 + backX * r * 1.02, -r * 0.1 + backY * r * 1.02 - tailWave);
+    ctx.lineTo(
+      r * 0.34 + backX * r * 1.22 + i * r * 0.09,
+      -r * 0.1 + backY * r * 1.22 - tailWave + r * 0.12,
+    );
+    ctx.stroke();
+  }
   ctx.restore();
 
   // Name tag.
   if (!falling) {
     ctx.save();
-    ctx.font = `800 ${p.isPlayer ? 15 : 13}px Barlow, sans-serif`;
+    ctx.font = `600 ${p.isPlayer ? 15 : 13}px ${FONT}`;
     ctx.textAlign = 'center';
     const label = p.isPlayer ? 'YOU' : p.name;
     const wLabel = ctx.measureText(label).width + 14;
-    ctx.fillStyle = p.isPlayer ? 'rgba(255,194,31,0.92)' : 'rgba(8,20,40,0.62)';
+    ctx.fillStyle = 'rgba(90,140,190,0.25)';
+    ctx.beginPath();
+    ctx.roundRect(x - wLabel / 2, y - r * 1.62 - 8, wLabel, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = p.isPlayer ? '#FF8FAB' : 'rgba(255,255,255,0.94)';
     ctx.beginPath();
     ctx.roundRect(x - wLabel / 2, y - r * 1.62 - 11, wLabel, 20, 10);
     ctx.fill();
-    ctx.fillStyle = p.isPlayer ? '#231600' : '#EAF4FF';
+    ctx.fillStyle = p.isPlayer ? '#ffffff' : '#33506E';
     ctx.fillText(label, x, y - r * 1.62 + 4);
     ctx.restore();
   }
@@ -290,6 +380,7 @@ export default function PenguinKnockout() {
           x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30,
           life: 0, ttl: 0.45 + Math.random() * 0.5,
           r: 1.6 + Math.random() * 3.4, color,
+          star: Math.random() < 0.3, rot: Math.random() * Math.PI,
         });
       }
       if (fx.particles.length > 340) fx.particles.splice(0, fx.particles.length - 340);
@@ -304,16 +395,16 @@ export default function PenguinKnockout() {
           if (e.id === 0) sfx.whoosh();
           void p;
         } else if (e.type === 'bump') {
-          spawnSpray(e.x, e.y, Math.min(22, 6 + e.impact / 28), 'rgba(235,250,255,', e.impact / 260);
+          spawnSpray(e.x, e.y, Math.min(26, 8 + e.impact / 24), 'rgba(255,255,255,', e.impact / 260);
           if (e.a === 0 || e.b === 0) fx.shake = Math.min(9, e.impact / 55);
           if (now - lastBumpSfx > 90) { lastBumpSfx = now; sfx.thud(); }
         } else if (e.type === 'ko') {
-          spawnSpray(e.x, e.y, 34, 'rgba(150,220,255,', 1.35);
+          spawnSpray(e.x, e.y, 40, 'rgba(190,235,255,', 1.4);
           const victim = st.penguins[e.id];
           fx.texts.push({
             x: e.x, y: e.y - 34, life: 0,
             text: e.byId === 0 ? `+${PENGUIN.koPoints} KO!` : `${victim.name} is out!`,
-            color: e.byId === 0 ? '#FFE500' : '#BFE9FF',
+            color: e.byId === 0 ? '#FF7E9D' : '#2B7FB8',
           });
           if (e.id === 0) sfx.buzz(); else sfx.pop(3);
           setHudTick((v) => v + 1);
@@ -379,62 +470,95 @@ export default function PenguinKnockout() {
         ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
         fx.shake *= Math.exp(-7 * dt);
       }
-      // Night sky + aurora.
-      const sky = ctx.createRadialGradient(W / 2, W * 0.32, 60, W / 2, W / 2, W * 0.78);
-      sky.addColorStop(0, '#16365E');
-      sky.addColorStop(0.55, '#0B1E3D');
-      sky.addColorStop(1, '#050D1F');
+      // Pastel sky: peach horizon melting into soft blue, sun glow.
+      const sky = ctx.createLinearGradient(0, 0, 0, W);
+      sky.addColorStop(0, '#8FCBF2');
+      sky.addColorStop(0.38, '#BFE3F8');
+      sky.addColorStop(0.68, '#FDEBD8');
+      sky.addColorStop(1, '#FBDCC8');
       ctx.fillStyle = sky;
       ctx.fillRect(-12, -12, W + 24, W + 24);
-      for (const [sx, sy, sr] of STARS) {
-        ctx.fillStyle = `rgba(220,240,255,${0.35 + 0.4 * Math.abs(Math.sin(t * 1.4 + sx * 9))})`;
-        ctx.beginPath();
-        ctx.arc(sx * W, sy * W * 0.55, 0.7 + sr * 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let band = 0; band < 3; band++) {
-        ctx.beginPath();
-        for (let x = 0; x <= W; x += 16) {
-          const y = 34 + band * 30 + Math.sin(x * 0.012 + t * 0.55 + band * 1.7) * 17
-            + Math.sin(x * 0.03 - t * 0.8) * 6;
-          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      const sunGlow = ctx.createRadialGradient(W * 0.8, 74, 6, W * 0.8, 74, 150);
+      sunGlow.addColorStop(0, 'rgba(255,246,214,0.95)');
+      sunGlow.addColorStop(0.25, 'rgba(255,232,190,0.55)');
+      sunGlow.addColorStop(1, 'rgba(255,232,190,0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, W, 240);
+      ctx.fillStyle = '#FFF6DC';
+      ctx.beginPath();
+      ctx.arc(W * 0.8, 74, 25, 0, Math.PI * 2);
+      ctx.fill();
+      // Drifting puffy clouds with pink-lit bellies.
+      for (const [cx, cy, cs, drift] of CLOUDS) {
+        const x = ((cx + t * drift) % (W + 220)) - 110;
+        ctx.fillStyle = 'rgba(255,214,222,0.75)';
+        for (const [ox, oy, orr] of [[-34, 8, 24], [0, 12, 30], [36, 8, 23]]) {
+          ctx.beginPath();
+          ctx.ellipse(x + ox * cs, cy + oy * cs, orr * cs, orr * 0.62 * cs, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
-        for (let x = W; x >= 0; x -= 16) {
-          const y = 86 + band * 30 + Math.sin(x * 0.012 + t * 0.55 + band * 1.7) * 17;
-          ctx.lineTo(x, y);
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        for (const [ox, oy, orr] of [[-36, 2, 25], [-6, -10, 33], [30, -4, 27], [52, 6, 18]]) {
+          ctx.beginPath();
+          ctx.ellipse(x + ox * cs, cy + oy * cs, orr * cs, orr * 0.68 * cs, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.closePath();
-        const aur = ctx.createLinearGradient(0, 0, 0, 150);
-        aur.addColorStop(0, band === 1 ? 'rgba(167,139,250,0.20)' : 'rgba(74,222,168,0.26)');
-        aur.addColorStop(1, 'rgba(74,222,168,0)');
-        ctx.fillStyle = aur;
-        ctx.fill();
       }
-      // Distant icebergs.
-      ctx.fillStyle = 'rgba(120,175,220,0.5)';
-      for (const [bx, bs] of [[52, 1], [W - 70, 1.3], [W * 0.22, 0.7], [W * 0.8, 0.8]]) {
+      // Distant pastel icebergs with snowy caps.
+      for (const [bx, bs] of [[46, 1], [W - 58, 1.35], [W * 0.2, 0.72], [W * 0.82, 0.82]]) {
+        const berg = ctx.createLinearGradient(0, 150 - 52 * bs, 0, 156);
+        berg.addColorStop(0, '#EAF6FF');
+        berg.addColorStop(1, '#9FD0EE');
+        ctx.fillStyle = berg;
         ctx.beginPath();
-        ctx.moveTo(bx - 44 * bs, 150);
-        ctx.lineTo(bx - 14 * bs, 150 - 42 * bs);
-        ctx.lineTo(bx + 8 * bs, 150 - 24 * bs);
-        ctx.lineTo(bx + 26 * bs, 150 - 48 * bs);
-        ctx.lineTo(bx + 48 * bs, 150);
+        ctx.moveTo(bx - 48 * bs, 154);
+        ctx.quadraticCurveTo(bx - 30 * bs, 150 - 38 * bs, bx - 14 * bs, 150 - 44 * bs);
+        ctx.quadraticCurveTo(bx + 2 * bs, 150 - 26 * bs, bx + 16 * bs, 150 - 50 * bs);
+        ctx.quadraticCurveTo(bx + 38 * bs, 150 - 30 * bs, bx + 52 * bs, 154);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath();
+        ctx.ellipse(bx + 14 * bs, 150 - 47 * bs, 15 * bs, 7 * bs, -0.2, 0, Math.PI * 2);
+        ctx.fill();
       }
-      // Sea.
-      const sea = ctx.createRadialGradient(W / 2, W / 2, PENGUIN.minR * SCALE, W / 2, W / 2, W * 0.62);
-      sea.addColorStop(0, '#14608C');
-      sea.addColorStop(0.6, '#0C4066');
-      sea.addColorStop(1, '#062741');
+      // Turquoise sea with sun-sparkle arcs and reflection streaks.
+      const sea = ctx.createRadialGradient(W / 2, W / 2, PENGUIN.minR * SCALE, W / 2, W / 2, W * 0.64);
+      sea.addColorStop(0, '#5FC4E8');
+      sea.addColorStop(0.55, '#3AA6D8');
+      sea.addColorStop(1, '#2B8CC4');
       ctx.fillStyle = sea;
       ctx.beginPath();
-      ctx.arc(W / 2, W / 2, (PENGUIN.arenaR + 30) * SCALE, 0, Math.PI * 2);
+      ctx.arc(W / 2, W / 2, (PENGUIN.arenaR + 34) * SCALE, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(160,220,255,0.20)';
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W / 2, W / 2, (PENGUIN.arenaR + 34) * SCALE, 0, Math.PI * 2);
+      ctx.clip();
+      const seaSheen = ctx.createLinearGradient(0, W * 0.1, W, W * 0.9);
+      seaSheen.addColorStop(0, 'rgba(255,240,214,0.35)');
+      seaSheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+      seaSheen.addColorStop(1, 'rgba(20,90,150,0.22)');
+      ctx.fillStyle = seaSheen;
+      ctx.fillRect(0, 0, W, W);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const a = (i * 2.399) + Math.sin(t * 0.7 + i) * 0.05;
+        const rr = (st.arenaR + 16 + (i % 5) * 9) * SCALE;
+        const px = W / 2 + Math.cos(a) * rr;
+        const py = W / 2 + Math.sin(a) * rr;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(px - 9, py);
+        ctx.quadraticCurveTo(px, py - 3.5, px + 9, py);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2.5;
       for (let i = 0; i < 4; i++) {
-        const rr = (st.arenaR + 12 + i * 13 + Math.sin(t * 1.6 + i * 1.8) * 3) * SCALE;
+        const rr = (st.arenaR + 14 + i * 14 + Math.sin(t * 1.6 + i * 1.8) * 3) * SCALE;
         ctx.beginPath();
         ctx.arc(W / 2, W / 2, rr, t * 0.14 + i, t * 0.14 + i + 2.1);
         ctx.stroke();
@@ -443,96 +567,153 @@ export default function PenguinKnockout() {
         ctx.stroke();
       }
 
-      // The floe: shadowed rim, gradient ice, rings, cracks, sparkle.
+      // The floe: soft shadow, thick glossy ice side, scalloped snow rim.
       const R = st.arenaR * SCALE;
-      ctx.fillStyle = 'rgba(4,26,48,0.55)';
+      ctx.fillStyle = 'rgba(24,96,150,0.35)';
       ctx.beginPath();
-      ctx.ellipse(W / 2, W / 2 + 13, R, R * 0.985, 0, 0, Math.PI * 2);
+      ctx.ellipse(W / 2, W / 2 + 20, R * 1.02, R * 0.99, 0, 0, Math.PI * 2);
       ctx.fill();
-      const rim = ctx.createLinearGradient(0, W / 2 - R, 0, W / 2 + R);
-      rim.addColorStop(0, '#DFF4FF');
-      rim.addColorStop(1, '#5FA8CF');
+      const rim = ctx.createLinearGradient(0, W / 2 - R, 0, W / 2 + R + 16);
+      rim.addColorStop(0, '#CDEEFC');
+      rim.addColorStop(0.72, '#8CCBEE');
+      rim.addColorStop(1, '#5FAEDD');
       ctx.fillStyle = rim;
       ctx.beginPath();
-      ctx.arc(W / 2, W / 2 + 7, R, 0, Math.PI * 2);
+      ctx.arc(W / 2, W / 2 + 13, R, 0, Math.PI * 2);
       ctx.fill();
+      // Vertical shine streaks down the ice side.
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W / 2, W / 2 + 13, R, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let i = 0; i < 9; i++) {
+        const a = 0.25 + i * 0.32;
+        const px = W / 2 + Math.cos(a) * R * 0.97;
+        const py = W / 2 + 13 + Math.sin(a) * R * 0.97;
+        if (py < W / 2 + 6) continue;
+        ctx.beginPath();
+        ctx.ellipse(px, py - 6, 7, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
       const ice = ctx.createRadialGradient(
-        W / 2 - R * 0.35, W / 2 - R * 0.4, R * 0.1, W / 2, W / 2, R,
+        W / 2 - R * 0.38, W / 2 - R * 0.42, R * 0.08, W / 2, W / 2, R,
       );
       ice.addColorStop(0, '#FFFFFF');
-      ice.addColorStop(0.45, '#E3F3FF');
-      ice.addColorStop(0.82, '#A9D8F2');
-      ice.addColorStop(1, '#7FBCDD');
+      ice.addColorStop(0.45, '#EAF7FF');
+      ice.addColorStop(0.82, '#BCE2F7');
+      ice.addColorStop(1, '#93CCEE');
       ctx.fillStyle = ice;
       ctx.beginPath();
       ctx.arc(W / 2, W / 2, R, 0, Math.PI * 2);
       ctx.fill();
+      // Scalloped snow rim: soft bumps all around the edge.
+      for (let i = 0; i < 44; i++) {
+        const a = (i / 44) * Math.PI * 2;
+        const bump = 7 + Math.sin(i * 2.7) * 2.4;
+        ctx.fillStyle = i % 2 ? '#FFFFFF' : '#EFF9FF';
+        ctx.beginPath();
+        ctx.arc(W / 2 + Math.cos(a) * (R - 3), W / 2 + Math.sin(a) * (R - 3), bump, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(W / 2, W / 2, R, 0, Math.PI * 2);
+      ctx.arc(W / 2, W / 2, R - 4, 0, Math.PI * 2);
       ctx.clip();
+      // Glossy diagonal sheen across the ice top.
+      const glossBand = ctx.createLinearGradient(W / 2 - R, W / 2 - R, W / 2 + R * 0.4, W / 2 + R * 0.4);
+      glossBand.addColorStop(0, 'rgba(255,255,255,0.55)');
+      glossBand.addColorStop(0.4, 'rgba(255,255,255,0.08)');
+      glossBand.addColorStop(0.62, 'rgba(255,255,255,0.3)');
+      glossBand.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glossBand;
+      ctx.fillRect(W / 2 - R, W / 2 - R, R * 2, R * 2);
+      // Soft snow patches.
+      for (const [sx, sy, sr] of SPARKLES.slice(0, 14)) {
+        const px = W / 2 + (sx - 0.5) * 1.7 * R;
+        const py = W / 2 + (sy - 0.5) * 1.7 * R;
+        if (Math.hypot(px - W / 2, py - W / 2) > R * 0.92) continue;
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 16 + sr * 30, 9 + sr * 16, sr * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       for (let i = 1; i <= 3; i++) {
-        ctx.strokeStyle = `rgba(90,160,210,${0.20 - i * 0.04})`;
+        ctx.strokeStyle = `rgba(110,180,225,${0.22 - i * 0.045})`;
         ctx.lineWidth = 7 - i;
         ctx.beginPath();
         ctx.arc(W / 2, W / 2, (R * i) / 3.4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Cracks radiating with jagged branches.
-      ctx.strokeStyle = 'rgba(70,140,195,0.5)';
-      ctx.lineWidth = 1.8;
-      for (const [a, r0, len, bend, branch] of CRACKS) {
-        const ang = a * Math.PI * 2;
-        let px = W / 2 + Math.cos(ang) * R * (0.16 + r0 * 0.3);
-        let py = W / 2 + Math.sin(ang) * R * (0.16 + r0 * 0.3);
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        const segs = 5;
-        for (let sIdx = 1; sIdx <= segs; sIdx++) {
-          const sa = ang + Math.sin(sIdx * 2.1 + bend * 6) * 0.34;
-          px += Math.cos(sa) * R * (0.09 + len * 0.07);
-          py += Math.sin(sa) * R * (0.09 + len * 0.07);
-          ctx.lineTo(px, py);
-          if (sIdx === 3) {
-            ctx.moveTo(px, py);
-            ctx.lineTo(
-              px + Math.cos(sa + (branch > 0.5 ? 0.8 : -0.8)) * R * 0.14,
-              py + Math.sin(sa + (branch > 0.5 ? 0.8 : -0.8)) * R * 0.14,
-            );
-            ctx.moveTo(px, py);
+      // Cracks: white highlight under a soft blue line, jagged branches.
+      for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(86,158,210,0.55)';
+        ctx.lineWidth = pass === 0 ? 3.4 : 1.9;
+        ctx.lineJoin = 'round';
+        for (const [a, r0, len, bend, branch] of CRACKS) {
+          const ang = a * Math.PI * 2;
+          let px = W / 2 + Math.cos(ang) * R * (0.16 + r0 * 0.3);
+          let py = W / 2 + Math.sin(ang) * R * (0.16 + r0 * 0.3);
+          ctx.beginPath();
+          ctx.moveTo(px, py + (pass === 0 ? 1.6 : 0));
+          const segs = 5;
+          for (let sIdx = 1; sIdx <= segs; sIdx++) {
+            const sa = ang + Math.sin(sIdx * 2.1 + bend * 6) * 0.34;
+            px += Math.cos(sa) * R * (0.09 + len * 0.07);
+            py += Math.sin(sa) * R * (0.09 + len * 0.07);
+            ctx.lineTo(px, py + (pass === 0 ? 1.6 : 0));
+            if (sIdx === 3) {
+              ctx.moveTo(px, py + (pass === 0 ? 1.6 : 0));
+              ctx.lineTo(
+                px + Math.cos(sa + (branch > 0.5 ? 0.8 : -0.8)) * R * 0.14,
+                py + Math.sin(sa + (branch > 0.5 ? 0.8 : -0.8)) * R * 0.14 + (pass === 0 ? 1.6 : 0),
+              );
+              ctx.moveTo(px, py + (pass === 0 ? 1.6 : 0));
+            }
           }
+          ctx.stroke();
         }
+      }
+      // Twinkling 4-point sparkles on the ice.
+      for (const [sx, sy, sr] of SPARKLES) {
+        const px = W / 2 + (sx - 0.5) * 2 * R * 0.94;
+        const py = W / 2 + (sy - 0.5) * 2 * R * 0.94;
+        if (Math.hypot(px - W / 2, py - W / 2) > R) continue;
+        const tw = 0.2 + 0.65 * Math.abs(Math.sin(t * 2.4 + sr * 20));
+        const arm = 3 + sr * 6;
+        ctx.strokeStyle = `rgba(255,255,255,${tw})`;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px - arm, py); ctx.lineTo(px + arm, py);
+        ctx.moveTo(px, py - arm); ctx.lineTo(px, py + arm);
         ctx.stroke();
       }
-      for (const [sx, sy, sr] of SPARKLES) {
-        const px = W / 2 + (sx - 0.5) * 2 * R * 0.96;
-        const py = W / 2 + (sy - 0.5) * 2 * R * 0.96;
-        if (Math.hypot(px - W / 2, py - W / 2) > R) continue;
-        const tw = 0.25 + 0.55 * Math.abs(Math.sin(t * 2.4 + sr * 20));
-        ctx.fillStyle = `rgba(255,255,255,${tw})`;
-        ctx.beginPath();
-        ctx.arc(px, py, 1 + sr * 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Melting edge warning glow once the floe starts shrinking.
+      // Melting edge warning: clean coral dashed ring, gently pulsing.
       if (st.phase === 'playing' && st.elapsed > PENGUIN.grace) {
-        const pulse = 0.35 + 0.3 * Math.sin(t * 5);
-        ctx.strokeStyle = `rgba(255,120,80,${pulse})`;
-        ctx.lineWidth = 5;
-        ctx.setLineDash([16, 12]);
-        ctx.lineDashOffset = -t * 42;
+        const pulse = 0.55 + 0.3 * Math.sin(t * 4);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 8;
+        ctx.setLineDash([18, 13]);
+        ctx.lineDashOffset = -t * 36;
         ctx.beginPath();
-        ctx.arc(W / 2, W / 2, R - 5, 0, Math.PI * 2);
+        ctx.arc(W / 2, W / 2, R - 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,110,95,${pulse})`;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(W / 2, W / 2, R - 12, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
       ctx.restore();
-      // Foam lip.
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 3;
+      // Foam lip where ice meets sea.
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(W / 2, W / 2, R - 1.5, 0, Math.PI * 2);
+      ctx.arc(W / 2, W / 2 + 12, R - 1, 0.15, Math.PI - 0.15);
       ctx.stroke();
 
       // Dash trails.
@@ -540,7 +721,8 @@ export default function PenguinKnockout() {
         if (!p.alive || p.dashT <= 0) continue;
         const sp = Math.hypot(p.vx, p.vy) || 1;
         for (let i = 1; i <= 4; i++) {
-          ctx.fillStyle = `rgba(190,235,255,${0.20 - i * 0.04})`;
+          ctx.globalAlpha = 0.22 - i * 0.045;
+          ctx.fillStyle = DISPLAY_SCARF[p.id % DISPLAY_SCARF.length];
           ctx.beginPath();
           ctx.ellipse(
             toX(p.x) - (p.vx / sp) * i * 17, toY(p.y) - (p.vy / sp) * i * 17,
@@ -548,6 +730,7 @@ export default function PenguinKnockout() {
             0, 0, Math.PI * 2,
           );
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
       }
 
@@ -555,13 +738,23 @@ export default function PenguinKnockout() {
       const ordered = [...st.penguins].sort((a, b) => a.y - b.y);
       for (const p of ordered) {
         if (!p.alive && p.fallT > 0 && p.fallT < 1.4) {
-          ctx.strokeStyle = `rgba(190,235,255,${0.75 * (1 - p.fallT / 1.4)})`;
+          ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - p.fallT / 1.4)})`;
           ctx.lineWidth = 3.5;
           ctx.beginPath();
           ctx.ellipse(toX(p.x), toY(p.y), 14 + p.fallT * 52, (14 + p.fallT * 52) * 0.42, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         if (p.alive || p.fallT < 1.15) drawPenguin(ctx, p, t);
+      }
+
+      // Snow crumbles off the edge while the floe melts.
+      if (!pausedRef.current && st.phase === 'playing' && st.elapsed > PENGUIN.grace
+        && Math.random() < dt * 7) {
+        const a = Math.random() * Math.PI * 2;
+        spawnSpray(
+          Math.cos(a) * st.arenaR, Math.sin(a) * st.arenaR,
+          3, 'rgba(255,255,255,', 0.45,
+        );
       }
 
       // Particles + floating texts.
@@ -571,19 +764,38 @@ export default function PenguinKnockout() {
       }
       for (const pt of fx.particles) {
         const k = 1 - pt.life / pt.ttl;
+        const px = toX(pt.x + pt.vx * pt.life);
+        const py = toY(pt.y + pt.vy * pt.life + 130 * pt.life * pt.life);
         ctx.fillStyle = `${pt.color}${(k * 0.95).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(toX(pt.x + pt.vx * pt.life), toY(pt.y + pt.vy * pt.life + 130 * pt.life * pt.life),
-          pt.r * k + 0.4, 0, Math.PI * 2);
-        ctx.fill();
+        if (pt.star) {
+          const arm = (pt.r * k + 1.5) * 1.9;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(pt.rot + pt.life * 5);
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? arm : arm * 0.38;
+            if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, pt.r * k + 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.textAlign = 'center';
       for (const tx of fx.texts) {
         const k = tx.life / 1.5;
-        ctx.font = '900 25px Barlow, sans-serif';
+        ctx.font = `700 26px ${FONT}`;
         ctx.globalAlpha = 1 - k * k;
-        ctx.strokeStyle = 'rgba(5,20,40,0.85)';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.lineWidth = 6;
+        ctx.lineJoin = 'round';
         const txp = toX(tx.x);
         const typ = toY(tx.y) - k * 56;
         ctx.strokeText(tx.text, txp, typ);
@@ -686,44 +898,61 @@ export default function PenguinKnockout() {
   const countdownN = Math.max(1, Math.ceil(state.phaseT / (PENGUIN.countdown / 3)));
 
   const padBtn = {
-    width: 74, height: 74, borderRadius: '50%',
-    border: `2px solid ${dashReady ? '#FFE500' : 'rgba(160,220,255,0.4)'}`,
-    background: dashReady ? 'rgba(255,194,31,0.9)' : 'rgba(10,34,60,0.8)',
-    color: dashReady ? '#231600' : '#9FD8FF', fontSize: 14, fontWeight: 900,
-    cursor: 'pointer', fontFamily: 'Barlow, sans-serif', touchAction: 'none',
+    width: 76, height: 76, borderRadius: '50%',
+    border: `3px solid ${dashReady ? '#ffffff' : '#cfe8f7'}`,
+    background: dashReady
+      ? 'linear-gradient(180deg,#FFA8BE,#FF7E9D)'
+      : 'linear-gradient(180deg,#e8f4fc,#cfe8f7)',
+    color: dashReady ? '#ffffff' : '#7FA8C4', fontSize: 14.5, fontWeight: 700,
+    cursor: 'pointer', fontFamily: FONT, touchAction: 'none',
     userSelect: 'none', WebkitUserSelect: 'none',
+    boxShadow: dashReady
+      ? '0 5px 0 #E85D82, 0 14px 28px rgba(255,126,157,0.45)'
+      : '0 4px 0 #b9d9ee',
+  };
+  const pillBtn = {
+    ...muteBtnStyle, fontFamily: FONT, fontWeight: 600, fontSize: 13.5,
+    background: '#ffffff', color: '#33506E', border: '2px solid #d7ecfa',
+    borderRadius: 999, padding: '6px 14px', boxShadow: '0 3px 0 #c8e4f6',
+    cursor: 'pointer',
   };
 
   return (
     <div style={{
       width: '100%', height: '100%', minHeight: 480, display: 'flex',
       flexDirection: 'column', alignItems: 'center', gap: 9, padding: 14,
-      boxSizing: 'border-box', color: '#fff', fontFamily: 'Barlow, sans-serif',
-      background: 'radial-gradient(circle at 50% 0%, #14406E, #050D1F 78%)',
+      boxSizing: 'border-box', color: '#33506E', fontFamily: FONT,
+      background: 'linear-gradient(180deg,#BFE3F8 0%,#E3F2FC 45%,#FDEBD8 100%)',
     }}>
       <div style={{
         display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap',
         justifyContent: 'center', fontSize: 14,
       }}>
-        <span style={{ fontSize: 22, fontWeight: 900 }}>
-          Penguin <span style={{ color: '#7DD3FC' }}>Knockout</span>
+        <span style={{ fontSize: 25, fontWeight: 700 }}>
+          <span style={{ color: '#2B7FB8' }}>Penguin</span>{' '}
+          <span style={{ color: '#FF7E9D' }}>Knockout</span>
         </span>
-        <span>Round <b style={{ color: '#7DD3FC', fontSize: 17 }}>{Math.max(1, state.round)}</b></span>
-        <span>Score <b style={{ color: '#FFE500', fontSize: 17 }}>{Math.floor(state.score).toLocaleString()}</b></span>
-        <span>KOs <b style={{ color: '#FF8A3D', fontSize: 17 }}>{player.kos}</b></span>
-        <span>Standing <b style={{ color: '#4ADE80', fontSize: 17 }}>{alive}/6</b></span>
-        <span style={{ color: icePct < 55 ? '#FF9D7A' : undefined }}>
-          Ice <b style={{ fontSize: 17 }}>{icePct}%</b>
+        <span>Round <b style={{ color: '#2B7FB8', fontSize: 17 }}>{Math.max(1, state.round)}</b></span>
+        <span>Score <b style={{ color: '#E85D82', fontSize: 17 }}>{Math.floor(state.score).toLocaleString()}</b></span>
+        <span>KOs <b style={{ color: '#F07F0E', fontSize: 17 }}>{player.kos}</b></span>
+        <span>Standing <b style={{ color: '#1FA87C', fontSize: 17 }}>{alive}/6</b></span>
+        <span style={{
+          color: icePct < 55 ? '#E85D4D' : undefined,
+          background: icePct < 55 ? '#FFE9E4' : 'rgba(255,255,255,0.75)',
+          border: `2px solid ${icePct < 55 ? '#FFB59A' : '#d7ecfa'}`,
+          borderRadius: 999, padding: '2px 11px', fontWeight: 600,
+        }}>
+          Ice <b style={{ fontSize: 16 }}>{icePct}%</b>
         </span>
-        <span style={{ opacity: 0.85 }}>Best {Math.max(best, Math.floor(state.score)).toLocaleString()}</span>
+        <span style={{ color: '#6E8CA8' }}>Best {Math.max(best, Math.floor(state.score)).toLocaleString()}</span>
         <button
-          type="button" style={muteBtnStyle}
+          type="button" style={pillBtn}
           onClick={() => setMuted(toggleMuted())}
           aria-label={muted ? 'Unmute sound' : 'Mute sound'}
         >{muted ? '🔇 Sound' : '🔊 Sound'}</button>
         {(state.phase === 'playing' || state.phase === 'countdown') && (
           <button
-            type="button" style={muteBtnStyle}
+            type="button" style={pillBtn}
             onClick={() => { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); }}
           >{paused ? '▶ Resume' : '⏸ Pause'}</button>
         )}
@@ -736,19 +965,23 @@ export default function PenguinKnockout() {
             key={p.id}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '3px 10px', borderRadius: 999, fontSize: 12.5, fontWeight: 800,
-              background: p.isPlayer ? 'rgba(255,194,31,0.22)' : 'rgba(10,34,60,0.75)',
-              border: `1px solid ${p.isPlayer ? 'rgba(255,194,31,0.7)' : 'rgba(125,211,252,0.35)'}`,
+              padding: '4px 11px', borderRadius: 999, fontSize: 13, fontWeight: 600,
+              background: p.isPlayer ? '#FF8FAB' : 'rgba(255,255,255,0.92)',
+              color: p.isPlayer ? '#ffffff' : '#33506E',
+              border: `2px solid ${p.isPlayer ? '#ffffff' : '#d7ecfa'}`,
+              boxShadow: '0 3px 8px rgba(90,140,190,0.18)',
               opacity: p.alive ? 1 : 0.42,
               textDecoration: p.alive ? 'none' : 'line-through',
             }}
           >
             <span style={{
-              width: 10, height: 10, borderRadius: '50%', background: p.scarf,
-              boxShadow: `0 0 7px ${p.scarf}`,
+              width: 11, height: 11, borderRadius: '50%',
+              background: DISPLAY_SCARF[p.id % DISPLAY_SCARF.length],
+              border: '2px solid #ffffff',
+              boxShadow: `0 0 7px ${DISPLAY_SCARF[p.id % DISPLAY_SCARF.length]}`,
             }} />
             {p.name}
-            <span style={{ color: '#FFE500', letterSpacing: 2 }}>
+            <span style={{ color: p.isPlayer ? '#ffffff' : '#FFB94D', letterSpacing: 2 }}>
               {'●'.repeat(p.wins)}{'○'.repeat(Math.max(0, PENGUIN.winsToMatch - p.wins))}
             </span>
           </span>
@@ -763,9 +996,9 @@ export default function PenguinKnockout() {
         onPointerUp={(e) => onArenaPointer(e, 'up')}
         onPointerCancel={(e) => onArenaPointer(e, 'up')}
         style={{
-          position: 'relative', width: 'min(94vw, 540px)', borderRadius: 20,
-          overflow: 'hidden', border: '1px solid rgba(125,211,252,0.45)',
-          boxShadow: '0 18px 48px rgba(0,0,0,0.6)',
+          position: 'relative', width: 'min(94vw, 540px)', borderRadius: 28,
+          overflow: 'hidden', border: '4px solid #ffffff',
+          boxShadow: '0 22px 48px rgba(70,130,190,0.35)',
           touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
         }}
       >
@@ -778,32 +1011,46 @@ export default function PenguinKnockout() {
             position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
           }}>
-            <div style={{ fontSize: 19, fontWeight: 900, textShadow: '0 3px 14px rgba(0,0,0,0.9)' }}>
+            <div style={{
+              fontSize: 20, fontWeight: 600, color: '#33506E',
+              background: 'rgba(255,255,255,0.9)', borderRadius: 999, padding: '5px 18px',
+              boxShadow: '0 6px 18px rgba(90,140,190,0.3)',
+            }}>
               Round {state.round} — first to {PENGUIN.winsToMatch}
             </div>
             <div style={{
-              fontSize: 92, fontWeight: 900, color: '#FFE500', lineHeight: 1.05,
-              textShadow: '0 6px 30px rgba(0,0,0,0.9)',
+              fontSize: 96, fontWeight: 700, color: '#FF7E9D', lineHeight: 1.05,
+              textShadow: '0 4px 0 #ffffff, 0 14px 34px rgba(232,93,130,0.45)',
             }}>{countdownN}</div>
           </div>
         )}
         {state.phase === 'playing' && !player.alive && (
           <div style={{
             position: 'absolute', top: 12, left: 0, right: 0, textAlign: 'center',
-            fontSize: 16, fontWeight: 900, pointerEvents: 'none',
-            textShadow: '0 3px 12px rgba(0,0,0,0.95)',
-          }}>💦 You&apos;re dunked! Spectating the survivors…</div>
+            fontSize: 16, fontWeight: 600, pointerEvents: 'none', color: '#33506E',
+          }}>
+            <span style={{
+              background: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: '6px 18px',
+              boxShadow: '0 6px 18px rgba(90,140,190,0.3)',
+            }}>💦 You&apos;re dunked! Spectating the survivors…</span>
+          </div>
         )}
         {state.phase === 'roundOver' && winner && (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', gap: 6, pointerEvents: 'none',
-            background: 'radial-gradient(circle at 50% 45%, rgba(6,24,48,0.05), rgba(4,14,32,0.55))',
+            background: 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.05), rgba(190,226,248,0.45))',
           }}>
-            <div style={{ fontSize: 34, fontWeight: 900, textShadow: '0 4px 22px rgba(0,0,0,0.95)' }}>
+            <div style={{
+              fontSize: 36, fontWeight: 700, color: winner.isPlayer ? '#E85D82' : '#2B7FB8',
+              textShadow: '0 3px 0 #ffffff, 0 12px 28px rgba(90,140,190,0.4)', textAlign: 'center',
+            }}>
               {winner.isPlayer ? '🏆 You take the round!' : `${winner.name} takes round ${state.round}!`}
             </div>
-            <div style={{ fontSize: 15, textShadow: '0 2px 10px rgba(0,0,0,0.95)' }}>
+            <div style={{
+              fontSize: 15.5, color: '#33506E', background: 'rgba(255,255,255,0.9)',
+              borderRadius: 999, padding: '5px 16px',
+            }}>
               {winner.name} has {winner.wins} of {PENGUIN.winsToMatch} wins · next round coming up…
             </div>
           </div>
@@ -811,34 +1058,52 @@ export default function PenguinKnockout() {
         {paused && state.phase !== 'idle' && state.phase !== 'matchOver' && (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-            justifyContent: 'center', background: 'rgba(4,14,32,0.55)',
-            fontSize: 34, fontWeight: 900,
+            justifyContent: 'center', background: 'rgba(220,240,252,0.6)',
+            fontSize: 36, fontWeight: 700, color: '#33506E',
+            textShadow: '0 3px 0 #ffffff',
           }}>⏸ Paused</div>
         )}
         {(state.phase === 'idle' || state.phase === 'matchOver') && (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', gap: 11, textAlign: 'center',
-            background: 'radial-gradient(circle at 50% 45%, rgba(6,24,48,0.10), rgba(4,14,32,0.72))',
+            background: 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.12), rgba(174,220,248,0.62))',
             padding: 20,
           }}>
-            <div style={{ fontSize: 32, fontWeight: 900, textShadow: '0 4px 22px rgba(0,0,0,0.95)' }}>
+            <div style={{
+              fontSize: 36, fontWeight: 700, color: '#2B7FB8',
+              textShadow: '0 3px 0 #ffffff, 0 12px 28px rgba(90,140,190,0.4)',
+            }}>
               {state.phase === 'matchOver'
                 ? (champion?.isPlayer ? '👑 Champion of the floe!' : `${champion?.name} wins the match!`)
                 : '🐧 Penguin Knockout'}
             </div>
             <div style={{
-              maxWidth: 400, fontSize: 15, lineHeight: 1.55,
-              textShadow: '0 2px 10px rgba(0,0,0,0.95)',
+              maxWidth: 410, fontSize: 15.5, lineHeight: 1.55, color: '#33506E',
+              background: 'rgba(255,255,255,0.88)', borderRadius: 20, padding: '12px 18px',
+              boxShadow: '0 10px 26px rgba(90,140,190,0.28)',
             }}>
               {state.phase === 'matchOver'
                 ? `Final score ${Math.floor(state.score).toLocaleString()} · ${player.kos} KOs · ${player.wins} round win${player.wins === 1 ? '' : 's'}.`
                 : `Belly-bump Pebble, Miso, Noodle, Biscuit and Waddles into the sea before the floe melts away. Dash into a rival for a huge shove — but mind your own slide, the ice is slippery! First to ${PENGUIN.winsToMatch} round wins takes the match.`}
             </div>
-            <button type="button" style={{ ...waveBtn, fontSize: 16, padding: '11px 26px' }} onClick={startMatch}>
+            <button
+              type="button"
+              style={{
+                ...waveBtn, fontFamily: FONT, fontSize: 17, fontWeight: 700,
+                padding: '13px 34px', borderRadius: 999, border: '3px solid #ffffff',
+                background: 'linear-gradient(180deg,#FFA8BE,#FF7E9D)', color: '#ffffff',
+                boxShadow: '0 5px 0 #E85D82, 0 16px 32px rgba(255,126,157,0.45)',
+                cursor: 'pointer',
+              }}
+              onClick={startMatch}
+            >
               {state.phase === 'matchOver' ? 'Rematch' : 'Start waddling'}
             </button>
-            <div style={{ fontSize: 12.5, opacity: 0.9, textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}>
+            <div style={{
+              fontSize: 13, color: '#33506E', background: 'rgba(255,255,255,0.85)',
+              borderRadius: 999, padding: '4px 14px',
+            }}>
               WASD / arrows to slide · Space to dash · drag on touch
             </div>
           </div>
@@ -850,16 +1115,16 @@ export default function PenguinKnockout() {
         display: 'flex', alignItems: 'center', gap: 18, justifyContent: 'center',
         width: 'min(94vw, 540px)',
       }}>
-        <div style={{ fontSize: 12.5, opacity: 0.8, flex: 1, textAlign: 'right' }}>
+        <div style={{ fontSize: 13, color: '#6E8CA8', flex: 1, textAlign: 'right' }}>
           Drag on the ice to steer<br />Space / Shift also dashes
         </div>
         <button
           type="button" style={padBtn} aria-label="Dash"
           onPointerDown={(e) => { e.preventDefault(); dashQueuedRef.current = true; }}
         >DASH<br />💨</button>
-        <div style={{ fontSize: 12.5, opacity: 0.8, flex: 1 }}>
+        <div style={{ fontSize: 13, color: '#6E8CA8', flex: 1 }}>
           Dash recharges in {PENGUIN.dashCooldown}s<br />
-          <span style={{ color: dashReady ? '#FFE500' : '#9FD8FF', fontWeight: 800 }}>
+          <span style={{ color: dashReady ? '#E85D82' : '#7FA8C4', fontWeight: 700 }}>
             {dashReady ? 'Dash ready!' : 'Dash charging…'}
           </span>
         </div>
