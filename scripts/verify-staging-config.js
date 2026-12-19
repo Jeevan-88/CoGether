@@ -265,7 +265,7 @@ async function connectChecks() {
     const Redis = loadDep('ioredis');
     if (!Redis) warn('connect', 'REDIS_URL', 'ioredis not installed; run npm ci in server/ to probe');
     else {
-      const redis = new Redis(redisUrl, { lazyConnect: true, connectTimeout: 8000, maxRetriesPerRequest: 1, retryStrategy: () => null });
+      const redis = new Redis(redisUrl, { lazyConnect: true, connectTimeout: 8000, maxRetriesPerRequest: 1, retryStrategy: () => null, enableReadyCheck: false, tls: redisUrl.startsWith('rediss://') ? {} : undefined });
       try { await redis.connect(); const pong = await redis.ping();
         if (pong === 'PONG') pass('connect', 'REDIS_URL', 'PING ok'); else fail('connect', 'REDIS_URL', 'unexpected PING reply'); }
       catch (e) { fail('connect', 'REDIS_URL', `probe failed (${e.code || e.message || 'error'})`); }
