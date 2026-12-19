@@ -16,6 +16,7 @@ import GamePlayer from './components/GamePlayer.jsx';
 import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
 import { generateRoomCode, parseInviteLink } from './roomInvite.js';
 import { PlayMode, GAME_PLAY_MODES, normalizePlayMode, buildCoPlayRoomUrl } from './gameSchema.js';
+import { pushUrl, goBackOr, pushOverlay, closeOverlay } from '../../core/navigationHistory.js';
 import './CoPlayGamesHub.css';
 
 // Palette Tokens for SVG Geometric Art
@@ -534,7 +535,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
       const g = MASTER_GAMES.find((m) => m.id === (initialGameId || p.get('game')));
       // Deep links to placeholder/unknown games land on the catalog,
       // not a broken room (or silently a different game).
-      if (isPlayableGame(g)) return 'play';
+      if (p.get('view') === 'friends') return 'friends';
+      if (p.get('view') === 'detail' && g) return 'game';
+      if (window.location.pathname.startsWith('/room/') && isPlayableGame(g)) return 'play';
       if (initialRoomId) return 'play';
     }
     return 'home';
@@ -564,6 +567,39 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [leaderboardGame, setLeaderboardGame] = useState(null);
+  const openAuthModal = () => { pushOverlay('coplay-auth'); setShowAuthModal(true); };
+  const openProfileModal = () => { pushOverlay('coplay-profile'); setShowProfileModal(true); };
+
+  // Browser Back/Forward sync: shelf <-> detail <-> room <-> friends are
+  // real stack entries (pushed below), so popstate restores the exact
+  // previous view instead of dumping the user on home/login. Overlay
+  // entries (profile/auth) close in place on the same page.
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const overlay = window.history.state?.overlay || null;
+      setShowProfileModal(overlay === 'coplay-profile');
+      setShowAuthModal(overlay === 'coplay-auth');
+      if (overlay) return; // same page underneath, view unchanged
+      const gameId = params.get('game');
+      if (window.location.pathname.startsWith('/room/')) {
+        if (gameId) setSelectedGameId(gameId);
+        const code = decodeURIComponent(window.location.pathname.split('/room/')[1]?.split('/')[0] || '');
+        if (code) setArenaRoomCode(code);
+        if (params.get('play')) setArenaPlayMode(normalizePlayMode(params.get('play'), PlayMode.TOGETHER));
+        setActiveView('play');
+      } else if (params.get('view') === 'friends') {
+        setActiveView('friends');
+      } else if (params.get('view') === 'detail' && gameId) {
+        setSelectedGameId(gameId);
+        setActiveView('game');
+      } else if (window.location.pathname === '/coplay' || params.get('mode') === 'coplay') {
+        setActiveView('home');
+      }
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
 
   // PostgreSQL Favorites Synchronization
   const [favorites, setFavorites] = useState([]);
@@ -591,7 +627,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   const toggleFavorite = useCallback(async (gameId, e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     if (!accessToken) {
-      setShowAuthModal(true);
+      openAuthModal();
       return;
     }
     const isFav = favorites.includes(gameId);
@@ -670,7 +706,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     if (!target) return;
     if (!isAuthenticated || user?.isGuest) {
       showToast('Please log in to add friends across devices');
-      setShowAuthModal(true);
+      openAuthModal();
       return;
     }
     try {
@@ -944,8 +980,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     setSelectedGameId(parsed.gameId);
     setArenaPlayMode(normalizePlayMode(parsed.play, PlayMode.TOGETHER));
     setActiveView('play');
-    window.history.replaceState(window.history.state, document.title,
-      buildCoPlayRoomUrl(parsed.roomId, parsed.gameId, normalizePlayMode(parsed.play, PlayMode.TOGETHER)));
+    pushUrl(buildCoPlayRoomUrl(parsed.roomId, parsed.gameId, normalizePlayMode(parsed.play, PlayMode.TOGETHER)));
   };
 
   const sendChatMessage = () => {
@@ -983,6 +1018,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   // Launch a game with coordinated 700ms transition
   const openGameDetail = (gameId) => {
     setSelectedGameId(gameId);
+    pushUrl(`/coplay?view=detail&game=${encodeURIComponent(gameId)}`);
     setIsTransitioningToGame(true);
     setTimeout(() => {
       setActiveView('game');
@@ -992,7 +1028,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   };
 
   const handleBackToCatalog = () => {
-    setActiveView('home');
+    // Pop back to the shelf entry we came from (keeps scroll/search);
+    // direct detail deep-link falls back to the shelf in place.
+    goBackOr('/coplay');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1011,11 +1049,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     setActiveView('play');
     // Carry the mode into the room route, keeping the existing room code
     // (an invite room stays the same room): /room/<code>?mode=coplay&game=<id>&play=<mode>
-    window.history.replaceState(
-      window.history.state,
-      document.title,
-      buildCoPlayRoomUrl(arenaRoomCode, gameId, playMode),
-    );
+    pushUrl(buildCoPlayRoomUrl(arenaRoomCode, gameId, playMode));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1036,7 +1070,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
         <aside onMouseLeave={() => setSidebarOpen(false)} className={`coplay-sidebar collapsible ${sidebarOpen || mobileMenuOpen ? 'open' : ''} ${isTransitioningToGame ? 'sliding-out' : ''}`}>
         <div 
           className="coplay-sidebar-logo-area" 
-          onClick={() => { setActiveView('home'); setMobileMenuOpen(false); }}
+          onClick={() => { setMobileMenuOpen(false); if (activeView !== 'home') { setActiveView('home'); pushUrl('/coplay'); } }}
         >
           <div className="coplay-logo-text">
             CO<span>PLAY</span>
@@ -1059,6 +1093,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
                   className={`coplay-nav-link ${isActive ? 'active' : ''}`}
                   onClick={() => {
                     setActiveCategory(cId);
+                    if (activeView !== 'home') pushUrl('/coplay');
                     setActiveView('home');
                     setMobileMenuOpen(false);
                   }}
@@ -1079,14 +1114,14 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           <div className="coplay-sgi">
             <button
               className={`coplay-nav-link ${activeView === 'friends' ? 'active' : ''}`}
-              onClick={() => { setActiveView('friends'); setMobileMenuOpen(false); }}
+              onClick={() => { setMobileMenuOpen(false); if (activeView !== 'friends') { setActiveView('friends'); pushUrl('/coplay?view=friends'); } }}
             >
               <span>Friends</span>
               <em>{friends.length}</em>
             </button>
             <button
               className={`coplay-nav-link ${activeView === 'profile' ? 'active' : ''}`}
-              onClick={() => { setMobileMenuOpen(false); if (isAuthenticated && !user?.isGuest) setShowProfileModal(true); else setShowAuthModal(true); }}
+              onClick={() => { setMobileMenuOpen(false); if (isAuthenticated && !user?.isGuest) openProfileModal(); else openAuthModal(); }}
             >
               <span>Profile</span>
             </button>
@@ -1098,8 +1133,8 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           className="coplay-sidebar-user coplay-profile-house"
           role="button" tabIndex={0} aria-label="Open your member card"
           onClick={() => {
-            if (isAuthenticated && !user?.isGuest) setShowProfileModal(true);
-            else setShowAuthModal(true);
+            if (isAuthenticated && !user?.isGuest) openProfileModal();
+            else openAuthModal();
           }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.click(); }}
         >
@@ -1116,9 +1151,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
               onClick={async (e) => {
                 e.stopPropagation();
                 if (logout) await logout();
-                localStorage.removeItem('cogether_access_token');
-                localStorage.removeItem('cogether_refresh_token');
-                window.location.href = '/login';
+                showToast('Signed out');
               }}
             >Sign Out</button>
           )}
@@ -1152,7 +1185,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             <button 
               type="button" 
               className="coplay-service-tab active"
-              onClick={() => setActiveView('home')}
+              onClick={() => { if (activeView !== 'home') { setActiveView('home'); pushUrl('/coplay'); } }}
             >
               CO-PLAY
             </button>
@@ -1196,7 +1229,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
             <button
               type="button"
               className="btn-coplay-ghost"
-              onClick={() => setShowAuthModal(true)}
+              onClick={() => openAuthModal()}
             >
               <LogIn size={15} />
               <span>Log In</span>
@@ -1246,8 +1279,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
               setSelectedGameId(g.id);
               setArenaPlayMode(PlayMode.TOGETHER);
               setActiveView('play');
-              window.history.replaceState(window.history.state, document.title,
-                buildCoPlayRoomUrl(code, g.id, PlayMode.TOGETHER));
+              pushUrl(buildCoPlayRoomUrl(code, g.id, PlayMode.TOGETHER));
             }}
           />
         )}
@@ -1259,12 +1291,9 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           <GamePlayer
             game={activeGame}
             onClose={() => {
-              setActiveView('home');
-              // Leaving the room: drop the /room/<code> URL so refresh
-              // does not silently rejoin.
-              if (window.location.pathname.startsWith('/room/')) {
-                window.history.replaceState({}, document.title, '/coplay');
-              }
+              // Back to the detail/shelf entry below the room in the
+              // stack; direct room deep-link falls back to its detail.
+              goBackOr(`/coplay?view=detail&game=${encodeURIComponent(activeGame.id)}`);
             }}
             initialMode={arenaPlayMode === PlayMode.SOLO ? 'SINGLE_PLAYER' : 'CHALLENGE'}
             initialPlayMode={arenaPlayMode}
@@ -1284,7 +1313,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
               type="button"
               className="coplay-friends-back"
               data-testid="friends-back"
-              onClick={() => { setActiveView('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              onClick={() => { goBackOr('/coplay'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             >
               ← All games
             </button>
@@ -1393,13 +1422,13 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
 
       {/* Modals */}
       {showAuthModal && (
-        <AuthModal 
-          onClose={() => setShowAuthModal(false)} 
-          onLoginSuccess={() => setShowAuthModal(false)} 
+        <AuthModal
+          onClose={() => closeOverlay('coplay-auth', () => setShowAuthModal(false))}
+          onLoginSuccess={() => closeOverlay('coplay-auth', () => setShowAuthModal(false))}
         />
       )}
       {showProfileModal && (
-        <ProfileModal onClose={() => setShowProfileModal(false)} />
+        <ProfileModal onClose={() => closeOverlay('coplay-profile', () => setShowProfileModal(false))} />
       )}
       {leaderboardGame && (
         <LeaderboardModal 

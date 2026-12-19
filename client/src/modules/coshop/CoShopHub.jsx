@@ -749,7 +749,6 @@ export default function CoShopHub({
                     type="button"
                     onClick={async () => {
                       if (logout) await logout();
-                      window.location.href = '/login';
                     }}
                     style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#f87171', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
                   >
@@ -763,7 +762,7 @@ export default function CoShopHub({
                     onClick={() => {
                       setShowUserDropdown(false);
                       if (onOpenAuth) onOpenAuth('signin');
-                      else window.location.href = '/login';
+                      else { window.history.pushState({coGetherIndex:(window.history.state?.coGetherIndex||0)+1},'', '/login'); window.dispatchEvent(new PopStateEvent('popstate',{state:window.history.state})); }
                     }}
                     style={{ background: '#10b981', border: 'none', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                   >
@@ -774,7 +773,7 @@ export default function CoShopHub({
                     onClick={() => {
                       setShowUserDropdown(false);
                       if (onOpenAuth) onOpenAuth('signup');
-                      else window.location.href = '/signup';
+                      else { window.history.pushState({coGetherIndex:(window.history.state?.coGetherIndex||0)+1},'', '/signup'); window.dispatchEvent(new PopStateEvent('popstate',{state:window.history.state})); }
                     }}
                     style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', color: '#ffffff', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                   >

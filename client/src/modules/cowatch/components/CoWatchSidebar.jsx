@@ -247,7 +247,6 @@ export default function CoWatchSidebar({
             onClick={async (e) => {
               e.stopPropagation();
               if (logout) await logout();
-              window.location.href = '/login';
             }}
           >
             <LogOut size={15} />
@@ -260,7 +259,8 @@ export default function CoWatchSidebar({
             style={{ color: '#10b981', marginLeft: '4px' }}
             onClick={(e) => {
               e.stopPropagation();
-              window.location.href = '/login';
+              window.history.pushState({ coGetherIndex: (window.history.state?.coGetherIndex || 0) + 1 }, '', '/login');
+              window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
             }}
           >
             <KeyRound size={15} />

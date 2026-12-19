@@ -12,7 +12,13 @@ import {
   pushRoute,
   replaceRoute,
   navigateBackSafe,
-  subscribeToRoute
+  subscribeToRoute,
+  pushUrl,
+  replaceUrl,
+  goBackOr,
+  pushOverlay,
+  closeOverlay,
+  canGoBackInternal
 } from './core/navigationHistory.js';
 
 // Route/modal-level code splitting: division hubs (three.js, MediaPipe,
@@ -116,8 +122,8 @@ function MainApp() {
     }
   }, [currentPath]);
 
-  const handleNavigate = (path) => {
-    window.history.pushState({}, '', path);
+  const handleNavigate = (path, { replace = false } = {}) => {
+    if (replace) replaceUrl(path); else pushUrl(path);
     const cleanPath = path.split('?')[0];
     setCurrentPath(cleanPath);
     analytics.trackPageView(cleanPath);
@@ -180,16 +186,20 @@ function MainApp() {
         setActiveRoom(null);
       }
 
-      if (window.location.pathname === '/dashboard') setShowProfile(true);
-      if (route.auth === 'login' || route.auth === 'signup') {
+      // Sync overlays with the stack entry we landed on: browser Back
+      // from /login, profile, pricing or friends closes them in place
+      // instead of leaving them floating over the previous page.
+      const overlay = window.history.state?.overlay || null;
+      const path = window.location.pathname;
+      if (path === '/login' || path === '/signup') {
+        setAuthModalMode(path === '/signup' ? 'signup' : 'signin');
         setShowAuth(true);
-      } else if (route.auth === 'profile') {
-        setShowProfile(true);
+      } else if (overlay !== 'auth') {
+        setShowAuth(false);
       }
-
-      if (route.pricing) {
-        setShowPricing(true);
-      }
+      setShowProfile(path === '/dashboard' || overlay === 'profile' || route.auth === 'profile');
+      setShowPricing(Boolean(route.pricing) || overlay === 'pricing');
+      setIsSocialModalOpen(overlay === 'friends');
     };
 
     const initialRoute = parseCurrentRoute();
@@ -204,7 +214,7 @@ function MainApp() {
       window.removeEventListener('popstate', handleLocationChange);
       unsubscribe();
     };
-  }, [profile, restoreSession]);
+  }, [profile, restoreSession, setIsSocialModalOpen]);
 
   const handleStartRoom = (roomId, username, mode) => {
     const canonicalName = username || profile?.displayName || profile?.username || 'Member';
@@ -283,7 +293,7 @@ function MainApp() {
           }}
           onCancel={() => {
             setActiveInviteToken(null);
-            window.history.pushState({}, document.title, '/');
+            goBackOr('/');
           }}
         />
       );
@@ -296,7 +306,7 @@ function MainApp() {
           <CoShopHub
             onBackToHome={handleLeaveRoom}
             onSelectService={handleSelectCogetherService}
-            onOpenProfile={() => setShowProfile(true)}
+            onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
             onOpenAuth={(mode = 'signup') => {
               setAuthModalMode(mode);
               setShowAuth(true);
@@ -313,7 +323,7 @@ function MainApp() {
           <CoWatchCinemaHub
             onBackToHome={handleLeaveRoom}
             onSelectService={handleSelectCogetherService}
-            onOpenProfile={() => setShowProfile(true)}
+            onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
             onOpenAuth={(mode = 'signup') => {
               setAuthModalMode(mode);
               setShowAuth(true);
@@ -330,7 +340,7 @@ function MainApp() {
           <CoPlayGamesHub
             onBackToHome={handleLeaveRoom}
             onSelectService={handleSelectCogetherService}
-            onOpenProfile={() => setShowProfile(true)}
+            onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
             onOpenAuth={(mode = 'signup') => {
               setAuthModalMode(mode);
               setShowAuth(true);
@@ -371,7 +381,7 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
           onOpenAuth={(mode = 'signup') => {
             setAuthModalMode(mode);
             setShowAuth(true);
@@ -390,7 +400,7 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
           onOpenAuth={(mode = 'signup') => {
             setAuthModalMode(mode);
             setShowAuth(true);
@@ -409,7 +419,7 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
           onOpenAuth={(mode = 'signup') => {
             setAuthModalMode(mode);
             setShowAuth(true);
@@ -428,7 +438,7 @@ function MainApp() {
             setActiveTab('home');
           }}
           onSelectService={handleSelectCogetherService}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
           onOpenAuth={(mode = 'signup') => {
             setAuthModalMode(mode);
             setShowAuth(true);
@@ -466,12 +476,12 @@ function MainApp() {
             setShowAuth(true);
             handleNavigate('/signup');
           }}
-          onOpenProfile={() => setShowProfile(true)}
-          onOpenSocial={() => setIsSocialModalOpen(true)}
-          onOpenDashboard={() => setShowProfile(true)}
+          onOpenProfile={() => { pushOverlay('profile'); setShowProfile(true); }}
+          onOpenSocial={() => { pushOverlay('friends'); setIsSocialModalOpen(true); }}
+          onOpenDashboard={() => { pushOverlay('profile'); setShowProfile(true); }}
           onLogout={async () => {
             await logout?.();
-            handleNavigate('/');
+            handleNavigate('/', { replace: true });
           }}
           unreadCount={unreadSummary?.totalUnread || 0}
           isScrolled={scrollProgress > 0.3}
@@ -484,10 +494,10 @@ function MainApp() {
           onStartGames={() => handleSelectCogetherService('coplay')}
           onStartMergedCam={(r, u) => handleStartRoom(r, u, 'merged')}
           onOpenPricing={() => {
+            pushOverlay('pricing');
             setShowPricing(true);
-            pushRoute({ tab: activeTab, pricing: true });
           }}
-          onOpenSocial={() => setIsSocialModalOpen(true)}
+          onOpenSocial={() => { pushOverlay('friends'); setIsSocialModalOpen(true); }}
           unreadCount={unreadSummary?.totalUnread || 0}
           onOpenGamesHub={() => handleSelectCogetherService('coplay')}
           onNavigate={handleNavigate}
@@ -517,18 +527,25 @@ function MainApp() {
         <AuthModal
           initialMode={authModalMode}
           onClose={() => {
-            if (!isGuestExpired) setShowAuth(false);
-            if (currentPath === '/login' || currentPath === '/signup') {
-              handleNavigate('/');
+            if (isGuestExpired) return;
+            if (window.location.pathname === '/login' || window.location.pathname === '/signup') {
+              // Back to wherever the user opened login from; direct
+              // /login entry falls back home via replace (no new entry).
+              setShowAuth(false);
+              goBackOr('/');
+            } else {
+              closeOverlay('auth', () => setShowAuth(false));
             }
           }}
           onLoginSuccess={() => {
-            setShowAuth(false);
             restoreSession();
-            if (currentPath === '/login' || currentPath === '/signup') {
-              handleNavigate('/coplay'); setActiveTab('gamesHub');
-            } else if (activeTab === 'home' && !activeRoom && !activeInviteToken) {
-              setActiveTab('gamesHub');
+            if (window.location.pathname === '/login' || window.location.pathname === '/signup') {
+              // Replace the login entry so browser Back never returns
+              // to the login page after signing in.
+              setShowAuth(false);
+              handleNavigate('/coplay', { replace: true }); setActiveTab('gamesHub');
+            } else {
+              closeOverlay('auth', () => setShowAuth(false));
             }
           }}
           onSelectService={handleSelectCogetherService}
@@ -538,7 +555,7 @@ function MainApp() {
 
       {showProfile && (
         <Suspense fallback={null}>
-          <ProfileModal onClose={() => setShowProfile(false)} />
+          <ProfileModal onClose={() => closeOverlay('profile', () => setShowProfile(false))} />
         </Suspense>
       )}
 
@@ -651,7 +668,7 @@ function MainApp() {
       {showPricing && (
         <Suspense fallback={null}>
           <PricingModal
-            onClose={() => setShowPricing(false)}
+            onClose={() => closeOverlay('pricing', () => setShowPricing(false))}
             onSuccess={() => restoreSession()}
           />
         </Suspense>
@@ -674,10 +691,10 @@ function MainApp() {
       {isSocialModalOpen && (
         <Suspense fallback={null}>
         <FriendsModal
-          onClose={() => setIsSocialModalOpen(false)}
+          onClose={() => closeOverlay('friends', () => setIsSocialModalOpen(false))}
           onLaunchGameDuel={() => {
             setActiveTab('gamesHub');
-            setIsSocialModalOpen(false);
+            closeOverlay('friends', () => setIsSocialModalOpen(false));
           }}
         />
         </Suspense>

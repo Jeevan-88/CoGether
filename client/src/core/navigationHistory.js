@@ -10,12 +10,72 @@
  */
 
 const LISTENERS = new Set();
+// Index of the current entry *within this document's* in-app stack.
+// It lives in history.state (not sessionStorage): a fresh document /
+// deep link / login redirect starts at 0, so Back fallbacks never
+// consume a stale index from an earlier page load and dump the user
+// on the homepage or login screen.
 let currentIndex = 0;
+let closingOverlay = null;
+if (typeof window !== 'undefined') {
+  const st = window.history.state;
+  if (st && typeof st.coGetherIndex === 'number') {
+    currentIndex = st.coGetherIndex;
+  } else {
+    try {
+      window.history.replaceState({ ...(st || {}), coGetherIndex: 0 }, document.title, window.location.pathname + window.location.search + window.location.hash);
+    } catch (e) {}
+  }
+}
+function stampIndex() {
+  try { sessionStorage.setItem('cogether_nav_index', String(currentIndex)); } catch (e) {}
+}
+export function currentNavIndex() { return currentIndex; }
+export function canGoBackInternal() { return currentIndex > 0; }
 
-try {
-  const savedIndex = parseInt(sessionStorage.getItem('cogether_nav_index') || '0', 10);
-  currentIndex = isNaN(savedIndex) ? 0 : savedIndex;
-} catch (e) {}
+/** Push a raw URL as a new in-app stack entry. */
+export function pushUrl(url, extraState = {}) {
+  if (typeof window === 'undefined') return;
+  if (url === window.location.pathname + window.location.search) return;
+  currentIndex += 1; stampIndex();
+  window.history.pushState({ ...extraState, coGetherIndex: currentIndex }, document.title, url);
+  notifyListeners(parseCurrentRoute());
+}
+/** Replace current entry (auth success, deep-link fallback) — no new stack entry. */
+export function replaceUrl(url, extraState = {}) {
+  if (typeof window === 'undefined') return;
+  window.history.replaceState({ ...extraState, coGetherIndex: currentIndex }, document.title, url);
+  notifyListeners(parseCurrentRoute());
+}
+/**
+ * In-app Back: pop the real stack when there is a previous in-app page;
+ * otherwise (direct deep link) replace with the hierarchical parent so
+ * the user stays in the app instead of leaving / landing on home+login.
+ */
+export function goBackOr(fallbackUrl) {
+  if (typeof window === 'undefined') return;
+  if (currentIndex > 0) { window.history.back(); return; }
+  replaceUrl(fallbackUrl);
+  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+}
+/** Modals/overlays get their own stack entry (same URL) so browser Back closes them in place. */
+export function pushOverlay(name) {
+  if (typeof window === 'undefined') return;
+  if (window.history.state?.overlay === name) return;
+  currentIndex += 1; stampIndex();
+  window.history.pushState(
+    { ...(window.history.state || {}), overlay: name, coGetherIndex: currentIndex },
+    document.title, window.location.pathname + window.location.search);
+}
+export function closeOverlay(name, closeFn) {
+  if (typeof window !== 'undefined' && window.history.state?.overlay === name) {
+    if (closingOverlay === name) return; // onLoginSuccess+onClose double-call guard
+    closingOverlay = name;
+    window.history.back(); // popstate handler closes it, staying on the same page
+    return;
+  }
+  closeFn?.();
+}
 
 /**
  * Maps tab names to canonical URL modes
@@ -178,11 +238,7 @@ export function pushRoute(nextRoute) {
 
   if (newUrl === currentUrl) return;
 
-  currentIndex += 1;
-  try {
-    sessionStorage.setItem('cogether_nav_index', String(currentIndex));
-  } catch (e) {}
-
+  currentIndex += 1; stampIndex();
   window.history.pushState(
     { ...nextRoute, coGetherIndex: currentIndex },
     document.title,
@@ -218,11 +274,7 @@ export function navigateBackSafe(fallbackParentRoute = null) {
   if (typeof window === 'undefined') return;
 
   if (currentIndex > 0) {
-    currentIndex = Math.max(0, currentIndex - 1);
-    try {
-      sessionStorage.setItem('cogether_nav_index', String(currentIndex));
-    } catch (e) {}
-    window.history.back();
+    window.history.back(); // popstate syncs currentIndex from state
     return;
   }
 
@@ -275,13 +327,11 @@ function notifyListeners(route) {
 // Global popstate listener for browser Back and Forward buttons
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', (e) => {
+    closingOverlay = null;
     if (e.state && typeof e.state.coGetherIndex === 'number') {
-      currentIndex = e.state.coGetherIndex;
-      try {
-        sessionStorage.setItem('cogether_nav_index', String(currentIndex));
-      } catch (err) {}
+      currentIndex = e.state.coGetherIndex; stampIndex();
     } else {
-      currentIndex = Math.max(0, currentIndex - 1);
+      currentIndex = 0; stampIndex();
     }
 
     const route = parseCurrentRoute();
