@@ -1,5 +1,5 @@
 import { MOVIE_CATALOG } from './movieCatalog.js';
-import { resolvePlayback, matchesSearch, normalizeTitle } from './cowatchPlayback.js';
+import { resolvePlayback, matchesSearch, normalizeTitle, verifiedTrailerUrl } from './cowatchPlayback.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useSocial } from '../../core/SocialContext.jsx';
@@ -19,6 +19,7 @@ import { PLATFORM_CATALOGS } from './cowatchPlatformData.js';
 import ContentDetailsModal from './components/ContentDetailsModal.jsx';
 import WatchTogetherSetupModal from './components/WatchTogetherSetupModal.jsx';
 import CinematicCameraOverlay from './components/CinematicCameraOverlay.jsx';
+import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
 
 // ── SVG LOGOS FROM EXACT TEMPLATE ──
 const L = {
@@ -64,7 +65,7 @@ const renderLogo = (k, size = 18) => {
   );
 };
 
-// ── HERO DATA (Verified Crisp Original Posters & Chromium-Verified Playable Streams) ──
+// ── HERO DATA (rights-gated: only verified embeds / public-domain play in-room) ──
 const H = [
   {
     t: 'Attack on Titan Part 1: Guren no Yumiya',
@@ -76,8 +77,9 @@ const H = [
     y: 30,
     poster: '/assets/cinema/aot_hero.jpg',
     platform: 'youtube',
-    tag: 'Featured Anime Stream',
-    synopsis: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth. Watch the complete feature-length anime movie directly.'
+    tag: 'Licensed · No Free Source Yet',
+    gated: true,
+    synopsis: 'Licensed title — no verified free in-room source yet. Watch together with your own provider account, the CoGether Extension, or screen share.'
   },
   {
     t: 'Tears of Steel — 4K Sci-Fi Open Film',
@@ -102,9 +104,10 @@ const H = [
     bg: '#1a0b12',
     x: 75,
     y: 25,
-    poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
+    poster: 'https://upload.wikimedia.org/wikipedia/en/5/5d/AKIRA_%281988_poster%29.jpg',
     platform: 'youtube',
-    tag: 'Legendary Masterpiece',
+    gated: true,
+    tag: 'Licensed · No Free Source Yet',
     synopsis: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.'
   },
   {
@@ -123,13 +126,13 @@ const H = [
   }
 ];
 
-// ── FOCUS CAROUSEL DATA (Verified Original Posters — High-Res & Crisp) ──
+// ── FOCUS CAROUSEL DATA (gated titles are metadata-only, no playable source) ──
 const T = [
   { t: 'Attack on Titan Part 1: Guren no Yumiya', y: '2014 · 1h 59m', r: '9.1', p: 'youtube', a: '#8a1e2b', b: '#2a1518', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg', desc: 'When the Colossal Titan breaches Wall Maria, Eren Yeager pledges to join the Scout Regiment to exterminate every Titan on Earth.' },
-  { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', y: '2013 · 2h 10m', r: '8.7', p: 'youtube', free: true, language: 'Hindi', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', a: '#c97d28', b: '#2f1b40', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Biographical sports drama starring Farhan Akhtar — watch full Hindi movie free inside CoWatch.' },
-  { t: 'Aditya 369 (4K Telugu Full Movie)', y: '1991 · 2h 17m', r: '8.8', p: 'youtube', free: true, language: 'Telugu', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', a: '#3d6fa0', b: '#1e2540', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Iconic Telugu time-travel sci-fi classic restored in 4K.' },
-  { t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'youtube', a: '#c5222f', b: '#2d1630', poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg', desc: 'A secret military project endangers Neo-Tokyo when a biker gang member acquires uncontrollable telekinetic powers.' },
-  { t: 'Your Name.', y: '2016 · 1h 47m', r: '8.9', p: 'crunchyroll', trailerYtId: 'xU47nhruN-Q', a: '#e0536c', b: '#2f1525', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png', desc: 'Two strangers find themselves linked across time and distance. Watch official trailer or launch Crunchyroll Watch Together.' },
+  { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', y: '2013 · 2h 10m', r: '8.7', p: 'youtube', free: false, gated: true, language: 'Hindi', a: '#c97d28', b: '#2f1b40', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+  { t: 'Aditya 369 (4K Telugu Full Movie)', y: '1991 · 2h 17m', r: '8.8', p: 'youtube', free: false, gated: true, language: 'Telugu', a: '#3d6fa0', b: '#1e2540', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+  { gated: true, t: 'Akira', y: '1988 · 2h 04m', r: '8.8', p: 'youtube', a: '#c5222f', b: '#2d1630', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+  { gated: true, t: 'Your Name.', y: '2016 · 1h 47m', r: '8.9', p: 'crunchyroll', a: '#e0536c', b: '#2f1525', poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
   { t: 'House on Haunted Hill', y: '1959 · 1h 15m', r: '8.1', p: 'tubi', free: true, stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', a: '#8d8a92', b: '#5a1228', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests if they can survive an entire night locked in a haunted mansion.' },
   { t: 'His Girl Friday', y: '1940 · 1h 32m', r: '8.5', p: 'tubi', free: true, stream: 'https://archive.org/download/his_girl_friday/his_girl_friday.mp4', a: '#9a2a45', b: '#4a4a50', poster: '/assets/posters/his_girl_friday.jpg', desc: 'Howard Hawks classic comedy starring Cary Grant and Rosalind Russell.' },
   { t: 'Night of the Living Dead', y: '1968 · 1h 35m', r: '8.2', p: 'tubi', free: true, stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', a: '#6b1530', b: '#241a20', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: 'George A. Romero classic public-domain zombie horror milestone.' }
@@ -140,13 +143,13 @@ const C = {
   Movies: {
     plats: ['tubi', 'youtube', 'netflix', 'primevideo', 'hbomax', 'appletv', 'hulu', 'paramountplus'],
     items: [
-      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Full-length Hindi biographical sports drama — instant free browser playback.' },
-      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', stream: 'https://www.youtube.com/watch?v=tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg', desc: 'Ajay Devgan & Urmila Matondkar Hindi action drama playable in-room.' },
-      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Iconic Telugu time-machine sci-fi classic restored in 4K.' },
-      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'yiiGeMjCY7c', stream: 'https://www.youtube.com/watch?v=yiiGeMjCY7c', poster: 'https://i.ytimg.com/vi/yiiGeMjCY7c/maxresdefault.jpg', desc: 'Doppelganger action thriller dubbed in Hindi.' },
-      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: true, language: 'English', subCategory: 'Horror', ytId: '1f1GHxjXLRE', stream: 'https://www.youtube.com/watch?v=1f1GHxjXLRE', poster: 'https://i.ytimg.com/vi/1f1GHxjXLRE/maxresdefault.jpg', desc: 'Full Hollywood creature horror feature free in English.' },
-      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: true, language: 'English', subCategory: 'Horror', ytId: 'ygIrpMLgfbw', stream: 'https://www.youtube.com/watch?v=ygIrpMLgfbw', poster: 'https://i.ytimg.com/vi/ygIrpMLgfbw/maxresdefault.jpg', desc: 'Full English supernatural horror feature.' },
-      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: true, language: 'English', subCategory: 'Thriller', ytId: 'sbVI-ytF9pA', stream: 'https://www.youtube.com/watch?v=sbVI-ytF9pA', poster: 'https://i.ytimg.com/vi/sbVI-ytF9pA/maxresdefault.jpg', desc: 'Full-length screenlife psychological thriller feature.' },
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: false, gated: true, language: 'Telugu', subCategory: 'Telugu Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: false, gated: true, language: 'English', subCategory: 'Horror', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: false, gated: true, language: 'English', subCategory: 'Horror', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: false, gated: true, language: 'English', subCategory: 'Thriller', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
       { t: 'Night of the Living Dead', p: 'tubi', y: '1968 · 1h 35m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: "Strangers barricade themselves in a rural farmhouse in George A. Romero's groundbreaking horror landmark." },
       { t: 'House on Haunted Hill', p: 'tubi', y: '1959 · 1h 15m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'An eccentric millionaire offers $10,000 to five guests to survive a night inside his haunted mansion.' },
       { t: 'The General', p: 'tubi', y: '1927 · 1h 19m', r: '8.2', free: true, language: 'English', subCategory: 'Action', stream: 'https://archive.org/download/TheGeneral/The_General_512kb.mp4', poster: '/assets/posters/the_general.png', desc: 'Buster Keaton classic action-comedy train chase across enemy lines.' },
@@ -156,26 +159,26 @@ const C = {
       { t: 'Detour', p: 'tubi', y: '1945 · 1h 07m', r: '8.2', free: true, language: 'English', subCategory: 'Thriller', stream: 'https://archive.org/download/Detour_66/DetourPresentedByMoviePowder.mp4', poster: '/assets/posters/detour.jpg', desc: 'Quintessential film noir thriller on a desert highway.' },
       { t: 'Love Island', p: 'tubi', y: '1950 · 1h 06m', r: '8.0', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/love_island/love_island.mp4', poster: '/assets/posters/love_island.jpg', desc: 'Adventure romance featuring Eva Gabor on a secluded island.' },
       { t: 'Go for Broke!', p: 'tubi', y: '1951 · 1h 32m', r: '8.2', free: true, language: 'English', subCategory: 'Drama', stream: 'https://archive.org/download/go_for_broke_ACM/Go_for_Broke.mp4', poster: 'https://archive.org/services/img/go_for_broke_ACM', desc: 'True WWII heroism of the 442nd Regimental Combat Team.' },
-      { t: 'Interstellar', p: 'primevideo', y: '2014 · 2h 49m', r: '8.7', language: 'English', subCategory: 'Sci-Fi', trailerYtId: 'zSWdZVtXT7E', poster: '/assets/cinema/poster_interstellar.png', desc: 'Watch official 4K trailer in CoWatch or sync Prime Video together.' },
-      { t: 'Dune: Part Two', p: 'hbomax', y: '2024 · 2h 46m', r: '8.6', language: 'English', subCategory: 'Sci-Fi', trailerYtId: 'n9xhJrPXop4', poster: '/assets/cinema/poster_dune.png', desc: 'Paul Atreides unites with Chani and the Fremen. Watch official trailer or host HBO Max party.' },
-      { t: 'The Dark Knight', p: 'hbomax', y: '2008 · 2h 32m', r: '9.0', language: 'English', subCategory: 'Action', trailerYtId: 'EXeTwQWrcwY', poster: '/assets/cinema/poster_darkknight.png', desc: 'Batman faces the chaotic Joker in Gotham City.' },
-      { t: 'Spider-Man: Across the Spider-Verse', p: 'netflix', y: '2023 · 2h 20m', r: '8.7', language: 'English', subCategory: 'Action', trailerYtId: 'cqGjhVJWtEg', poster: '/assets/cinema/poster_spiderman.png', desc: 'Miles Morales leaps through the Multiverse. Preview official trailer or launch Netflix sync.' },
-      { t: 'Deadpool & Wolverine', p: 'hulu', y: '2024 · 2h 08m', r: '8.1', language: 'English', subCategory: 'Comedy', trailerYtId: '73_1biulkYk', poster: '/assets/cinema/poster_deadpool.png', desc: 'Marvel buddy action comedy — official trailer preview & Hulu/Disney+ party setup.' },
+      { gated: true, t: 'Interstellar', p: 'primevideo', y: '2014 · 2h 49m', r: '8.7', language: 'English', subCategory: 'Sci-Fi', poster: '/assets/cinema/poster_interstellar.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { gated: true, t: 'Dune: Part Two', p: 'hbomax', y: '2024 · 2h 46m', r: '8.6', language: 'English', subCategory: 'Sci-Fi', poster: '/assets/cinema/poster_dune.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { gated: true, t: 'The Dark Knight', p: 'hbomax', y: '2008 · 2h 32m', r: '9.0', language: 'English', subCategory: 'Action', poster: '/assets/cinema/poster_darkknight.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { gated: true, t: 'Spider-Man: Across the Spider-Verse', p: 'netflix', y: '2023 · 2h 20m', r: '8.7', language: 'English', subCategory: 'Action', poster: '/assets/cinema/poster_spiderman.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { gated: true, t: 'Deadpool & Wolverine', p: 'hulu', y: '2024 · 2h 08m', r: '8.1', language: 'English', subCategory: 'Comedy', poster: '/assets/cinema/poster_deadpool.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
       { t: 'Inside Out 2', p: 'appletv', y: '2024 · 1h 36m', r: '8.3', language: 'English', subCategory: 'Comedy', poster: '/assets/cinema/poster_insideout.png', desc: 'New emotions arrive in Riley headquarters.' }
     ]
   },
   'Free Movies': {
     plats: ['tubi', 'youtube'],
     items: [
-      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', stream: 'https://www.youtube.com/watch?v=DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', desc: 'Full-length Hindi biographical sports drama.' },
-      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', stream: 'https://www.youtube.com/watch?v=tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg', desc: 'Full Hindi action drama starring Ajay Devgan.' },
-      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg', desc: 'Telugu time-travel sci-fi classic in crisp 4K.' },
-      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'yiiGeMjCY7c', stream: 'https://www.youtube.com/watch?v=yiiGeMjCY7c', poster: 'https://i.ytimg.com/vi/yiiGeMjCY7c/maxresdefault.jpg', desc: 'Full Hindi dubbed doppelganger action film.' },
-      { t: 'Bhairavakona Action Feature (Telugu)', p: 'youtube', y: 'Telugu · 2h 12m', r: '8.1', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'A7jiNYxkB7c', stream: 'https://www.youtube.com/watch?v=A7jiNYxkB7c', poster: 'https://i.ytimg.com/vi/A7jiNYxkB7c/maxresdefault.jpg', desc: 'Telugu supernatural mystery thriller.' },
-      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: true, language: 'English', subCategory: 'Horror', ytId: '1f1GHxjXLRE', stream: 'https://www.youtube.com/watch?v=1f1GHxjXLRE', poster: 'https://i.ytimg.com/vi/1f1GHxjXLRE/maxresdefault.jpg', desc: 'Full English horror sci-fi feature film.' },
-      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: true, language: 'English', subCategory: 'Horror', ytId: 'ygIrpMLgfbw', stream: 'https://www.youtube.com/watch?v=ygIrpMLgfbw', poster: 'https://i.ytimg.com/vi/ygIrpMLgfbw/maxresdefault.jpg', desc: 'Full-length English supernatural horror movie.' },
-      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: true, language: 'English', subCategory: 'Thriller', ytId: 'sbVI-ytF9pA', stream: 'https://www.youtube.com/watch?v=sbVI-ytF9pA', poster: 'https://i.ytimg.com/vi/sbVI-ytF9pA/maxresdefault.jpg', desc: 'Full-length English psychological thriller movie.' },
-      { t: 'Built to Kill (Full Action Thriller Movie)', p: 'youtube', y: '1h 22m · English', r: '7.8', free: true, language: 'English', subCategory: 'Action', ytId: '59peorw0xfI', stream: 'https://www.youtube.com/watch?v=59peorw0xfI', poster: 'https://i.ytimg.com/vi/59peorw0xfI/maxresdefault.jpg', desc: 'Full-length English suspense thriller.' },
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · 2h 10m', r: '8.7', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · 2h 10m', r: '8.0', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: '1991 · 2h 17m', r: '8.8', free: false, gated: true, language: 'Telugu', subCategory: 'Telugu Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Amigos (Full Hindi Dubbed Action Movie)', p: 'youtube', y: '2023 · 1h 35m', r: '8.0', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Bhairavakona Action Feature (Telugu)', p: 'youtube', y: 'Telugu · 2h 12m', r: '8.1', free: false, gated: true, language: 'Telugu', subCategory: 'Telugu Cinema', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Unearthed (Full Hollywood Horror Movie)', p: 'youtube', y: '2007 · 1h 41m', r: '7.9', free: false, gated: true, language: 'English', subCategory: 'Horror', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'The Haunting (Full Hollywood Horror Movie)', p: 'youtube', y: 'Full HD · 1h 33m', r: '8.0', free: false, gated: true, language: 'English', subCategory: 'Horror', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: '9 Windows (Full Psychological Thriller)', p: 'youtube', y: '1h 29m · English', r: '8.1', free: false, gated: true, language: 'English', subCategory: 'Thriller', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { t: 'Built to Kill (Full Action Thriller Movie)', p: 'youtube', y: '1h 22m · English', r: '7.8', free: false, gated: true, language: 'English', subCategory: 'Action', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
       { t: 'Night of the Living Dead', p: 'tubi', y: '1968 · 1h 35m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/night_of_the_living_dead_ipod/night_of_the_living_dead.mp4', poster: '/assets/posters/night_of_the_living_dead.jpg', desc: 'George A. Romero iconic 1968 horror classic.' },
       { t: 'House on Haunted Hill', p: 'tubi', y: '1959 · 1h 15m', r: '8.2', free: true, language: 'English', subCategory: 'Horror', stream: 'https://archive.org/download/The_House_On_Haunted_Hill/The_House_On_Haunted_Hill.mp4', poster: '/assets/posters/house_on_haunted_hill.jpg', desc: 'Vincent Price classic haunted mansion chiller.' },
       { t: 'The General', p: 'tubi', y: '1927 · 1h 19m', r: '8.2', free: true, language: 'English', subCategory: 'Action', stream: 'https://archive.org/download/TheGeneral/The_General_512kb.mp4', poster: '/assets/posters/the_general.png', desc: 'Buster Keaton silent comedy-action masterpiece.' },
@@ -195,8 +198,8 @@ const C = {
   Series: {
     plats: ['netflix', 'hbomax', 'appletv', 'hulu', 'primevideo', 'crunchyroll', 'paramountplus'],
     items: [
-      { t: 'Breaking Bad', p: 'netflix', y: '2008 · 60m ep', r: '9.2', genre: 'Thriller', language: 'English', trailerYtId: 'HhesaQXLuRY', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/501/1253519.jpg', desc: 'Walter White turns to a life of crime. Watch official series trailer or sync on Netflix.' },
-      { t: 'Stranger Things 4', p: 'netflix', y: '2022 · Sci-Fi', r: '8.7', genre: 'Sci-Fi', language: 'English', trailerYtId: 'b9EkMc79ZSU', poster: '/assets/cinema/poster_mystery.png', desc: 'Hawkins faces the upside down. Preview official trailer or sync Netflix.' },
+      { gated: true, t: 'Breaking Bad', p: 'netflix', y: '2008 · 60m ep', r: '9.2', genre: 'Thriller', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/501/1253519.jpg', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
+      { gated: true, t: 'Stranger Things 4', p: 'netflix', y: '2022 · Sci-Fi', r: '8.7', genre: 'Sci-Fi', language: 'English', poster: '/assets/cinema/poster_mystery.png', desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.' },
       { t: 'Game of Thrones', p: 'hbomax', y: '2011 · 60m ep', r: '8.9', genre: 'Drama', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/498/1245274.jpg' },
       { t: 'Shōgun', p: 'hulu', y: '2024 · Drama', r: '8.7', genre: 'Drama', language: 'English', poster: '/assets/cinema/shogun_hero.jpg' },
       { t: 'Firefly', p: 'hulu', y: '2002 · Sci-Fi', r: '9.0', genre: 'Sci-Fi', language: 'English', poster: 'https://static.tvmaze.com/uploads/images/original_untouched/1/2600.jpg' },
@@ -211,35 +214,38 @@ const C = {
       {
         t: 'Attack on Titan Part 1: Guren no Yumiya',
         p: 'youtube',
+        gated: true,
         y: '2014 · 1h 59m',
         r: '9.1',
-        free: true,
+        free: false,
         language: 'Japanese',
         subCategory: 'Official Anime',
         poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg',
-        desc: 'When the Colossal Titan shatters Wall Maria, Eren Yeager pledges to exterminate every Titan on Earth.'
+        desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
       },
       {
         t: 'Akira',
         p: 'youtube',
+        gated: true,
         y: '1988 · 2h 04m',
         r: '8.8',
-        free: true,
+        free: false,
         language: 'Japanese',
         subCategory: 'Official Anime',
-        poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
-        desc: 'A secret military project endangers Neo-Tokyo in Katsuhiro Otomo cyberpunk landmark.'
+        poster: 'https://upload.wikimedia.org/wikipedia/en/5/5d/AKIRA_%281988_poster%29.jpg',
+        desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
       },
       {
         t: 'Ramayana: The Legend of Prince Rama',
         p: 'youtube',
+        gated: true,
         y: '1992 · 2h 15m',
         r: '9.3',
-        free: true,
+        free: false,
         language: 'Hindi',
         subCategory: 'Official Anime',
-        poster: 'https://i.ytimg.com/vi/qv9z4rp375U/hqdefault.jpg',
-        desc: 'Prince Rama embarks on a sacred quest across ancient India in this Indo-Japanese anime epic.'
+        poster: null,
+        desc: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
       },
       {
         t: 'KonoSuba Season 1 Ep 1 (EN Sub)',
@@ -287,7 +293,6 @@ const C = {
         r: '8.9',
         language: 'Japanese',
         subCategory: 'Drama',
-        trailerYtId: 'xU47nhruN-Q',
         poster: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png',
         desc: 'Two strangers find themselves linked across time and space.'
       },
@@ -336,9 +341,9 @@ const C = {
   YouTube: {
     plats: ['youtube'],
     items: [
-      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · Hindi · 2h 10m', r: '8.7', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg' },
-      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · Hindi · 2h 10m', r: '8.0', free: true, language: 'Hindi', subCategory: 'Hindi Cinema', ytId: 'tgP7nN7fO-g', poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg' },
-      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: 'Aditya · Telugu · 2h 17m', r: '8.8', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'bklpgXjeWkQ', poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg' },
+      { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', y: '2013 · Hindi · 2h 10m', r: '8.7', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', poster: null },
+      { t: 'Bedardi (Full Hindi Action Movie)', p: 'youtube', y: '1993 · Hindi · 2h 10m', r: '8.0', free: false, gated: true, language: 'Hindi', subCategory: 'Hindi Cinema', poster: null },
+      { t: 'Aditya 369 — Full Length Telugu Movie (4K)', p: 'youtube', y: 'Aditya · Telugu · 2h 17m', r: '8.8', free: false, gated: true, language: 'Telugu', subCategory: 'Telugu Cinema', poster: null },
       { t: 'Amigos Features | Aditya Movies', p: 'youtube', y: 'Aditya Movies · Telugu', r: '8.0', free: true, language: 'Telugu', subCategory: 'Telugu Cinema', ytId: 'wBGpeINkeI8', poster: 'https://i.ytimg.com/vi/wBGpeINkeI8/maxresdefault.jpg' },
       { t: 'KonoSuba Season 1 Ep 1 (EN Sub)', p: 'youtube', y: 'Ani-One · Anime', r: '8.6', free: true, language: 'Japanese', subCategory: 'Official Anime', ytId: 'kSfgo_VS4U4', poster: 'https://i.ytimg.com/vi/kSfgo_VS4U4/maxresdefault.jpg' },
       { t: 'Tears of Steel — 4K Open Movie', p: 'youtube', y: '12m · Sci-Fi CC-BY', r: '8.4', free: true, language: 'English', subCategory: 'Free Movies', ytId: 'R6MlUcmOul8', poster: 'https://i.ytimg.com/vi/R6MlUcmOul8/maxresdefault.jpg' },
@@ -354,7 +359,7 @@ const C = {
     plats: ['youtube', 'twitch', 'nbc'],
     items: [
       { t: 'Synthwave Live 24/7 Stream', p: 'youtube', y: 'Live Chill', r: '9.5', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: '4xDzrJKXOOY', poster: 'https://i.ytimg.com/vi/4xDzrJKXOOY/maxresdefault.jpg' },
-      { t: 'Lofi Rain Night — Deep Focus', p: 'youtube', y: 'Lofi Girl · Focus', r: '9.7', free: true, language: 'English', subCategory: 'Music & Lo-Fi', ytId: 'nx32Ue0AAA0', poster: 'https://i.ytimg.com/vi/nx32Ue0AAA0/maxresdefault.jpg' },
+      { t: 'Lofi Rain Night — Deep Focus', p: 'youtube', y: 'Lofi Girl · Focus', r: '9.7', free: false, gated: true, language: 'English', subCategory: 'Music & Lo-Fi', poster: null },
       { t: '1 A.M Study Session — Ambient Radio', p: 'youtube', y: 'Ambient Mix', r: '9.6', free: true, language: 'English', subCategory: 'Live TV', ytId: 'lTRiuFIWV54', poster: 'https://i.ytimg.com/vi/lTRiuFIWV54/maxresdefault.jpg' }
     ]
   },
@@ -362,7 +367,7 @@ const C = {
     plats: ['youtube', 'dazn', 'twitch', 'nbc'],
     items: [
       { t: 'Red Bull Extreme Action & Motorsport', p: 'youtube', y: 'Red Bull Official', r: '9.0', free: true, language: 'English', subCategory: 'Sports', ytId: '4A4bQSm5BFY', poster: 'https://i.ytimg.com/vi/4A4bQSm5BFY/maxresdefault.jpg' },
-      { t: 'Bhaag Milkha Bhaag (Sports Biographical Feature)', p: 'youtube', y: '2h 10m · Hindi', r: '8.7', free: true, language: 'Hindi', subCategory: 'Sports', ytId: 'DoI_m5BmpuM', poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg' },
+      { t: 'Bhaag Milkha Bhaag (Sports Biographical Feature)', p: 'youtube', y: '2h 10m · Hindi', r: '8.7', free: false, gated: true, language: 'Hindi', subCategory: 'Sports', poster: null },
       { t: 'Haikyu!! Volleyball Championship Special', p: 'youtube', y: 'Ani-One · Anime Sports', r: '8.8', free: true, language: 'Japanese', subCategory: 'Sports', ytId: 'c-DZ_QlEjMs', poster: 'https://i.ytimg.com/vi/c-DZ_QlEjMs/maxresdefault.jpg' }
     ]
   }
@@ -404,7 +409,7 @@ function getPlatformOfficialUrl(platformKey, title) {
 }
 
 export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAuth }) {
-  const { user, profile, guestRemainingSeconds, entitlement } = useAuth();
+  const { user, profile, guestRemainingSeconds, entitlement, accessToken } = useAuth();
   const social = useSocial ? useSocial() : null;
   const friends = social?.friends || [];
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
@@ -661,16 +666,17 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     // canonical catalog URL. No source -> empty stage, never a wrong video.
     announcedSourceRef.current = null;
     const playback = resolvePlayback({ t: title, stream: defaultUrl, ytId });
-    if (playback.status === 'licensed') {
+    if (playback.playableInRoom && playback.streamUrl) {
+      playUrl(playback.streamUrl);
+    } else if (ytId || defaultUrl || playback.status === 'licensed' || playback.status === 'unavailable') {
+      // Default-deny: a gated/unverified source never plays here and is
+      // never silently replaced with another video. The room still
+      // opens for chat/camera/screen-share/provider sync. (A link the
+      // user pastes themselves goes through the paste-link input.)
       setChatMessages((prev) => [
         ...prev,
-        { id: Date.now(), sender: 'sys', text: `${title} is a licensed title with no free in-room source yet. Use your own provider account, screen share, or paste a link you have rights to share.`, isSys: true }
+        { id: Date.now(), sender: 'sys', text: `${title}: ${playback.label}. Use your own provider account, the CoGether Extension, screen share, or paste a link you have rights to share.`, isSys: true }
       ]);
-    } else if (playback.playableInRoom && playback.streamUrl) {
-      playUrl(playback.streamUrl);
-    } else if (ytId || defaultUrl) {
-      // Caller-supplied link for a non-catalog title (paste-link/trailer/live).
-      playUrl(ytId ? `https://www.youtube.com/watch?v=${ytId}` : defaultUrl);
     }
   };
 
@@ -890,11 +896,17 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       p: it.providerKey || (it.sourceType === 'YOUTUBE' ? 'youtube' : it.sourceType === 'PUBLIC_DOMAIN' ? 'tubi' : 'crunchyroll'),
       y: `${it.year ? `${it.year} · ` : ''}${it.runtime || it.language || ''}`.trim(),
       r: it.rating || '8.3',
-      free: Boolean(it.free),
-      ytId: it.ytId || null,
-      stream: it.streamUrl || null,
-      poster: it.poster,
-      backdrop: it.backdrop || it.poster,
+      // Rights gating (server is authoritative; re-strip here so a
+      // gated row can never regain a playable source in the client).
+      free: Boolean(it.free) && !it.gated,
+      gated: Boolean(it.gated),
+      playableInRoom: Boolean(it.playableInRoom),
+      rightsStatus: it.rightsStatus || null,
+      sourceType: it.sourceType || null,
+      ytId: it.gated ? null : it.ytId || null,
+      stream: it.gated ? null : it.streamUrl || null,
+      poster: it.gated && typeof it.poster === 'string' && it.poster.includes('i.ytimg.com') ? null : it.poster,
+      backdrop: it.gated && typeof it.backdrop === 'string' && it.backdrop.includes('i.ytimg.com') ? null : it.backdrop || it.poster,
       desc: it.description,
       genre: it.genre || it.subCategory || 'Featured',
       subCategory: it.subCategory || it.genre || 'All',
@@ -995,7 +1007,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       poster: item.poster,
       backdrop: item.backdrop || item.poster,
       providerName: isLicensed ? 'Licensed title' : N[item.p] || item.p,
-      sourceType: isLicensed
+      sourceType: isLicensed || playback.status === 'unavailable'
         ? 'LICENSED'
         : playback.status === 'verified'
           ? 'PUBLIC_DOMAIN'
@@ -1011,12 +1023,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       rightsLabel: playback.label,
       // Licensed titles expose no in-room stream, whatever the row carried.
       videoStreamUrl: playback.playableInRoom ? playback.streamUrl : null,
-      trailerYtId: item.trailerYtId || null,
-      trailerUrl: item.trailerYtId ? `https://www.youtube.com/watch?v=${item.trailerYtId}` : (item.trailerUrl || null),
+      // Unverified trailer ids are gated like any other source.
+      trailerYtId: verifiedTrailerUrl(item) ? item.trailerYtId || null : null,
+      trailerUrl: verifiedTrailerUrl(item),
       description: item.desc || `${item.t}${item.attribution ? ` · ${item.attribution}` : ''}`,
       externalUrl: playback.playableInRoom
         ? playback.streamUrl
-        : getPlatformOfficialUrl(item.p === 'licensed' ? 'youtube' : item.p, item.t)
+        : getPlatformOfficialUrl(item.p === 'licensed' || playback.status === 'unavailable' ? 'youtube' : item.p, item.t)
     };
 
     setSelectedDetailsContent(contentObj);
@@ -1601,6 +1614,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           </div>
         </section>
 
+        <ExtensionTokenPanel
+          accessToken={accessToken}
+          isGuest={!user || user.isGuest}
+          onOpenAuth={onOpenAuth}
+        />
+
         {/* ── FOCUS CAROUSEL SECTION (#browse) ── */}
         <section className="cw-section" id="browse">
           <div className="cw-head">
@@ -1870,7 +1889,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <div className="cw-head">
             <div>
               <h2>YouTube Free Cinema &amp; Streams</h2>
-              <p>Full Hindi, Telugu, official Anime, 4K documentaries &amp; 24/7 lofi streams.</p>
+              <p>Verified official Anime, 4K documentaries &amp; 24/7 lofi streams. Licensed titles without a verified free source are shown as unavailable.</p>
             </div>
           </div>
           <div className="cw-row">

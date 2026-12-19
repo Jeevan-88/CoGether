@@ -30,7 +30,7 @@ export const PLATFORM_CONFIGS = {
     badgeColor: '#ff0000',
     modeType: 'YOUTUBE_EMBED',
     iconName: 'PlaySquare',
-    description: 'Embed and synchronize any YouTube video, live broadcast, or lofi channel in real time with your friends using the official iframe API.',
+    description: 'Embed and synchronize verified official/open-license YouTube embeds in real time with your friends using the official iframe API. Titles without verified rights are gated.',
     capabilities: [
       'Real-time timestamp synchronization',
       'Direct link / video ID importer',
@@ -659,16 +659,18 @@ export const PLATFORM_CATALOGS = {
       quality: '4K',
       genre: 'Hindi Cinema · Drama',
       contentType: 'YOUTUBE_VIDEO',
-      poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg',
-      backdrop: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg',
-      description: 'Biographical sports drama full Hindi feature movie verified playable in-room.',
+      poster: null,
+      backdrop: null,
+      description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.',
       providerId: 'youtube',
       providerName: 'YouTube',
-      sourceType: 'YOUTUBE',
-      playbackMode: 'YOUTUBE_PLAYER',
-      videoStreamUrl: 'https://www.youtube.com/watch?v=DoI_m5BmpuM',
-      externalUrl: 'https://www.youtube.com/watch?v=DoI_m5BmpuM',
-      badge: 'HINDI FREE'
+      sourceType: 'LICENSED',
+      playbackMode: 'EXTERNAL_PROVIDER',
+      gated: true,
+      playableInRoom: false,
+      videoStreamUrl: null,
+      externalUrl: null,
+      badge: 'LICENSED · NO FREE SOURCE'
     },
     {
       id: 'yt-aditya-telugu',
@@ -681,16 +683,18 @@ export const PLATFORM_CATALOGS = {
       quality: '4K',
       genre: 'Telugu Cinema · Sci-Fi',
       contentType: 'YOUTUBE_VIDEO',
-      poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg',
-      backdrop: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg',
-      description: 'Classic Telugu time-travel sci-fi feature film restored in 4K.',
+      poster: null,
+      backdrop: null,
+      description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.',
       providerId: 'youtube',
       providerName: 'YouTube',
-      sourceType: 'YOUTUBE',
-      playbackMode: 'YOUTUBE_PLAYER',
-      videoStreamUrl: 'https://www.youtube.com/watch?v=bklpgXjeWkQ',
-      externalUrl: 'https://www.youtube.com/watch?v=bklpgXjeWkQ',
-      badge: 'TELUGU FREE'
+      sourceType: 'LICENSED',
+      playbackMode: 'EXTERNAL_PROVIDER',
+      gated: true,
+      playableInRoom: false,
+      videoStreamUrl: null,
+      externalUrl: null,
+      badge: 'LICENSED · NO FREE SOURCE'
     },
     {
       id: 'yt-tears-steel',
@@ -816,7 +820,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Netflix',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=EXeTwQWrcwY',
       externalUrl: 'https://www.netflix.com',
       badge: '4K CINEMA'
     }
@@ -840,7 +843,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Prime Video',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=n9xhJrPXop4',
       externalUrl: 'https://www.primevideo.com',
       badge: 'PRIME CINEMA'
     },
@@ -861,7 +863,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Prime Video',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=zSWdZVtXT7E',
       externalUrl: 'https://www.primevideo.com',
       badge: 'PRIME CINEMA'
     }
@@ -885,7 +886,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Disney+ Hotstar',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=73_1biulkYk',
       externalUrl: 'https://www.disneyplus.com',
       badge: 'DISNEY+ PREMIERE'
     },
@@ -969,7 +969,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Crunchyroll',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=xU47nhruN-Q',
       externalUrl: 'https://www.crunchyroll.com',
       badge: 'ANIME CLASSIC'
     },
@@ -1013,7 +1012,6 @@ export const PLATFORM_CATALOGS = {
       providerName: 'Netflix',
       sourceType: 'EXTERNAL_PROVIDER',
       playbackMode: 'EXTERNAL_PROVIDER',
-      trailerUrl: 'https://www.youtube.com/watch?v=HhesaQXLuRY',
       externalUrl: 'https://www.netflix.com',
       badge: 'TOP RATED'
     },
@@ -1093,15 +1091,17 @@ export const PLATFORM_CATALOGS = {
       quality: '4K',
       genre: 'Athletics · Drama',
       contentType: 'MOVIE',
-      poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg',
-      backdrop: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg',
-      description: 'Full-length inspirational Indian sports cinema playable instantly.',
+      poster: null,
+      backdrop: null,
+      description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.',
       providerId: 'youtube',
       providerName: 'YouTube',
-      sourceType: 'YOUTUBE',
-      playbackMode: 'YOUTUBE_PLAYER',
-      videoStreamUrl: 'https://www.youtube.com/watch?v=DoI_m5BmpuM',
-      badge: 'FULL SPORTS MOVIE'
+      sourceType: 'LICENSED',
+      playbackMode: 'EXTERNAL_PROVIDER',
+      gated: true,
+      playableInRoom: false,
+      videoStreamUrl: null,
+      badge: 'LICENSED · NO FREE SOURCE'
     }
   ],
 
@@ -1136,15 +1136,17 @@ export const PLATFORM_CATALOGS = {
       quality: 'HD Live',
       genre: 'Ambient · Study',
       contentType: 'YOUTUBE_VIDEO',
-      poster: 'https://i.ytimg.com/vi/nx32Ue0AAA0/maxresdefault.jpg',
-      backdrop: 'https://i.ytimg.com/vi/nx32Ue0AAA0/maxresdefault.jpg',
-      description: 'Ambient lofi rain session for watch-together focus lounges.',
+      poster: null,
+      backdrop: null,
+      description: 'Rights not verified — no in-room source yet for this stream.',
       providerId: 'youtube',
       providerName: 'YouTube',
-      sourceType: 'YOUTUBE',
-      playbackMode: 'YOUTUBE_PLAYER',
-      videoStreamUrl: 'https://www.youtube.com/watch?v=nx32Ue0AAA0',
-      badge: 'FOCUS LIVE'
+      sourceType: 'LICENSED',
+      playbackMode: 'EXTERNAL_PROVIDER',
+      gated: true,
+      playableInRoom: false,
+      videoStreamUrl: null,
+      badge: 'RIGHTS NOT VERIFIED'
     }
   ]
 };

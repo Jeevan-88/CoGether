@@ -169,14 +169,14 @@
     <input type="text" id="roomInput" placeholder="e.g. CW-XXXXXXXXXX" />
     <label for="serverInput" style="margin-top: 10px;">CoGether Server URL</label>
     <input type="url" id="serverInput" placeholder="https://api.cogether.tech" />
-    <label for="tokenInput" style="margin-top: 10px;">Access Token</label>
-    <input type="password" id="tokenInput" placeholder="Your CoGether access token" autocomplete="off" />
+    <label for="tokenInput" style="margin-top: 10px;">Extension Token</label>
+    <input type="password" id="tokenInput" placeholder="cgext_… (from CoWatch → Extension sync)" autocomplete="off" />
     <button class="btn" id="connectBtn">Connect to Party</button>
     <button class="btn secondary" id="disconnectBtn" style="display: none;">Leave Sync</button>
   </div>
 
   <div class="hint">
-    Join the watch room in CoGether first, then connect here with the same account's access token. Open the same title on your own Netflix, Prime, Disney+, or YouTube account — only play/pause/seek state syncs, never the video itself.
+    Join the watch room in CoGether first, create an extension token in CoWatch (Extension sync panel), then connect here with the room code and that token. Open the same title on your own Netflix, Prime, Disney+, or YouTube account — only play/pause/seek state syncs, never the video itself. Revoke the token in CoWatch anytime.
   </div>
 
   <div class="platforms">

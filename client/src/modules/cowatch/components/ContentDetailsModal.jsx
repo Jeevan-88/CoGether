@@ -11,11 +11,12 @@ export default function ContentDetailsModal({
   if (!isOpen || !content) return null;
 
   const isFreeOrYouTube =
-    content.sourceType === 'PUBLIC_DOMAIN' ||
+    content.playableInRoom !== false &&
+    (content.sourceType === 'PUBLIC_DOMAIN' ||
     content.sourceType === 'OPEN_LICENSE' ||
     content.sourceType === 'YOUTUBE' ||
     content.playbackMode === 'NATIVE_PLAYER' ||
-    content.playbackMode === 'YOUTUBE_PLAYER';
+    content.playbackMode === 'YOUTUBE_PLAYER');
 
   const defaultPoster =
     content.poster || '/assets/posters/night_of_the_living_dead.jpg';

@@ -154,10 +154,19 @@ export default function NativePlayerStage({
         cursor: showControls ? 'default' : 'none'
       }}
     >
-      {/* Video Element */}
+      {/* Video Element (no fallback source: missing = unavailable) */}
+      {!videoSrc && (
+        <div className="companion-stage-box" style={{ maxWidth: '580px', margin: 'auto' }}>
+          <h3 style={{ margin: 0, color: '#fff' }}>No Verified In-Room Source</h3>
+          <p style={{ color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
+            This title has no rights-verified free source yet, so it cannot play in-room.
+            Watch together with your own provider account, the CoGether Extension, or screen share.
+          </p>
+        </div>
+      )}
       <video
         ref={videoRef}
-        src={videoSrc}
+        src={videoSrc || undefined}
         className="cinema-native-video"
         onTimeUpdate={handleTimeUpdate}
         onEnded={() => setIsPlaying(false)}

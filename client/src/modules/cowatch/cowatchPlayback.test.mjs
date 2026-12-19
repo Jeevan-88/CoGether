@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVIE_CATALOG } from './movieCatalog.js';
-import { resolvePlayback, matchesSearch, searchItems, normalizeTitle } from './cowatchPlayback.js';
+import { resolvePlayback, matchesSearch, searchItems, normalizeTitle, isVerifiedYouTubeId, verifiedTrailerUrl, VERIFIED_YOUTUBE_EMBEDS } from './cowatchPlayback.js';
 
 test('catalog is 20 verified playable + 20 licensed, no licensed media URLs', () => {
   assert.equal(MOVIE_CATALOG.length, 40);
@@ -11,7 +11,10 @@ test('catalog is 20 verified playable + 20 licensed, no licensed media URLs', ()
   assert.equal(verified.length, 20);
   assert.equal(licensed.length, 20);
   for (const m of verified) assert.match(m.mediaUrl, /^https:\/\/archive\.org\/download\/.+\.mp4/);
-  for (const m of licensed) assert.equal(m.mediaUrl, null);
+  for (const m of licensed) {
+    assert.equal(m.mediaUrl, null);
+    assert.ok(!/youtube\.com\/watch/.test(m.sourcePageUrl || ''), `${m.title} sourcePageUrl leaks a video id`);
+  }
 });
 
 test('licensed titles never play in-room, even with a stray YouTube id', () => {
@@ -37,12 +40,42 @@ test('verified titles play canonical catalog URL, never a substituted one', () =
   assert.match(bare.streamUrl, /archive\.org/);
 });
 
-test('non-catalog YouTube/archive rows play; trailer-only and provider rows do not', () => {
+test('only allowlisted YouTube embeds play; unverified ids are gated (default-deny)', () => {
   assert.equal(resolvePlayback({ t: 'Tears of Steel', ytId: 'R6MlUcmOul8' }).status, 'youtube');
+  assert.equal(Object.keys(VERIFIED_YOUTUBE_EMBEDS).length, 13);
+  assert.equal(isVerifiedYouTubeId('R6MlUcmOul8'), true);
+  // Unverified full-movie uploads never play and never substitute a video.
+  for (const item of [
+    { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', free: true, ytId: 'DoI_m5BmpuM' },
+    { t: 'Aditya 369', p: 'youtube', free: true, stream: 'https://www.youtube.com/watch?v=bklpgXjeWkQ' },
+    { t: 'Some Upload', p: 'youtube', ytId: 'AAAAAAAAAAA' },
+    { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', gated: true, free: false }
+  ]) {
+    const r = resolvePlayback(item);
+    assert.equal(r.status, 'unavailable', item.t);
+    assert.equal(r.playableInRoom, false, item.t);
+    assert.equal(r.streamUrl, null, item.t);
+    assert.equal(r.ytId, null, item.t);
+    assert.match(r.label, /no in-room source yet/, item.t);
+  }
+  // Unverified trailers are gated too; provider rows stay external.
+  assert.equal(verifiedTrailerUrl({ trailerYtId: 'zSWdZVtXT7E' }), null);
+  assert.equal(verifiedTrailerUrl({ trailerYtId: 'R6MlUcmOul8' }), 'https://www.youtube.com/watch?v=R6MlUcmOul8');
   assert.equal(resolvePlayback({ t: 'Interstellar', p: 'primevideo', trailerYtId: 'zSWdZVtXT7E' }).playableInRoom, false);
   assert.equal(resolvePlayback({ t: 'Inside Out 2', p: 'appletv' }).playableInRoom, false);
   assert.equal(resolvePlayback({}).playableInRoom, false);
   assert.equal(resolvePlayback(null).playableInRoom, false);
+});
+
+test('gated titles remain findable by typing their name', () => {
+  const items = [
+    { t: 'Bhaag Milkha Bhaag (Full Hindi Movie)', p: 'youtube', gated: true, language: 'Hindi' },
+    { t: 'Akira', p: 'youtube', gated: true, language: 'Japanese' },
+    { t: 'Night of the Living Dead', p: 'tubi', free: true, language: 'English' }
+  ];
+  assert.deepEqual(searchItems(items, 'bhaag milkha').map((i) => i.t), ['Bhaag Milkha Bhaag (Full Hindi Movie)']);
+  assert.deepEqual(searchItems(items, 'AKIRA').map((i) => i.t), ['Akira']);
+  assert.equal(resolvePlayback(searchItems(items, 'akira')[0]).status, 'licensed');
 });
 
 test('search is case/diacritic-insensitive, partial, multi-word, trimmed, null-safe', () => {

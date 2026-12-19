@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cfg = result.cogetherSyncConfig || {};
     if (cfg.roomCode) roomInput.value = cfg.roomCode;
     if (cfg.serverUrl) serverInput.value = cfg.serverUrl;
-    if (cfg.accessToken) tokenInput.placeholder = 'Saved token (leave blank to reuse)';
+    if (cfg.extensionToken || cfg.accessToken) tokenInput.placeholder = 'Saved token (leave blank to reuse)';
   });
 
   chrome.runtime.sendMessage({ action: 'GET_STATUS' }, (response) => {
@@ -56,13 +56,13 @@ document.addEventListener('DOMContentLoaded', () => {
       action: 'JOIN_ROOM',
       roomCode: code,
       serverUrl: serverInput.value.trim(),
-      accessToken: tokenInput.value.trim()
+      extensionToken: tokenInput.value.trim()
     }, (response) => {
       if (response && response.success) {
         tokenInput.value = '';
         setConnectedUI(code);
       } else {
-        setDisconnectedUI('Room code, https server URL, and access token are required');
+        setDisconnectedUI('Room code, https server URL, and extension token are required');
       }
     });
   });

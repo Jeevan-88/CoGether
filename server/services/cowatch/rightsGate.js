@@ -109,11 +109,43 @@ function opaqueId(prefix, secret) {
   return `${prefix}-${hash}`;
 }
 
+const SOURCE_FIELDS = [
+  'ytId', 'trailerYtId', 'trailerUrl', 'streamUrl', 'videoStreamUrl',
+  'providerContentId', 'mediaUrl', 'mediaFileName'
+];
+
 function stripLeakingArtwork(item, ytId) {
   const out = { ...item };
   for (const field of ['poster', 'backdrop', 'thumbnail', 'posterUrl']) {
     const value = out[field];
     if (typeof value === 'string' && ytId && value.includes(ytId)) out[field] = null;
+  }
+  return out;
+}
+
+/**
+ * Defense in depth for gated rows: null every source-bearing field and
+ * scrub the withheld YouTube id out of any remaining string (descriptions
+ * or attribution copied from an upstream API can embed it). A gated
+ * payload must contain zero trace of the playable source.
+ */
+function stripGatedSources(item, ytId) {
+  const out = stripLeakingArtwork(item, ytId);
+  for (const field of SOURCE_FIELDS) {
+    if (field in out) out[field] = null;
+  }
+  if (ytId) {
+    for (const [key, value] of Object.entries(out)) {
+      if (typeof value === 'string' && value.includes(ytId)) {
+        out[key] = ['poster', 'backdrop', 'thumbnail', 'posterUrl', 'externalUrl', 'sourcePageUrl'].includes(key)
+          ? null
+          : value.split(ytId).join('[withheld]');
+      }
+    }
+  }
+  // Never claim a verified/official embed for a gated title.
+  if (typeof out.attribution === 'string' && /verified|official.*embed/i.test(out.attribution)) {
+    out.attribution = 'Rights not verified — playable source withheld';
   }
   return out;
 }
@@ -129,11 +161,13 @@ function gateDiscoveryItem(item, catalog = movieCatalog) {
 
   // Licensed catalog title: metadata only, whatever source was attached.
   if (entry && entry.playableStatus !== 'verified_playable') {
-    const gated = stripLeakingArtwork(item, ytId);
+    const gated = stripGatedSources(item, ytId);
     return {
       ...gated,
       id: ytId ? opaqueId('gated', ytId) : gated.id,
       ytId: null,
+      trailerYtId: null,
+      trailerUrl: null,
       streamUrl: null,
       externalUrl: null,
       free: false,
@@ -179,7 +213,7 @@ function gateDiscoveryItem(item, catalog = movieCatalog) {
         rightsStatus: VERIFIED_YOUTUBE_EMBEDS[ytId]
       };
     }
-    const gated = stripLeakingArtwork(item, ytId);
+    const gated = stripGatedSources(item, ytId);
     return {
       ...gated,
       id: opaqueId('gated', ytId),
@@ -194,10 +228,28 @@ function gateDiscoveryItem(item, catalog = movieCatalog) {
     };
   }
 
+  if (item.gated === true || item.rightsStatus === 'RIGHTS_UNVERIFIED') {
+    const gated = stripGatedSources(item, ytId);
+    return {
+      ...gated,
+      id: ytId ? opaqueId('gated', ytId) : gated.id,
+      ytId: null,
+      trailerYtId: null,
+      trailerUrl: null,
+      streamUrl: null,
+      externalUrl: null,
+      free: false,
+      gated: true,
+      playableInRoom: false,
+      rightsStatus: item.rightsStatus || 'RIGHTS_UNVERIFIED',
+      gateReason: item.gateReason || 'Rights not verified — playable source withheld'
+    };
+  }
+
   // External-provider metadata (TVmaze/AniList rows): no in-room source.
   // The provider page/search URL is metadata, not a playable source.
   return {
-    ...item,
+    ...stripGatedSources(item, ytId),
     streamUrl: null,
     free: false,
     gated: true,
@@ -214,7 +266,7 @@ function gateMovieCatalogEntry(movie) {
     return { ...movie, gated: false, playableInRoom: true, rightsStatus: 'PUBLIC_DOMAIN_VERIFIED' };
   }
   const ytId = extractYouTubeId(movie.sourcePageUrl) || extractYouTubeId(movie.mediaUrl);
-  const gated = stripLeakingArtwork(movie, ytId);
+  const gated = stripGatedSources(movie, ytId);
   return {
     ...gated,
     mediaUrl: null,
@@ -256,9 +308,10 @@ function gateContentRecord(content, catalog = movieCatalog) {
   if (cleared) {
     return { ...content, gated: false, playableInRoom: true, rightsStatus: content.licenseStatus };
   }
-  const ytId = extractYouTubeId(content.externalUrl) || extractYouTubeId(content.videoStreamUrl);
+  const ytId = extractYouTubeId(content.externalUrl) || extractYouTubeId(content.videoStreamUrl)
+    || extractYouTubeId(content.trailerUrl);
   return {
-    ...content,
+    ...stripGatedSources(content, ytId),
     videoStreamUrl: null,
     providerContentId: null,
     externalUrl: ytId && !isVerifiedYouTubeId(ytId) ? null : content.externalUrl,
@@ -287,7 +340,7 @@ function gateSnakeCaseSourceFields(row, catalog = movieCatalog) {
   if (cleared) return { ...row, gated: false, playableInRoom: true };
   const ytId = extractYouTubeId(row.external_url) || extractYouTubeId(row.video_stream_url);
   return {
-    ...row,
+    ...stripGatedSources(row, ytId),
     video_stream_url: null,
     provider_content_id: null,
     external_url: ytId && !isVerifiedYouTubeId(ytId) ? null : row.external_url,
@@ -337,7 +390,7 @@ function sanitizeRoomMovie(movie, catalog = movieCatalog) {
   if (!entry && stream && ARCHIVE_MP4_RE.test(stream)) {
     return { ...meta, streamUrl: stream, ytId: null, gated: false, playableInRoom: true, rightsStatus: 'PUBLIC_DOMAIN_VERIFIED' };
   }
-  const gated = stripLeakingArtwork(meta, ytId);
+  const gated = stripGatedSources(meta, ytId);
   return {
     ...gated,
     streamUrl: null,

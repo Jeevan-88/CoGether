@@ -10,19 +10,22 @@
  *   GET  {serverUrl}/api/v1/cowatch/rooms/{roomCode}/extension-sync
  *   POST {serverUrl}/api/v1/cowatch/rooms/{roomCode}/extension-sync
  *        { action: 'PLAY'|'PAUSE'|'SEEK'|'POSITION', positionSeconds, playbackRate }
- * Both require the user's CoGether access token as
- * `Authorization: Bearer <token>` (header only, never in the URL) and
- * room membership; HOST_ONLY rooms only apply the host's controls.
+ * Both require the user's scoped CoWatch extension token (cgext_…,
+ * minted in CoWatch, hashed at rest server-side, expiring and
+ * revocable) as `Authorization: Bearer <token>` (header only, never
+ * in the URL) and room membership; HOST_ONLY rooms only apply the
+ * host's controls. The token is accepted only by these endpoints —
+ * it is not an account access token.
  *
  * The token is stored in chrome.storage.local on this device only.
- * Treat it like a password: anyone with it can act as your account
- * until it expires.
+ * Treat it like a password until it expires or you revoke it in
+ * CoWatch.
  */
 
 const POLL_INTERVAL_MS = 2000;
 const STORAGE_KEY = 'cogetherSyncConfig';
 
-let config = null; // { serverUrl, accessToken, roomCode }
+let config = null; // { serverUrl, extensionToken, roomCode }
 let pollTimer = null;
 let status = 'disconnected'; // disconnected | connected | error
 let lastSequence = -1;
@@ -38,7 +41,7 @@ function normalizeServerUrl(raw) {
   }
   const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocalhost)) {
-    return null; // never send the access token over plaintext HTTP
+    return null; // never send the extension token over plaintext HTTP
   }
   return url.origin;
 }
@@ -51,7 +54,7 @@ async function apiRequest(method, body) {
   const res = await fetch(syncUrl(), {
     method,
     headers: {
-      Authorization: `Bearer ${config.accessToken}`,
+      Authorization: `Bearer ${config.extensionToken}`,
       ...(body ? { 'Content-Type': 'application/json' } : {})
     },
     body: body ? JSON.stringify(body) : undefined
@@ -113,15 +116,16 @@ function stopPolling() {
   pollTimer = null;
 }
 
-async function connectToRoom({ roomCode, serverUrl, accessToken }) {
+async function connectToRoom({ roomCode, serverUrl, extensionToken, accessToken }) {
   const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] || {};
   const next = {
     roomCode: String(roomCode || stored.roomCode || '').trim(),
     serverUrl: normalizeServerUrl(serverUrl || stored.serverUrl || 'http://localhost:3001'),
-    accessToken: String(accessToken || stored.accessToken || '').trim()
+    // accessToken is the pre-Sprint-3 storage field; migrate on read.
+    extensionToken: String(extensionToken || accessToken || stored.extensionToken || stored.accessToken || '').trim()
   };
-  if (!next.roomCode || !next.serverUrl || !next.accessToken) {
-    setStatus('error', 'Room code, an https (or localhost) server URL, and your access token are required');
+  if (!next.roomCode || !next.serverUrl || !next.extensionToken) {
+    setStatus('error', 'Room code, an https (or localhost) server URL, and your extension token are required');
     return { success: false, error: 'MISSING_CONFIG' };
   }
   config = next;

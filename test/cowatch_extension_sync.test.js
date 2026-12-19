@@ -28,6 +28,11 @@ const { createCowatchSyncRouter } = require('../server/routes/cowatch');
 const { discoveryService, CURATED_YOUTUBE_STREAMS } = require('../server/services/cowatch/discoveryService');
 const { mapContentRow } = require('../services/cowatch/contentRepository');
 const movieCatalog = require('../server/data/movieCatalog.json');
+const {
+  createExtensionTokenService,
+  hashToken,
+  isExtensionToken
+} = require('../server/services/cowatch/extensionTokenService');
 
 let passed = 0, failed = 0;
 async function check(name, fn) {
@@ -79,14 +84,14 @@ const BASE_ROOM = {
 };
 const NOW = 1_700_000_010_000; // 10s after the anchor
 
-function invoke(router, method, urlPath, { body = {}, user = null } = {}) {
+function invoke(router, method, urlPath, { body = {}, user = null, headers = {} } = {}) {
   return new Promise((resolve) => {
     const req = {
       method: method.toUpperCase(),
       url: urlPath,
       path: urlPath.split('?')[0],
       body,
-      headers: {},
+      headers,
       cookies: {},
       ip: '127.0.0.1',
       testUser: user,
@@ -96,6 +101,7 @@ function invoke(router, method, urlPath, { body = {}, user = null } = {}) {
     const res = {
       status(code) { statusCode = code; return res; },
       setHeader() { return res; },
+      set() { return res; },
       json(data) { resolve({ status: statusCode, body: data }); },
       send(data) { resolve({ status: statusCode, body: data }); }
     };
@@ -103,13 +109,59 @@ function invoke(router, method, urlPath, { body = {}, user = null } = {}) {
   });
 }
 
+const HOST_UUID = '11111111-1111-4111-8111-111111111111';
+const MEMBER_UUID = '22222222-2222-4222-8222-222222222222';
+
+// In-memory cowatch.extension_tokens table (same semantics as migration 021).
+function makeTokenService(nowRef = { value: NOW }) {
+  const rows = [];
+  let seq = 0;
+  const query = async (sql, params = []) => {
+    if (/SELECT COUNT/.test(sql)) {
+      const count = rows.filter((r) => r.user_id === params[0] && !r.revoked_at && new Date(r.expires_at) > new Date()).length;
+      return { rows: [{ count }] };
+    }
+    if (/INSERT INTO cowatch\.extension_tokens/.test(sql)) {
+      seq += 1;
+      const row = {
+        id: `33333333-3333-4333-8333-${String(seq).padStart(12, '0')}`,
+        user_id: params[0], token_hash: params[1], label: params[2], scope: params[3],
+        created_at: new Date(nowRef.value).toISOString(), expires_at: params[4],
+        last_used_at: null, revoked_at: null
+      };
+      rows.push(row);
+      return { rows: [row] };
+    }
+    if (/WHERE token_hash/.test(sql)) {
+      return { rows: rows.filter((r) => r.token_hash === params[0]) };
+    }
+    if (/SET last_used_at/.test(sql)) return { rows: [] };
+    if (/SET revoked_at/.test(sql)) {
+      const row = rows.find((r) => r.id === params[0] && r.user_id === params[1] && !r.revoked_at);
+      if (!row) return { rows: [] };
+      row.revoked_at = new Date(nowRef.value).toISOString();
+      return { rows: [{ id: row.id }] };
+    }
+    if (/FROM cowatch\.extension_tokens/.test(sql)) {
+      return { rows: rows.filter((r) => r.user_id === params[0]) };
+    }
+    throw new Error(`unexpected SQL in fake: ${sql.slice(0, 60)}`);
+  };
+  return { service: createExtensionTokenService({ query, now: () => nowRef.value }), rows, nowRef };
+}
+
 function makeRouter(roomOverrides = {}, opts = {}) {
   const roomService = makeRoomService({ ...BASE_ROOM, ...roomOverrides });
   const broadcasts = [];
   const router = createCowatchSyncRouter({
     roomService,
+    extensionTokenService: opts.extensionTokenService,
     authenticateToken: (req, res, next) => {
-      req.user = req.testUser ? { id: req.testUser, sub: req.testUser, displayName: req.testUser } : null;
+      req.user = req.testUser
+        ? (typeof req.testUser === 'object'
+          ? req.testUser
+          : { id: req.testUser, sub: req.testUser, displayName: req.testUser })
+        : null;
       next();
     },
     consumeRateLimit: opts.consumeRateLimit || (async () => ({ allowed: true })),
@@ -237,26 +289,52 @@ function makeRouter(roomOverrides = {}, opts = {}) {
 
   // ── 3. Rights gating ──
   await check('licensed catalog titles in discovery leak no playable source', () => {
-    for (const title of ['Akira (1988 Remastered Feature)', 'Attack on Titan Part 1: Guren no Yumiya Feature', 'Ramayana: The Legend of Prince Rama']) {
+    const strayIds = {
+      'Akira (1988 Remastered Feature)': 'YvfWrC5prvU',
+      'Attack on Titan Part 1: Guren no Yumiya Feature': 'AHT772bRkMY',
+      'Ramayana: The Legend of Prince Rama': 'qv9z4rp375U'
+    };
+    for (const [title, strayId] of Object.entries(strayIds)) {
       const curated = CURATED_YOUTUBE_STREAMS.find((c) => c.title === title);
+      // Ledger source itself carries no unverified id/poster.
+      assert.strictEqual(curated.ytId, null, title);
+      assert.strictEqual(curated.poster, null, title);
+      assert.strictEqual(curated.gated, true, title);
+      // Even if an upstream source re-attaches a stray upload, gating strips it everywhere.
       const item = rightsGate.gateDiscoveryItem({
         ...curated,
-        streamUrl: `https://www.youtube.com/watch?v=${curated.ytId}`,
-        externalUrl: `https://www.youtube.com/watch?v=${curated.ytId}`,
+        ytId: strayId,
+        trailerYtId: strayId,
+        streamUrl: `https://www.youtube.com/watch?v=${strayId}`,
+        externalUrl: `https://www.youtube.com/watch?v=${strayId}`,
+        poster: `https://i.ytimg.com/vi/${strayId}/maxresdefault.jpg`,
+        description: `watch https://www.youtube.com/watch?v=${strayId} now`,
+        attribution: 'Official Verified YouTube Embed',
         free: true
       });
       assert.strictEqual(item.gated, true, title);
       assert.strictEqual(item.playableInRoom, false, title);
       assert.strictEqual(item.free, false, title);
-      assert.ok(!JSON.stringify(item).includes(curated.ytId), `${title} leaks ytId`);
+      assert.ok(!JSON.stringify(item).includes(strayId), `${title} leaks ytId`);
+      assert.ok(!/official verified|verified embed/i.test(item.attribution), `${title} false verified claim`);
     }
   });
   await check('unverified full-movie YouTube uploads are gated; official embeds play', () => {
     const unverified = CURATED_YOUTUBE_STREAMS.find((c) => c.title.startsWith('Bhaag Milkha Bhaag'));
+    assert.strictEqual(unverified.ytId, null);
     const gated = rightsGate.gateDiscoveryItem({ ...unverified, free: true });
     assert.strictEqual(gated.gated, true);
     assert.strictEqual(gated.rightsStatus, 'RIGHTS_UNVERIFIED');
-    assert.ok(!JSON.stringify(gated).includes(unverified.ytId));
+    assert.strictEqual(gated.streamUrl, null);
+    // A live-API style row with an unverified id is stripped just as hard.
+    const live = rightsGate.gateDiscoveryItem({
+      id: 'ytapi-DoI_m5BmpuM', ytId: 'DoI_m5BmpuM', title: 'Bhaag Milkha Bhaag (Full Hindi Movie)',
+      streamUrl: 'https://www.youtube.com/watch?v=DoI_m5BmpuM',
+      externalUrl: 'https://www.youtube.com/watch?v=DoI_m5BmpuM',
+      poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg', free: true
+    });
+    assert.strictEqual(live.gated, true);
+    assert.ok(!JSON.stringify(live).includes('DoI_m5BmpuM'));
 
     const official = CURATED_YOUTUBE_STREAMS.find((c) => c.title.startsWith('KonoSuba'));
     const playable = rightsGate.gateDiscoveryItem({ ...official, free: true });
@@ -300,6 +378,17 @@ function makeRouter(roomOverrides = {}, opts = {}) {
     assert.ok(archive.every((i) => i.playableInRoom && i.streamUrl));
     const akira = payload.items.find((i) => i.title.startsWith('Akira'));
     assert.ok(akira && akira.gated && !JSON.stringify(akira).includes('YvfWrC5prvU'));
+    // Baseline ledger: 20 public-domain + 13 verified embeds playable, 11 gated.
+    assert.strictEqual(payload.total, 44);
+    assert.strictEqual(payload.playableCount, 33);
+    assert.strictEqual(payload.gatedCount, 11);
+    // Gated titles stay findable by typing, with zero source leakage.
+    for (const q of ['bhaag milkha', 'akira', 'aditya 369']) {
+      const found = await discoveryService.getDiscoveryPayload({ q });
+      assert.ok(found.total >= 1, q);
+      assert.ok(found.items.every((i) => i.gated && !i.streamUrl && !i.ytId), q);
+      assert.ok(!JSON.stringify(found.items).match(/DoI_m5BmpuM|YvfWrC5prvU|bklpgXjeWkQ/), q);
+    }
   });
   await check('movie catalog: 20 verified playable, 20 licensed gated without sources', () => {
     const gated = movieCatalog.map((m) => rightsGate.gateMovieCatalogEntry(m));
@@ -350,6 +439,87 @@ function makeRouter(roomOverrides = {}, opts = {}) {
     assert.strictEqual(verified.playableInRoom, true);
     assert.ok(verified.streamUrl.includes('archive.org'));
     assert.strictEqual(verified.ytId, null);
+  });
+
+  // ── 4. Extension token connect flow ──
+  await check('extension token: mint is hashed at rest, shown once, list hides hash', async () => {
+    const { service, rows } = makeTokenService();
+    const { router } = makeRouter(
+      { host_user_id: HOST_UUID, members: [{ user_id: HOST_UUID, role: 'HOST' }] },
+      { extensionTokenService: service }
+    );
+    const created = await invoke(router, 'POST', '/extension-tokens', {
+      user: HOST_UUID, body: { label: 'Chrome' }
+    });
+    assert.strictEqual(created.status, 201);
+    assert.ok(isExtensionToken(created.body.token));
+    assert.strictEqual(created.body.scope, 'cowatch:extension-sync');
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].token_hash, hashToken(created.body.token));
+    assert.ok(!JSON.stringify(rows).includes(created.body.token), 'raw token stored');
+    const listed = await invoke(router, 'GET', '/extension-tokens', { user: HOST_UUID });
+    assert.strictEqual(listed.status, 200);
+    assert.strictEqual(listed.body.tokens.length, 1);
+    assert.ok(!JSON.stringify(listed.body).includes('token_hash'));
+    assert.ok(!JSON.stringify(listed.body).includes(created.body.token));
+  });
+  await check('extension token syncs its room; guest/anon cannot mint; token cannot manage tokens', async () => {
+    const { service } = makeTokenService();
+    const { router } = makeRouter(
+      { host_user_id: HOST_UUID, members: [{ user_id: HOST_UUID, role: 'HOST' }, { user_id: MEMBER_UUID, role: 'MEMBER' }] },
+      { extensionTokenService: service }
+    );
+    assert.strictEqual((await invoke(router, 'POST', '/extension-tokens', { body: {} })).status, 401);
+    assert.strictEqual((await invoke(router, 'POST', '/extension-tokens', {
+      user: { id: 'gst_abc', sub: 'gst_abc', isGuest: true }, body: {}
+    })).status, 401);
+    const created = await invoke(router, 'POST', '/extension-tokens', { user: HOST_UUID, body: {} });
+    const headers = { authorization: `Bearer ${created.body.token}` };
+    const poll = await invoke(router, 'GET', '/rooms/CW-TESTROOM1/extension-sync', { headers });
+    assert.strictEqual(poll.status, 200);
+    assert.strictEqual(poll.body.state.role, 'HOST');
+    const post = await invoke(router, 'POST', '/rooms/CW-TESTROOM1/extension-sync', {
+      headers, body: { action: 'PAUSE', positionSeconds: 42 }
+    });
+    assert.strictEqual(post.status, 200);
+    assert.strictEqual(post.body.applied, true);
+    // Scoped: the extension token itself cannot mint/list/revoke tokens
+    // (management requires the account access token; here the fake access
+    // auth yields no user, so it must 401 rather than accept cgext_).
+    assert.strictEqual((await invoke(router, 'POST', '/extension-tokens', { headers, body: {} })).status, 401);
+    assert.strictEqual((await invoke(router, 'GET', '/extension-tokens', { headers })).status, 401);
+    // Unknown extension token is rejected, not treated as access token.
+    const bogus = await invoke(router, 'GET', '/rooms/CW-TESTROOM1/extension-sync', {
+      headers: { authorization: 'Bearer cgext_notarealtokenvalue123456' }
+    });
+    assert.strictEqual(bogus.status, 401);
+    assert.strictEqual(bogus.body.error, 'INVALID_EXTENSION_TOKEN');
+  });
+  await check('extension token expiry and revocation both cut off sync', async () => {
+    const nowRef = { value: NOW };
+    const { service } = makeTokenService(nowRef);
+    const { router } = makeRouter(
+      { host_user_id: HOST_UUID, members: [{ user_id: HOST_UUID, role: 'HOST' }] },
+      { extensionTokenService: service }
+    );
+    const created = await invoke(router, 'POST', '/extension-tokens', {
+      user: HOST_UUID, body: { ttlDays: 1 }
+    });
+    const headers = { authorization: `Bearer ${created.body.token}` };
+    assert.strictEqual((await invoke(router, 'GET', '/rooms/CW-TESTROOM1/extension-sync', { headers })).status, 200);
+    nowRef.value = NOW + 2 * 24 * 60 * 60 * 1000; // past expiry
+    assert.strictEqual((await invoke(router, 'GET', '/rooms/CW-TESTROOM1/extension-sync', { headers })).status, 401);
+    nowRef.value = NOW;
+    const second = await invoke(router, 'POST', '/extension-tokens', { user: HOST_UUID, body: {} });
+    const headers2 = { authorization: `Bearer ${second.body.token}` };
+    // Another user cannot revoke it; the owner can, and sync stops.
+    assert.strictEqual((await invoke(router, 'DELETE', `/extension-tokens/${second.body.id}`, { user: MEMBER_UUID })).status, 404);
+    assert.strictEqual((await invoke(router, 'DELETE', `/extension-tokens/${second.body.id}`, { user: HOST_UUID })).status, 200);
+    assert.strictEqual((await invoke(router, 'GET', '/rooms/CW-TESTROOM1/extension-sync', { headers: headers2 })).status, 401);
+    // TTL bounds enforced.
+    assert.strictEqual((await invoke(router, 'POST', '/extension-tokens', {
+      user: HOST_UUID, body: { ttlDays: 365 }
+    })).status, 400);
   });
 
   console.log(`\nCoWatch extension-sync results: ${passed} PASSED, ${failed} FAILED`);

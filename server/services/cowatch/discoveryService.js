@@ -52,11 +52,17 @@ const LOCAL_PD_POSTERS = {
   TheCameramansRevenge: '/assets/posters/cameramans_revenge.jpg'
 };
 
-// Verified embed-playable YouTube full movies, anime episodes & streams (tested in Chromium iframe)
+// Curated discovery ledger. Only VERIFIED_YOUTUBE_EMBEDS ids (rightsGate.js)
+// carry a playable source; every other title is gated metadata only
+// (ytId/poster null, gated: true) so search still finds it with an honest
+// unavailable state and no source can leak. Do not add a ytId here without
+// first verifying rights and adding it to the rightsGate allowlist.
 const CURATED_YOUTUBE_STREAMS = [
   {
-    id: 'yt-DoI_m5BmpuM',
-    ytId: 'DoI_m5BmpuM',
+    id: 'gated-bhaag-milkha-bhaag-full-hindi-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Bhaag Milkha Bhaag (Full Hindi Movie)',
     author: 'Hindi Cinema HD',
     category: 'Free Movies',
@@ -65,12 +71,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Hindi',
     runtime: '2h 10m',
     rating: '8.7',
-    poster: 'https://i.ytimg.com/vi/DoI_m5BmpuM/maxresdefault.jpg',
-    description: 'Biographical sports drama starring Farhan Akhtar as Milkha Singh — full feature streamable in browser.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-tgP7nN7fO-g',
-    ytId: 'tgP7nN7fO-g',
+    id: 'gated-bedardi-full-hindi-action-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Bedardi (Full Hindi Action Movie)',
     author: 'Hindi Cinema HD',
     category: 'Free Movies',
@@ -79,12 +87,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Hindi',
     runtime: '2h 10m',
     rating: '8.0',
-    poster: 'https://i.ytimg.com/vi/tgP7nN7fO-g/maxresdefault.jpg',
-    description: 'Hindi action drama starring Ajay Devgan and Urmila Matondkar playable directly inside CoWatch.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-yiiGeMjCY7c',
-    ytId: 'yiiGeMjCY7c',
+    id: 'gated-amigos-full-hindi-dubbed-action-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Amigos (Full Hindi Dubbed Action Movie)',
     author: 'Hindi Dubbed Cinema',
     category: 'Free Movies',
@@ -93,12 +103,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Hindi',
     runtime: '1h 35m',
     rating: '8.0',
-    poster: 'https://i.ytimg.com/vi/yiiGeMjCY7c/maxresdefault.jpg',
-    description: 'Full-length doppelganger action thriller dubbed in Hindi.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-bklpgXjeWkQ',
-    ytId: 'bklpgXjeWkQ',
+    id: 'gated-aditya-369-full-length-telugu-movie-4k',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Aditya 369 — Full Length Telugu Movie (4K)',
     author: 'Telugu Classics 4K',
     category: 'Free Movies',
@@ -107,8 +119,8 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Telugu',
     runtime: '2h 17m',
     rating: '8.8',
-    poster: 'https://i.ytimg.com/vi/bklpgXjeWkQ/maxresdefault.jpg',
-    description: 'Iconic Telugu time-travel sci-fi feature film restored in crisp 4K.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
     id: 'yt-wBGpeINkeI8',
@@ -125,8 +137,10 @@ const CURATED_YOUTUBE_STREAMS = [
     description: 'Official Aditya Movies Telugu feature presentation.'
   },
   {
-    id: 'yt-A7jiNYxkB7c',
-    ytId: 'A7jiNYxkB7c',
+    id: 'gated-bhairavakona-action-feature-telugu',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Bhairavakona Action Feature (Telugu)',
     author: 'Telugu Cinema HD',
     category: 'Free Movies',
@@ -135,12 +149,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Telugu',
     runtime: '2h 12m',
     rating: '8.1',
-    poster: 'https://i.ytimg.com/vi/A7jiNYxkB7c/maxresdefault.jpg',
-    description: 'Supernatural mystery action feature in Telugu.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-1f1GHxjXLRE',
-    ytId: '1f1GHxjXLRE',
+    id: 'gated-unearthed-full-hollywood-sci-fi-horror-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Unearthed (Full Hollywood Sci-Fi Horror Movie)',
     author: 'Free Hollywood Movies',
     category: 'Free Movies',
@@ -149,12 +165,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'English',
     runtime: '1h 41m',
     rating: '7.9',
-    poster: 'https://i.ytimg.com/vi/1f1GHxjXLRE/maxresdefault.jpg',
-    description: 'Full-length creature sci-fi horror feature free in English.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-ygIrpMLgfbw',
-    ytId: 'ygIrpMLgfbw',
+    id: 'gated-the-haunting-full-hollywood-horror-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'The Haunting (Full Hollywood Horror Movie)',
     author: 'Free Hollywood Movies',
     category: 'Free Movies',
@@ -163,12 +181,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'English',
     runtime: '1h 33m',
     rating: '8.0',
-    poster: 'https://i.ytimg.com/vi/ygIrpMLgfbw/maxresdefault.jpg',
-    description: 'Full English supernatural horror feature film.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-sbVI-ytF9pA',
-    ytId: 'sbVI-ytF9pA',
+    id: 'gated-9-windows-full-psychological-thriller-movie',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: '9 Windows (Full Psychological Thriller Movie)',
     author: 'Free English Cinema',
     category: 'Free Movies',
@@ -177,12 +197,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'English',
     runtime: '1h 29m',
     rating: '8.1',
-    poster: 'https://i.ytimg.com/vi/sbVI-ytF9pA/maxresdefault.jpg',
-    description: 'Modern psychological thriller full feature film.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-AHT772bRkMY',
-    ytId: 'AHT772bRkMY',
+    id: 'gated-attack-on-titan-part-1-guren-no-yumiya-feature',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Attack on Titan Part 1: Guren no Yumiya Feature',
     author: 'Anime Manga Official',
     category: 'Anime',
@@ -191,12 +213,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Japanese',
     runtime: '1h 59m',
     rating: '9.1',
-    poster: 'https://i.ytimg.com/vi/AHT772bRkMY/maxresdefault.jpg',
-    description: 'When the Colossal Titan breaches Wall Maria, Eren Yeager joins the Scout Regiment.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-YvfWrC5prvU',
-    ytId: 'YvfWrC5prvU',
+    id: 'gated-akira-1988-remastered-feature',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Akira (1988 Remastered Feature)',
     author: 'Anime Manga Official',
     category: 'Anime',
@@ -205,12 +229,14 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Japanese',
     runtime: '2h 04m',
     rating: '8.8',
-    poster: 'https://i.ytimg.com/vi/YvfWrC5prvU/maxresdefault.jpg',
-    description: 'Katsuhiro Otomo cyberpunk anime classic in full HD.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
-    id: 'yt-qv9z4rp375U',
-    ytId: 'qv9z4rp375U',
+    id: 'gated-ramayana-the-legend-of-prince-rama',
+    ytId: null,
+    gated: true,
+    rightsStatus: 'RIGHTS_UNVERIFIED',
     title: 'Ramayana: The Legend of Prince Rama',
     author: 'Cinema Anime India',
     category: 'Anime',
@@ -219,8 +245,8 @@ const CURATED_YOUTUBE_STREAMS = [
     language: 'Hindi',
     runtime: '2h 15m',
     rating: '9.3',
-    poster: 'https://i.ytimg.com/vi/qv9z4rp375U/hqdefault.jpg',
-    description: 'Landmark Indo-Japanese animated feature directed by Yugo Sako and Ram Mohan.'
+    poster: null,
+    description: 'Licensed title — no verified free in-room source yet. Watch with your own provider account, the CoGether Extension, or screen share.'
   },
   {
     id: 'yt-kSfgo_VS4U4',
@@ -604,7 +630,7 @@ class CoWatchDiscoveryService {
               streamUrl: `https://www.youtube.com/watch?v=${vid}`,
               externalUrl: `https://www.youtube.com/watch?v=${vid}`,
               free: true,
-              attribution: 'YouTube Data API v3 Official Embed'
+              attribution: 'YouTube Data API v3 (rights unverified until allowlisted)'
             });
           }
         }
@@ -627,10 +653,10 @@ class CoWatchDiscoveryService {
         providerName: c.author || 'YouTube',
         sourceType: 'YOUTUBE',
         playbackMode: 'YOUTUBE_PLAYER',
-        streamUrl: `https://www.youtube.com/watch?v=${c.ytId}`,
-        externalUrl: `https://www.youtube.com/watch?v=${c.ytId}`,
-        free: true,
-        attribution: 'Official Verified YouTube Embed'
+        streamUrl: c.ytId ? `https://www.youtube.com/watch?v=${c.ytId}` : null,
+        externalUrl: c.ytId ? `https://www.youtube.com/watch?v=${c.ytId}` : null,
+        free: !c.gated,
+        attribution: c.gated ? 'Rights not verified — playable source withheld' : 'Verified YouTube embed (rights ledger)'
       });
     }
     return collected;
@@ -682,9 +708,9 @@ class CoWatchDiscoveryService {
           providerName: c.author,
           sourceType: 'YOUTUBE',
           playbackMode: 'YOUTUBE_PLAYER',
-          streamUrl: `https://www.youtube.com/watch?v=${c.ytId}`,
-          externalUrl: `https://www.youtube.com/watch?v=${c.ytId}`,
-          free: true
+          streamUrl: c.ytId ? `https://www.youtube.com/watch?v=${c.ytId}` : null,
+          externalUrl: c.ytId ? `https://www.youtube.com/watch?v=${c.ytId}` : null,
+          free: !c.gated
         }));
 
     // Merge all items into a single clean catalog array, then apply

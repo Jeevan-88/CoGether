@@ -1,0 +1,82 @@
+/* Extension token panel — matches the existing CoWatch guide-strip look. */
+.cw-ext-panel {
+  margin: 18px 4vw 6px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(122, 21, 48, 0.28), rgba(10, 9, 11, 0.85));
+  color: #f2eef0;
+}
+.cw-ext-copy strong {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+.cw-ext-copy p {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c9c2c8;
+  max-width: 760px;
+}
+.cw-ext-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.cw-ext-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #c9c2c8;
+}
+.cw-ext-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.cw-ext-revoke {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f2eef0;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cw-ext-revoke:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cw-ext-fresh {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.cw-ext-fresh p {
+  margin: 0 0 10px;
+  color: #e8e2e6;
+}
+.cw-ext-token-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cw-ext-token-row code {
+  word-break: break-all;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.cw-ext-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: #ff8fa3;
+}

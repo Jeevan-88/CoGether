@@ -286,7 +286,7 @@ export default function CoWatchPartyRoom({
             />
           ) : activeStageMode === 'YOUTUBE' ? (
             <YouTubePlayerStage
-              videoId={content?.videoStreamUrl || 'jfKfPfyJRdk'}
+              videoId={content?.videoStreamUrl || null}
               contentTitle={content?.title}
               isHost={isHost}
               controlPolicy={controlPolicy}
@@ -296,7 +296,7 @@ export default function CoWatchPartyRoom({
             />
           ) : (
             <NativePlayerStage
-              videoSrc={content?.videoStreamUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'}
+              videoSrc={content?.videoStreamUrl || null}
               contentTitle={content?.title}
               isHost={isHost}
               controlPolicy={controlPolicy}

@@ -1,12 +1,19 @@
 // CoWatch playback-rights + search helpers (pure, unit-testable).
 //
-// Canonical rights source is movieCatalog.js: 20 `verified_playable`
-// public-domain titles with Archive.org MP4s and 20
-// `requires_licensed_direct_source` titles with NO licensed in-room source.
-// Hub/discovery rows sometimes carry a stray YouTube id for a licensed
-// title; that must never make it "free" or launchable in a room, and a
-// verified title must always play its canonical catalog URL (never a
-// silently substituted/wrong video).
+// Canonical rights ledger (must agree with
+// server/services/cowatch/rightsGate.js):
+//   * movieCatalog.js: 20 `verified_playable` public-domain titles with
+//     Archive.org MP4s and 20 `requires_licensed_direct_source` titles
+//     with NO licensed in-room source.
+//   * VERIFIED_YOUTUBE_EMBEDS below: the only YouTube ids that may be
+//     embedded in the client bundle or played in-room (open-license or
+//     official-channel embeds, basis recorded server-side).
+// Default is DENY: any other YouTube id — a stray upload of a licensed
+// title, an unverified full-movie upload, an unverified trailer id, or
+// a live discovery result — is gated metadata only. It must never make
+// a title "free" or launchable in a room, and a verified title must
+// always play its canonical catalog URL (never a silently
+// substituted/wrong video).
 import { MOVIE_CATALOG } from './movieCatalog.js';
 
 export function normalizeTitle(value) {
@@ -52,6 +59,40 @@ export function extractYouTubeId(urlOrId) {
 }
 
 const ARCHIVE_MP4_RE = /^https:\/\/archive\.org\/download\/[^/]+\/.+\.mp4(?:\?.*)?$/i;
+
+/**
+ * YouTube embeds cleared for in-room playback. Mirror of
+ * VERIFIED_YOUTUBE_EMBEDS in server/services/cowatch/rightsGate.js —
+ * keep the two in sync (test/cowatch_rights_ledger.test.js enforces it).
+ * Adding an id requires verifying the uploader is the rights holder /
+ * official distributor (or the work is open-license) and recording the
+ * basis in the server ledger.
+ */
+export const VERIFIED_YOUTUBE_EMBEDS = Object.freeze({
+  R6MlUcmOul8: 'OPEN_LICENSE_CC_BY', // Blender Studio open movie
+  WhWc3b3KhnY: 'OPEN_LICENSE_CC_BY', // Blender Studio open movie
+  UXqq0ZvbOnk: 'OPEN_LICENSE_CC_BY', // Blender Studio open movie
+  kSfgo_VS4U4: 'OFFICIAL_CHANNEL_EMBED', // Ani-One
+  'c-DZ_QlEjMs': 'OFFICIAL_CHANNEL_EMBED', // Ani-One
+  'WzXvV-XkbfY': 'OFFICIAL_CHANNEL_EMBED', // Ani-One
+  wBGpeINkeI8: 'OFFICIAL_CHANNEL_EMBED', // Aditya Movies
+  c3CCCvgg0sk: 'OFFICIAL_CHANNEL_EMBED', // DUST
+  '4xDzrJKXOOY': 'OFFICIAL_CHANNEL_EMBED', // Lofi Girl
+  lTRiuFIWV54: 'OFFICIAL_CHANNEL_EMBED', // Lofi Girl
+  '8mAITcNt710': 'OFFICIAL_CHANNEL_EMBED', // freeCodeCamp.org
+  WbM7GP7QoEM: 'OFFICIAL_CHANNEL_EMBED', // Veritasium
+  '4A4bQSm5BFY': 'OFFICIAL_CHANNEL_EMBED' // Red Bull
+});
+
+export function isVerifiedYouTubeId(ytId) {
+  return Boolean(ytId && Object.prototype.hasOwnProperty.call(VERIFIED_YOUTUBE_EMBEDS, ytId));
+}
+
+/** Verified trailer URL for an item, or null (unverified trailers are gated). */
+export function verifiedTrailerUrl(item) {
+  const trailerId = extractYouTubeId(item?.trailerYtId) || extractYouTubeId(item?.trailerUrl);
+  return isVerifiedYouTubeId(trailerId) ? `https://www.youtube.com/watch?v=${trailerId}` : null;
+}
 
 /**
  * Resolve what (if anything) may play in-room for a hub/discovery item.
@@ -100,18 +141,31 @@ export function resolvePlayback(item, catalog = MOVIE_CATALOG) {
   }
 
   const ytId = extractYouTubeId(item?.ytId) || extractYouTubeId(stream);
-  if (ytId) {
+  if (ytId && isVerifiedYouTubeId(ytId)) {
     return {
       status: 'youtube',
       playableInRoom: true,
       streamUrl: `https://www.youtube.com/watch?v=${ytId}`,
       ytId,
       catalogEntry: entry,
-      label: 'Free · YouTube'
+      label: 'Free · YouTube (verified embed)'
     };
   }
 
-  if (item?.trailerYtId || item?.trailerUrl) {
+  if (ytId || (item?.gated && (item.p === 'youtube' || item.sourceType === 'YOUTUBE' || item.rightsStatus === 'RIGHTS_UNVERIFIED'))) {
+    // Unverified YouTube source (or a server-gated row): honest
+    // unavailable state, never a silent wrong-video fallback.
+    return {
+      status: 'unavailable',
+      playableInRoom: false,
+      streamUrl: null,
+      ytId: null,
+      catalogEntry: entry,
+      label: 'Rights not verified — no in-room source yet'
+    };
+  }
+
+  if (verifiedTrailerUrl(item)) {
     return {
       status: 'external',
       playableInRoom: false,

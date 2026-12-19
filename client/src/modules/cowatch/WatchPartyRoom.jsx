@@ -26,7 +26,7 @@ export default function WatchPartyRoom({ roomId, username, onLeave }) {
     sendVideoSync
   } = useWebRTC(roomId, username, SIGNALING_URL);
 
-  const [videoUrl, setVideoUrl] = useState('https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1');
+  const [videoUrl, setVideoUrl] = useState('https://www.youtube.com/embed/lTRiuFIWV54?autoplay=1') // verified Lofi Girl embed (rights ledger);
   const [inputUrl, setInputUrl] = useState('');
   const [isPlaying, setIsPlaying] = useState(true);
   const [copied, setCopied] = useState(false);

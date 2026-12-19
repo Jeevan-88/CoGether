@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, AlertCircle, Play, Pause, Sparkles } from 'lucide-react';
+import { extractYouTubeId, isVerifiedYouTubeId } from '../cowatchPlayback.js';
 
 export default function YouTubePlayerStage({
   videoId,
@@ -13,8 +14,14 @@ export default function YouTubePlayerStage({
   const [hasEmbedError, setHasEmbedError] = useState(false);
   const iframeRef = useRef(null);
 
-  const cleanVideoId = videoId || 'jfKfPfyJRdk';
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${cleanVideoId}?enablejsapi=1&autoplay=1&rel=0&modestbranding=1&origin=${encodeURIComponent(window.location.origin)}`;
+  // Rights ledger default-deny: only verified embeds play here. No
+  // fallback video — an unverified/missing id is an honest unavailable
+  // state, never a silently substituted stream.
+  const extractedId = extractYouTubeId(videoId);
+  const cleanVideoId = isVerifiedYouTubeId(extractedId) ? extractedId : null;
+  const embedUrl = cleanVideoId
+    ? `https://www.youtube-nocookie.com/embed/${cleanVideoId}?enablejsapi=1&autoplay=1&rel=0&modestbranding=1&origin=${encodeURIComponent(window.location.origin)}`
+    : null;
 
   // Relay playback commands to YouTube IFrame via postMessage
   useEffect(() => {
@@ -43,7 +50,16 @@ export default function YouTubePlayerStage({
 
   return (
     <div className="theater-video-pane" style={{ position: 'relative', width: '100%', height: '100%', background: '#000' }}>
-      {hasEmbedError ? (
+      {!cleanVideoId ? (
+        <div className="companion-stage-box" style={{ maxWidth: '580px' }}>
+          <AlertCircle size={48} style={{ color: 'var(--cw-crimson-primary)' }} />
+          <h3 style={{ margin: 0, color: '#fff' }}>No Verified In-Room Source</h3>
+          <p style={{ color: 'var(--cw-text-secondary)', fontSize: '13px' }}>
+            This title has no rights-verified free source yet, so it cannot play in-room.
+            Watch together with your own provider account, the CoGether Extension, or screen share.
+          </p>
+        </div>
+      ) : hasEmbedError ? (
         <div className="companion-stage-box" style={{ maxWidth: '580px' }}>
           <AlertCircle size={48} style={{ color: 'var(--cw-crimson-primary)' }} />
           <h3 style={{ margin: 0, color: '#fff' }}>Playback Restricted by Creator</h3>

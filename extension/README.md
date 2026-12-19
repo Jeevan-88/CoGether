@@ -18,11 +18,14 @@ decrypts media and does not bypass DRM.
 
 1. Sign in to CoGether, create or join a CoWatch party room, and note the
    room code (e.g. `CW-XXXXXXXXXX`). You must be the host or a joined member.
-2. Click the **CoGether Sync** toolbar icon and enter:
+2. In CoWatch, use the **CoGether Extension sync** panel to create an
+   extension token (shown once; expires in 30 days; revoke anytime).
+   Never paste your account access token into the extension.
+3. Click the **CoGether Sync** toolbar icon and enter:
    - the room code,
    - the CoGether server URL (https, or `http://localhost:3001` for local dev),
-   - your CoGether access token for the same account.
-3. Click **Connect to Party**, then open the same title on your own
+   - the extension token (`cgext_…`) for the same account.
+4. Click **Connect to Party**, then open the same title on your own
    streaming account. Play/pause/seek syncs across the room; in a
    host-only room only the host's controls apply.
 
@@ -31,6 +34,8 @@ The extension polls
 local play/pause/seek events to the same endpoint, authenticated with
 `Authorization: Bearer <token>` (header only, never in the URL).
 
-Your token is stored in `chrome.storage.local` on this device only. Treat
-it like a password — anyone with it can act as your account until it
-expires. Enter a new token to replace it; it is never displayed back.
+Your extension token is stored in `chrome.storage.local` on this device
+only. It is scoped to extension-sync only (it cannot act as your
+account), expires, and can be revoked in CoWatch at any time. Treat it
+like a password until then. Enter a new token to replace it; it is
+never displayed back.
