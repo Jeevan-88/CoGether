@@ -568,6 +568,191 @@ GAME_LANDING_DATA['vault-cipher'] = builtinLanding(
    ['Shared Vault', 'Everyone in the room cracks the identical hourly code.']]
 );
 
+
+/**
+ * Sprint 4 key-art: drawn SVG scenes (track perspective, vale ridge,
+ * harbour crane, lanterns, serpent trail) — no emoji, no external assets.
+ */
+const wave4Art = (motif, colors, label, variant = 0) => {
+  const [c1, c2, accent] = colors;
+  const shift = variant * 60;
+  let scene = '';
+  if (motif === 'metro') {
+    scene = `<circle cx="${1180 - shift}" cy="240" r="120" fill="${accent}" opacity="0.9"/>`
+      + [0, 1, 2, 3, 4, 5].map((i) => {
+        const bx = i * 270 - 60 + (variant % 2) * 40;
+        const bh = 300 + ((i * 137) % 260);
+        return `<rect x="${bx}" y="${640 - bh}" width="190" height="${bh}" fill="rgba(10,8,28,0.72)"/>`
+          + [0, 1, 2, 3].map((r) => [0, 1, 2].map((c) =>
+            `<rect x="${bx + 26 + c * 52}" y="${660 - bh + r * 64}" width="30" height="38" fill="#ffd98a" opacity="${0.35 + ((i + r + c) % 3) * 0.3}"/>`).join('')).join('');
+      }).join('')
+      + `<polygon points="430,900 700,560 900,560 1170,900" fill="rgba(16,12,34,0.92)"/>`
+      + `<polygon points="640,900 770,560 786,560 730,900" fill="#cfd8e6"/>`
+      + `<polygon points="870,900 816,560 832,560 960,900" fill="#cfd8e6"/>`
+      + [0, 1, 2, 3, 4].map((i) => {
+        const y = 600 + i * 68;
+        const w = 90 + i * 90;
+        return `<rect x="${800 - w / 2}" y="${y}" width="${w}" height="${8 + i * 3}" fill="#5a4230"/>`;
+      }).join('')
+      + `<rect x="880" y="470" width="150" height="190" rx="16" fill="#b91c2e"/>`
+      + `<rect x="900" y="496" width="110" height="66" rx="10" fill="#bfe3ff"/>`
+      + `<rect x="880" y="600" width="150" height="18" fill="#ffd60a"/>`
+      + `<circle cx="916" cy="634" r="13" fill="#fff3c4"/><circle cx="994" cy="634" r="13" fill="#fff3c4"/>`
+      + [0, 1, 2].map((i) => `<circle cx="${800}" cy="${700 - i * 74}" r="${20 - i * 4}" fill="#ffc21f" stroke="#b45309" stroke-width="4"/>`).join('');
+  } else if (motif === 'vale') {
+    scene = `<circle cx="1260" cy="190" r="84" fill="#ffe9bd"/>`
+      + `<circle cx="1260" cy="190" r="150" fill="#ffe9bd" opacity="0.16"/>`
+      + `<polygon points="0,700 320,340 620,700" fill="rgba(20,12,40,0.8)"/>`
+      + `<polygon points="420,720 820,260 1220,720" fill="rgba(14,8,32,0.88)"/>`
+      + `<polygon points="980,720 1330,380 1600,720" fill="rgba(20,12,40,0.8)"/>`
+      + `<rect y="700" width="1600" height="200" fill="rgba(8,5,18,0.95)"/>`
+      + [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+        `<circle cx="${180 + i * 175 + (variant * 31) % 60}" cy="${760 - ((i * 53) % 180)}" r="${4 + (i % 3) * 2}" fill="#ffb02e"/>`).join('')
+      + `<path d="M800 300 L880 470 L920 700 L680 700 L720 470 Z" fill="#241736" stroke="#ff9650" stroke-width="5"/>`
+      + `<path d="M742 330 Q690 210 640 240 Q700 280 716 356 Z" fill="#57406e"/>`
+      + `<path d="M858 330 Q910 210 960 240 Q900 280 884 356 Z" fill="#57406e"/>`
+      + `<circle cx="766" cy="420" r="13" fill="#ffd98a"/><circle cx="834" cy="420" r="13" fill="#ffd98a"/>`
+      + `<circle cx="800" cy="540" r="26" fill="#ff8a3d"/>`;
+  } else if (motif === 'harbour') {
+    scene = `<circle cx="1240" cy="560" r="110" fill="${accent}"/>`
+      + `<rect y="640" width="1600" height="260" fill="rgba(16,12,40,0.9)"/>`
+      + [0, 1, 2, 3, 4, 5].map((i) =>
+        `<rect x="${120 + i * 250}" y="${690 + (i % 3) * 52}" width="${90 + (i % 2) * 70}" height="7" rx="3" fill="#ffbe78" opacity="${0.35 + (i % 3) * 0.22}"/>`).join('')
+      + `<rect x="120" y="120" width="1360" height="22" fill="#14102c"/>`
+      + `<rect x="180" y="120" width="20" height="520" fill="#14102c"/>`
+      + `<path d="M190 60 L120 120 L1480 120 Z" fill="none" stroke="#14102c" stroke-width="10"/>`
+      + `<line x1="800" y1="142" x2="700" y2="300" stroke="#0d0a20" stroke-width="7"/>`
+      + `<line x1="800" y1="142" x2="900" y2="300" stroke="#0d0a20" stroke-width="7"/>`
+      + [0, 1, 2, 3].map((i) => {
+        const w = 300 - i * 26;
+        const y = 640 - (i + 1) * 86;
+        return `<rect x="${800 - w / 2}" y="${y}" width="${w}" height="80" fill="hsl(${28 + i * 5} 50% ${40 + i * 4}%)" stroke="#3d2410" stroke-width="6"/>`
+          + `<line x1="${800 - w / 2 + 8}" y1="${y + 72}" x2="${800 + w / 2 - 8}" y2="${y + 8}" stroke="rgba(61,36,16,0.7)" stroke-width="6"/>`;
+      }).join('')
+      + `<rect x="660" y="300" width="280" height="80" fill="hsl(36 55% 48%)" stroke="#3d2410" stroke-width="6"/>`;
+  } else if (motif === 'lantern') {
+    scene = [0, 1, 2, 3, 4].map((i) => {
+      const x = 220 + i * 290 + (variant % 2) * 50;
+      const y = 200 + ((i * 97) % 150);
+      const r = 74 - (i % 2) * 16;
+      const hue = [8, 36, 350, 44, 18][i];
+      return `<line x1="${x}" y1="0" x2="${x}" y2="${y - r}" stroke="rgba(255,220,170,0.6)" stroke-width="4"/>`
+        + `<circle cx="${x}" cy="${y}" r="${r * 1.7}" fill="hsl(${hue} 96% 58%)" opacity="0.16"/>`
+        + `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.82}" fill="hsl(${hue} 94% 60%)"/>`
+        + `<ellipse cx="${x}" cy="${y - r * 0.18}" rx="${r * 0.55}" ry="${r * 0.42}" fill="hsl(${hue} 100% 84%)"/>`
+        + [-0.6, -0.3, 0, 0.3, 0.6].map((o) =>
+          `<path d="M${x + o * r} ${y - r * 0.78} Q${x + o * r * 1.25} ${y} ${x + o * r} ${y + r * 0.78}" fill="none" stroke="rgba(120,45,5,0.45)" stroke-width="4"/>`).join('');
+    }).join('')
+      + ['L', 'A', 'N', 'T', 'E', 'R', 'N'].map((ch, i) => {
+        const x = 380 + i * 122;
+        return `<rect x="${x}" y="620" width="102" height="118" rx="20" fill="#ffc95e" stroke="#e07f1f" stroke-width="5"/>`
+          + `<text x="${x + 51}" y="700" font-family="sans-serif" font-size="62" font-weight="bold" fill="#4a2405" text-anchor="middle">${ch}</text>`;
+      }).join('');
+  } else {
+    // serpent: checker meadow + tapered trail + orb
+    scene = [0, 1, 2, 3, 4, 5, 6, 7].map((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+      `<rect x="${c * 200}" y="${r * 113}" width="200" height="113" fill="${(r + c) % 2 ? 'rgba(10,40,26,0.55)' : 'rgba(22,70,44,0.55)'}"/>`).join('')).join('')
+      + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => {
+        const x = 180 + i * 128;
+        const y = 640 - Math.sin(i * 0.85 + variant) * 190 - i * 22;
+        const r = 58 - i * 3.6;
+        return `<circle cx="${x}" cy="${y}" r="${r}" fill="hsl(${152 - i * 5} 72% ${34 + i * 2}%)" stroke="rgba(6,30,18,0.6)" stroke-width="4"/>`;
+      }).join('')
+      + `<circle cx="1360" cy="300" r="86" fill="#ffbe28" opacity="0.22"/>`
+      + `<circle cx="1360" cy="300" r="44" fill="#ffc21f" stroke="#b45309" stroke-width="6"/>`
+      + `<circle cx="1344" cy="284" r="13" fill="#fff8e6"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900">`
+    + `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>`
+    + `<rect width="1600" height="900" fill="url(#g)"/>${scene}`
+    + `<text x="800" y="838" font-family="sans-serif" font-size="58" font-weight="bold" `
+    + `fill="rgba(255,255,255,0.94)" text-anchor="middle">${label}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
+
+const wave4Landing = (id, title, subtitle, motif, colors, about, howToPlay, features) => ({
+  id,
+  title,
+  subtitle,
+  scenes: [0, 1, 2, 3].map((i) => ({ image: wave4Art(motif, colors, title, i) })),
+  about: { title: `About ${title}`, desc1: about, image: wave4Art(motif, colors, title, 1) },
+  howToPlay: howToPlay.map(([t, desc], i) => ({ step: `0${i + 1}`, title: t, desc })),
+  features: features.map(([t, desc]) => ({ title: t, desc })),
+  modes: [
+    { name: 'Solo', desc: 'Play at your own pace and chase your best score.' },
+    { name: 'Room Duel', desc: 'Invite a friend — scores sync live in the split-screen arena.' },
+  ],
+  ctaHeadline: `Ready to Play ${title}?`,
+  ctaSubtext: 'An original CoGether game, built in-house. No downloads, plays right in the room.',
+  isPlayable: true,
+});
+
+GAME_LANDING_DATA['metro-rush'] = wave4Landing(
+  'metro-rush', 'Metro Rush',
+  'Our flagship 3D runner on the sunset metro line.',
+  'metro', ['#2b1b4d', '#8a3b2e', '#ffb02e'],
+  'A full 3D endless runner built for CoGether: a living sunset city, lit towers, real trains with headlights blazing, and a runner who leaps, slides and rides train roofs. Three hearts, rising speed, and a course seeded hourly so the whole room races the identical line.',
+  [['Switch Lanes', 'Arrow keys, A/D, swipe, or the on-screen pads.'],
+   ['Jump & Slide', 'Leap striped barriers, slide under sign gantries, dodge the trains — or hit a ramp and ride the roof.'],
+   ['Grab Coins', 'Coin lines, arcs and roof trails. Speed and the camera FOV climb the longer you survive.']],
+  [['Real 3D City', 'Textured track, lit facades, soft shadows, fog and ACES tone mapping.'],
+   ['Train Roofs', 'Ramps launch you onto moving rooftops for the best coin trails.'],
+   ['Phone Friendly', 'Quality tiers cap pixel ratio and shadows for low-end devices.']]
+);
+
+GAME_LANDING_DATA['ember-vale'] = wave4Landing(
+  'ember-vale', 'Ember Vale',
+  'Five encounters. One Ashen Warden. No second tonic.',
+  'vale', ['#150e2e', '#8a3b2e', '#ffb02e'],
+  'An RPG-lite gauntlet through a dusk vale of imps, wraiths and golems, ending with the Ashen Warden. Strike to build ember, spend it on Emberfall, guard to halve the pain, and ration three tonics across five seeded fights.',
+  [['Strike & Build', 'Every strike banks ember toward your heavy attack.'],
+   ['Emberfall', 'Spend 40 ember on a devastating blow — timing it ends fights early.'],
+   ['Guard & Tonics', 'Guard halves damage and gathers ember. Three tonics must last the vale.']],
+  [['Seeded Gauntlet', 'The same five foes in the same order for everyone in the room.'],
+   ['Painted Vale', 'Layered ridges, drifting embers and rim-lit foes, drawn in-engine.'],
+   ['Boss Finale', 'The Ashen Warden hits hard — arrive with ember and tonics saved.']]
+);
+
+GAME_LANDING_DATA['harbour-stack'] = wave4Landing(
+  'harbour-stack', 'Harbour Stack',
+  'Fifteen crates. One crane. Steady hands.',
+  'harbour', ['#1b2a52', '#c95f3d', '#f2a65a'],
+  'A dusk harbour, a swinging crane and a tower of timber crates. Drop each crate flush: overhang is trimmed away, perfect drops regrow the crate a little, and the crane swings faster with every crate. Fifteen stacked wins the shift.',
+  [['Watch the Swing', 'The crate sweeps side to side, faster as the tower grows.'],
+   ['Drop Flush', 'Tap, click or press Space. Dashed guides mark the tower edges.'],
+   ['Chase Perfects', 'A flush drop snaps in, scores a bonus and widens the next crate.']],
+  [['Trimmed Overhang', 'Sloppy drops shrink your tower — precision compounds.'],
+   ['Painted Harbour', 'Shimmering water, crane silhouettes and plank-textured crates.'],
+   ['Fair Duels', 'The crane pattern is seeded hourly for the whole room.']]
+);
+
+GAME_LANDING_DATA['letter-lantern'] = wave4Landing(
+  'letter-lantern', 'Letter Lantern',
+  'Eight words glowing in the dark.',
+  'lantern', ['#241145', '#0b0720', '#ffc95e'],
+  'An anagram game under a string of swaying lanterns. Eight seeded words, each with a clue: tap the glowing letter tiles in order, protect your streak, and light every lantern. Three wrong tries reveal the word.',
+  [['Read the Clue', 'Every lantern hides a word and a hint.'],
+   ['Tap the Tiles', 'Spell it in order. Undo is free; wrong tries are not.'],
+   ['Protect the Streak', 'Consecutive solves stack bonus points. Six of eight wins.']],
+  [['Seeded Words', 'Everyone in the room unscrambles the identical eight words.'],
+   ['Streak Scoring', 'Longer words and longer streaks score more.'],
+   ['No Typing Needed', 'Big glowing tiles, made for touch.']]
+);
+
+GAME_LANDING_DATA['serpent-trail'] = wave4Landing(
+  'serpent-trail', 'Serpent Trail',
+  'Grow to twenty. Mind your own tail.',
+  'serpent', ['#0b2e1f', '#07170f', '#5eead4'],
+  'A moonlit meadow, a hungry serpent and a trail of ember orbs. Eat to grow, speed up as you lengthen, and reach length twenty to become a legend of the meadow. Every fifth orb is golden — and your own tail is not food.',
+  [['Steer', 'Arrow keys, WASD, swipe, or the on-screen pad.'],
+   ['Eat Orbs', 'Each orb grows you by one. Golden orbs are worth triple.'],
+   ['Reach Twenty', 'Length twenty wins. Walls and your own tail end the trail.']],
+  [['Seeded Trail', 'Orb spawns are seeded hourly — identical trail for the room.'],
+   ['Speed Ramp', 'The longer you grow, the faster you glide.'],
+   ['Painted Meadow', 'Checker grass, moonlight and a tapered gradient serpent.']]
+);
+
 export const getGameLandingData = (gameId, game = null) => {
   if (GAME_LANDING_DATA[gameId]) {
     return GAME_LANDING_DATA[gameId];

@@ -16,6 +16,11 @@ export const BUILTIN_GAME_IDS = new Set([
   'mosaic-slide',      // sliding puzzle
   'tide-claim',        // disc-flipping strategy
   'vault-cipher',      // code deduction
+  'metro-rush',        // flagship 3D endless runner (Three.js)
+  'ember-vale',        // RPG-lite gauntlet
+  'harbour-stack',     // crane timing stacker
+  'letter-lantern',    // anagram rounds
+  'serpent-trail',     // grid serpent
 ]);
 
 export function isBuiltinGame(id) {

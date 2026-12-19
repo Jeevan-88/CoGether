@@ -16,6 +16,11 @@ const LAZY_GAMES = {
   'mosaic-slide': lazy(() => import('./MosaicSlide.jsx')),
   'tide-claim': lazy(() => import('./TideClaim.jsx')),
   'vault-cipher': lazy(() => import('./VaultCipher.jsx')),
+  'metro-rush': lazy(() => import('./MetroRush.jsx')),
+  'ember-vale': lazy(() => import('./EmberVale.jsx')),
+  'harbour-stack': lazy(() => import('./HarbourStack.jsx')),
+  'letter-lantern': lazy(() => import('./LetterLantern.jsx')),
+  'serpent-trail': lazy(() => import('./SerpentTrail.jsx')),
 };
 
 export default function BuiltinGame({ gameId, currentUsername = 'You' }) {

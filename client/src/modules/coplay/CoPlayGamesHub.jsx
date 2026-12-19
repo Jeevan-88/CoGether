@@ -287,6 +287,61 @@ const MASTER_GAMES = [
     ok: 1
   },
   {
+    id: 'metro-rush',
+    n: 'Metro Rush',
+    s: 'custom',
+    c: ['action', 'popular', 'racing'],
+    p: 1,
+    h: ['#FF8A3D', '#2B1B4D'],
+    sh: 'ci',
+    d: 'Flagship 3D endless runner on a sunset metro line. Switch lanes, leap barriers, slide under gantries, ride train roofs off ramps and grab coins as the speed climbs.',
+    ok: 1
+  },
+  {
+    id: 'ember-vale',
+    n: 'Ember Vale',
+    s: 'custom',
+    c: ['story', 'popular'],
+    p: 1,
+    h: ['#FFB02E', '#241736'],
+    sh: 'hex',
+    d: 'RPG-lite gauntlet: five seeded encounters through a dusk vale ending with the Ashen Warden. Strike, guard, unleash Emberfall and ration your tonics.',
+    ok: 1
+  },
+  {
+    id: 'harbour-stack',
+    n: 'Harbour Stack',
+    s: 'custom',
+    c: ['puzzle', 'popular'],
+    p: 1,
+    h: ['#F2A65A', '#1B2A52'],
+    sh: 'sq',
+    d: 'Timing stacker at a dusk harbour. Drop swinging crates flush on the tower — overhang is trimmed, perfect drops regrow the crate, fifteen crates wins.',
+    ok: 1
+  },
+  {
+    id: 'letter-lantern',
+    n: 'Letter Lantern',
+    s: 'custom',
+    c: ['puzzle', '2p'],
+    p: 1,
+    h: ['#FFC95E', '#1D1438'],
+    sh: 'ci',
+    d: 'Anagram game under glowing lanterns. Eight seeded words with clues — tap the letter tiles in order, protect your streak, light every lantern.',
+    ok: 1
+  },
+  {
+    id: 'serpent-trail',
+    n: 'Serpent Trail',
+    s: 'custom',
+    c: ['action', 'popular'],
+    p: 1,
+    h: ['#5EEAD4', '#0B2E1F'],
+    sh: 'hex',
+    d: 'Grid serpent in a moonlit meadow. Eat ember orbs to grow to length twenty — every fifth orb is golden, and your own tail is not food.',
+    ok: 1
+  },
+  {
     id: 'drift',
     n: 'Neon Drift',
     s: 'commercial',

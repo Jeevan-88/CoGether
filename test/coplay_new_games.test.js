@@ -277,9 +277,9 @@ function check(name, cond) {
     const entries = [...hub.matchAll(/\{\s*\n\s*id: '([^']+)',([\s\S]*?)\n\s*\}/g)]
       .map((m) => ({ id: m[1], body: m[2] }))
       .filter((e) => e.body.includes("n: '"));
-    check('catalog: 25 games listed', entries.length === 25);
+    check('catalog: 30 games listed', entries.length === 30);
     const playable = entries.filter((e) => /\bok: 1/.test(e.body));
-    check('catalog: 18 playable (13 before + 5 wave-3)', playable.length === 18);
+    check('catalog: 23 playable (18 before + 5 wave-4)', playable.length === 23);
     const placeholders = entries.filter((e) => !/\bok: 1/.test(e.body));
     check('catalog: 7 placeholders remain honestly gated (no ok, no launchUrl)',
       placeholders.length === 7 &&
