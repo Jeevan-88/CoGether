@@ -93,3 +93,52 @@ test('search is case/diacritic-insensitive, partial, multi-word, trimmed, null-s
   assert.equal(matchesSearch(null, 'akira'), false);
   assert.equal(normalizeTitle('SPY × FAMILY CODE: White'), 'spy family code white');
 });
+
+test('rights regression: zero ytId/stream leakage for every gated title', () => {
+  const strayId = 'ZZZZZZZZZZZ';
+  const licensed = MOVIE_CATALOG.filter((m) => m.playableStatus !== 'verified_playable');
+  assert.equal(licensed.length, 20);
+  for (const m of licensed) {
+    // Even if a discovery/hub row smuggles in a stray upload id, a
+    // stream URL and a trailer id, nothing playable may come back.
+    const r = resolvePlayback({
+      t: m.title, p: 'youtube', free: true, gated: true,
+      ytId: strayId,
+      stream: `https://www.youtube.com/watch?v=${strayId}`,
+      videoStreamUrl: `https://www.youtube.com/embed/${strayId}`,
+      trailerYtId: strayId,
+      trailerUrl: `https://youtu.be/${strayId}`
+    });
+    assert.equal(r.playableInRoom, false, m.title);
+    assert.equal(r.ytId, null, m.title);
+    assert.equal(r.streamUrl, null, m.title);
+    assert.ok(!JSON.stringify(r).includes(strayId), `${m.title} leaks stray ytId`);
+    assert.equal(verifiedTrailerUrl({ trailerYtId: strayId }), null, m.title);
+  }
+  // Unverified non-catalog uploads: same zero-leakage rule.
+  const r = resolvePlayback({ t: 'Random Upload', p: 'youtube', ytId: strayId, gated: true });
+  assert.equal(r.ytId, null);
+  assert.ok(!JSON.stringify(r).includes(strayId));
+});
+
+test('search polish: year tokens, ranking, empty query/result states', () => {
+  const items = [
+    { t: 'House on Haunted Hill', y: '1959 · 1h 15m', language: 'English' },
+    { t: 'Night of the Living Dead', y: '1968 · 1h 36m', language: 'English' },
+    { t: 'Night', y: '2020', language: 'Hindi' },
+    { t: 'The Night Manager', y: '2016', language: 'English' }
+  ];
+  assert.deepEqual(searchItems(items, 'night 1968').map((i) => i.t),
+    ['Night of the Living Dead']);
+  // Exact title ranks before prefix/contains matches.
+  assert.deepEqual(searchItems(items, 'night').map((i) => i.t),
+    ['Night', 'Night of the Living Dead', 'The Night Manager']);
+  // Token order does not matter; punctuation/diacritics normalise.
+  assert.deepEqual(searchItems(items, 'dead, living!').map((i) => i.t),
+    ['Night of the Living Dead']);
+  // Empty states: blank query = everything, no match = [].
+  assert.equal(searchItems(items, '   ').length, items.length);
+  assert.deepEqual(searchItems(items, 'zzzz-nothing'), []);
+  assert.deepEqual(searchItems(null, 'night'), []);
+  assert.deepEqual(searchItems(undefined, ''), []);
+});

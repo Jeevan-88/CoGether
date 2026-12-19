@@ -19,10 +19,9 @@ export default function CodeSandbox({
   const [viewMode, setViewMode] = useState('split'); // 'split', 'editor', 'preview'
 
   useEffect(() => {
-    if (initialCode) {
-      setCode(initialCode);
-      setPreviewDoc(initialCode);
-    }
+    setCode(initialCode || '');
+    setPreviewDoc(initialCode || '');
+    setTestResults(null);
   }, [initialCode]);
 
   // Update preview on manual trigger or debounced edit
@@ -58,10 +57,11 @@ export default function CodeSandbox({
   };
 
   const handleResetCode = () => {
-    if (activeProblem?.starter_code) {
-      setCode(activeProblem.starter_code);
-      setPreviewDoc(activeProblem.starter_code);
-    }
+    // Lesson practice mode has no activeProblem: reset to the lesson's
+    // starter code (previously Reset silently did nothing there).
+    const starter = activeProblem?.starter_code ?? initialCode ?? '';
+    setCode(starter);
+    setPreviewDoc(starter);
     setTestResults(null);
   };
 
@@ -134,6 +134,17 @@ export default function CodeSandbox({
               className="cs-code-textarea"
               value={code}
               onChange={(e) => setCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Tab') return;
+                e.preventDefault();
+                const el = e.currentTarget;
+                const { selectionStart, selectionEnd } = el;
+                const next = `${code.slice(0, selectionStart)}  ${code.slice(selectionEnd)}`;
+                setCode(next);
+                requestAnimationFrame(() => {
+                  el.selectionStart = el.selectionEnd = selectionStart + 2;
+                });
+              }}
               placeholder="Write your HTML and CSS markup here..."
               spellCheck={false}
             />

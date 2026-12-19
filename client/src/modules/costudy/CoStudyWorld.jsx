@@ -9,7 +9,7 @@ import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
 import MergedCameraView from './MergedCameraView';
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
-import { searchCatalog, totalLocalLessons, mergeCompletedNodeIds } from './data/localCatalog.js';
+import { searchCatalog, totalLocalLessons, syncLocalProgressToServer, getCompletedNodeIds, knownNodeIds } from './data/localCatalog.js';
 
 /**
  * CoStudy World — 2D Learning City & Gamified CSE Knowledge World
@@ -43,11 +43,19 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
   const [showCampusModal, setShowCampusModal] = useState(false);
 
   // Gamification Player Stats (hydrated from /api/v1/costudy/progress when authenticated)
-  const [playerStats, setPlayerStats] = useState({
-    level: 1,
-    xp: 0,
+  const [playerStats, setPlayerStats] = useState(() => {
+    // Guest/device-local completions count toward XP too; previously the
+    // HUD reset to 0 XP on every reload despite saved local progress.
+    // Signed-in server stats replace this when they arrive.
+    const known = knownNodeIds();
+    const localDone = [...getCompletedNodeIds()].filter((id) => known.has(id)).length;
+    const xp = localDone * 100;
+    return {
+    level: 1 + Math.floor(xp / 200),
+    xp,
     streakDays: 0,
     activeMission: `${totalLocalLessons()} lessons open across the city`
+    };
   });
 
   React.useEffect(() => {
@@ -60,8 +68,15 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data?.success) {
-          // Sync server completions into local progress (cross-device).
-          mergeCompletedNodeIds(data.completedNodeIds);
+          // Two-way merge: server completions sync down (cross-device)
+          // and guest/device-local completions push up to the account,
+          // so signing in never loses progress made as a guest.
+          syncLocalProgressToServer({
+            fetchFn: (...args) => fetch(...args),
+            apiBase: API_URL,
+            accessToken,
+            serverNodeIds: data.completedNodeIds
+          }).catch(() => {});
         }
         if (!cancelled && data?.success && data?.progress) {
           setPlayerStats((prev) => ({
@@ -89,9 +104,19 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     setCurrentView('LESSON_STAGE');
   };
 
-  // Node completed handler
+  // Node completed handler: +100 XP once per node per session (the
+  // initial XP already counts previously completed local nodes).
+  const countedNodesRef = React.useRef(null);
+  if (countedNodesRef.current === null) {
+    countedNodesRef.current = new Set(getCompletedNodeIds());
+  }
   const handleNodeComplete = (nodeId) => {
-    setPlayerStats((prev) => ({ ...prev, xp: prev.xp + 100 }));
+    if (countedNodesRef.current.has(nodeId)) return;
+    countedNodesRef.current.add(nodeId);
+    setPlayerStats((prev) => {
+      const xp = prev.xp + 100;
+      return { ...prev, xp, level: 1 + Math.floor(xp / 200) };
+    });
   };
 
   // Selection from University Semester Modal. The curriculum API returns
@@ -166,7 +191,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
                 style={{
                   position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, zIndex: 50,
                   background: '#FFFDF4', border: '2px solid #0B0B0B', borderRadius: '10px',
-                  boxShadow: '4px 4px 0 #0B0B0B', overflow: 'hidden', minWidth: '300px'
+                  boxShadow: '4px 4px 0 #0B0B0B', overflow: 'hidden', minWidth: 'min(300px, 88vw)'
                 }}
               >
                 {searchResults.length === 0 ? (
@@ -314,8 +339,8 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
         {/* 1. 2D City Map View */}
         {currentView === 'CITY_MAP' && (
-          <div style={{ display: 'flex', flex: 1, minHeight: 0, width: '100%' }}>
-            <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
+          <div className="cs-city-layout" style={{ display: 'flex', flex: 1, minHeight: 0, width: '100%' }}>
+            <div className="cs-city-map-wrap" style={{ flex: 1, minWidth: 0, display: 'flex' }}>
               <LearningCityMap
                 searchQuery={searchQuery}
                 onSelectBuilding={handleSelectBuilding}
@@ -345,6 +370,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             nodeId={selectedNode?.id || 'node_html_01'}
             subject={subjectContext}
             onNodeComplete={handleNodeComplete}
+            onSelectNode={handleSelectNode}
             onBackToRoadmap={() => setCurrentView('BUILDING_INTERIOR')}
           />
         )}

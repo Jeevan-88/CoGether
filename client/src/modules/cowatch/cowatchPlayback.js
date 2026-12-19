@@ -196,14 +196,35 @@ export function matchesSearch(item, query, platformName = '') {
       item?.language || '',
       item?.subCategory || '',
       item?.genre || '',
+      // Year/runtime line ("1968 · 1h 36m") so "night 1968" types work.
+      item?.y || item?.year || '',
       platformName || item?.p || ''
     ].join(' ')
   );
   return q.split(' ').every((token) => haystack.includes(token));
 }
 
+/**
+ * Tokenised search with relevance ranking: exact title first, then
+ * title-prefix, then title-contains, then metadata-only matches.
+ * Stable within a rank (original catalog order preserved). An empty
+ * query returns the items unchanged; a query with no matches returns
+ * [] so the UI can show its empty state.
+ */
 export function searchItems(items, query, platformNames = {}) {
-  return (items || []).filter((item) =>
-    matchesSearch(item, query, platformNames[item?.p] || '')
-  );
+  const list = items || [];
+  const q = normalizeTitle(query);
+  if (!q) return [...list];
+  const rank = (item) => {
+    const title = normalizeTitle(item?.t || item?.title || '');
+    if (title === q) return 0;
+    if (title.startsWith(`${q} `) || title.startsWith(q)) return 1;
+    if (q.split(' ').every((token) => title.includes(token))) return 2;
+    return 3;
+  };
+  return list
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => matchesSearch(item, query, platformNames[item?.p] || ''))
+    .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+    .map(({ item }) => item);
 }

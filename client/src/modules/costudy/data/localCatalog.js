@@ -22,6 +22,7 @@
  */
 
 import { EXTRA_COURSES, EXTRA_NODES_BY_COURSE } from './moreCourses.js';
+import { WAVE3_COURSES } from './wave3Courses.js';
 
 // ── Districts (mirror seed; grid_x/grid_y are map-canvas coordinates) ──
 const DISTRICT_DEFS = [
@@ -548,6 +549,8 @@ export const LOCAL_COURSES = [
 
 // ── Wave 2 merge: new courses + extension lessons (moreCourses.js) ─────
 for (const course of EXTRA_COURSES) LOCAL_COURSES.push(course);
+// ── Wave 3 merge: TypeScript + Docker courses (wave3Courses.js) ────────
+for (const course of WAVE3_COURSES) LOCAL_COURSES.push(course);
 for (const [slug, extraNodes] of Object.entries(EXTRA_NODES_BY_COURSE)) {
   const course = LOCAL_COURSES.find((c) => c.subject.slug === slug);
   if (course) course.nodes.push(...extraNodes);
@@ -640,10 +643,29 @@ export function totalLocalLessons() {
  * Search courses and lessons by typing. Returns
  * [{ type:'course'|'lesson', title, subtitle, building, node? }]
  */
+// Search text normalisation: case/diacritic-insensitive, punctuation
+// splits tokens so "node.js", "docker-compose" and "css-grid" type the
+// way people expect.
+export function normalizeSearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9+#]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+export function searchTokens(query) {
+  return normalizeSearchText(query).split(' ').filter(Boolean);
+}
+
 export function searchCatalog(query, limit = 8) {
-  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  const tokens = searchTokens(query);
   if (!tokens.length) return [];
-  const matches = (text) => tokens.every((t) => norm(text).includes(t));
+  const matches = (text) => {
+    const haystack = ` ${normalizeSearchText(text)} `;
+    return tokens.every((t) => haystack.includes(t));
+  };
   const results = [];
   for (const course of LOCAL_COURSES) {
     const building = {
@@ -663,6 +685,9 @@ export function searchCatalog(query, limit = 8) {
     }
     for (const node of course.nodes) {
       if (matches([
+        // Course/building names included so multi-token queries like
+        // "typescript union" or "docker volumes" find the lesson.
+        course.subject.name, course.subject.building_name,
         node.title, node.description, node.lesson?.title,
         node.lesson?.summary, ...(node.lesson?.key_takeaways || [])
       ].filter(Boolean).join(' '))) {
@@ -695,16 +720,21 @@ export function courseProgress(course, completedIds = new Set()) {
  * honest coming-soon branches; pass a query to filter to matches only.
  */
 export function getCourseTree(completedIds = new Set(), query = '') {
-  const tokens = norm(query).split(/\s+/).filter(Boolean);
-  const matches = (text) => !tokens.length || tokens.every((t) => norm(text).includes(t));
+  const tokens = searchTokens(query);
+  const matches = (text) => !tokens.length
+    || tokens.every((t) => normalizeSearchText(text).includes(t));
   return LOCAL_DISTRICTS.map((district) => {
     const courses = LOCAL_COURSES
       .filter((c) => LOCAL_BUILDINGS.find((b) => b.id === c.subject.building_id)?.district_id === district.id)
       .map((course) => {
-        const courseMatches = matches(`${course.subject.name} ${course.subject.building_name}`);
+        const courseMatches = matches(
+          `${course.subject.name} ${course.subject.building_name} ${course.subject.description}`);
         const lessons = course.nodes
           .filter((n) => n.lesson)
-          .filter((n) => courseMatches || matches(`${n.title} ${n.lesson.title} ${n.description}`))
+          // Course name included: "typescript union" must keep the
+          // TypeScript branch (token 1 matches the course, token 2 the lesson).
+          .filter((n) => courseMatches || matches(
+            `${course.subject.name} ${course.subject.building_name} ${n.title} ${n.lesson.title} ${n.description}`))
           .map((n) => ({
             id: n.id, node_order: n.node_order, title: n.lesson.title,
             nodeTitle: n.title, completed: completedIds.has(n.id)
@@ -754,14 +784,34 @@ export function getLocalCurriculum() {
     [entry('html-foundations'), entry('python-basics'), entry('maths-for-ai', 'Engineering Mathematics I', 4)],
     [entry('css-mastery'), entry('sql-basics')],
     [entry('data-structures', null, 4), entry('javascript-core')],
-    [entry('react-basics'), entry('nodejs-apis')],
-    [], [], [], []
+    [entry('react-basics'), entry('nodejs-apis'), entry('typescript-basics')],
+    [entry('docker-basics')],
+    [], [], []
   ].map((courses, i) => ({
     semesterNumber: i + 1,
     yearNumber: Math.ceil((i + 1) / 2),
     courses: courses.filter(Boolean)
   }));
   return { degree: 'B.Tech CSE', semesters, source: 'local' };
+}
+
+/** Next lesson in the same course, or null at the end / unknown node. */
+export function getNextLocalNode(nodeId) {
+  for (const course of LOCAL_COURSES) {
+    const idx = course.nodes.findIndex((n) => n.id === nodeId);
+    if (idx === -1) continue;
+    const next = course.nodes[idx + 1];
+    if (!next) return null;
+    return {
+      node: { id: next.id, node_order: next.node_order, title: next.title },
+      subject: course.subject,
+      building: {
+        id: course.subject.building_id, slug: course.subject.building_slug,
+        name: course.subject.building_name, district_id: null
+      }
+    };
+  }
+  return null;
 }
 
 // ── Local progress (until server progress covers local node ids) ────────
@@ -771,7 +821,7 @@ export function getCompletedNodeIds() {
   try {
     const raw = globalThis.localStorage?.getItem(PROGRESS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed : []);
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string' && id) : []);
   } catch {
     return new Set();
   }
@@ -804,4 +854,75 @@ export function markNodeCompletedLocally(nodeId) {
   } catch {
     return getCompletedNodeIds();
   }
+}
+
+/** Every node id in the catalog (the only ids the server seed knows). */
+export function knownNodeIds() {
+  return new Set(LOCAL_COURSES.flatMap((c) => c.nodes.map((n) => n.id)));
+}
+
+/**
+ * Plan a guest→account / cross-device progress merge.
+ *
+ * Guest completions live only in local storage; signing in must not lose
+ * them, and a second device must see them afterwards. Given the local
+ * ids and the ids the server already has, returns:
+ *   merged — union (what this device should show), known ids only
+ *   toPush — local-only ids that still need POSTing to the account
+ * Unknown/stale ids (removed lessons, junk in storage) are dropped from
+ * both, so we never POST ids the server would 404. Union only: a merge
+ * never un-completes a lesson on either side.
+ */
+export function planProgressMerge(localIds, serverIds) {
+  const known = knownNodeIds();
+  const clean = (ids) => [...new Set(
+    (Array.isArray(ids) || ids instanceof Set ? [...ids] : [])
+      .filter((id) => typeof id === 'string' && known.has(id))
+  )];
+  const local = clean(localIds);
+  const server = new Set(clean(serverIds));
+  return {
+    merged: [...new Set([...local, ...server])].sort(),
+    toPush: local.filter((id) => !server.has(id)).sort()
+  };
+}
+
+/**
+ * Push local-only completions to the signed-in account, then merge the
+ * server set back into local storage. Injectable fetch for tests.
+ * Failures are reported per node and never throw: local progress stays
+ * intact and the next sign-in retries whatever did not land.
+ * Returns { merged:Set, pushed:string[], failed:string[] }.
+ */
+export async function syncLocalProgressToServer({
+  fetchFn, apiBase = '', accessToken, serverNodeIds = [], localIds
+} = {}) {
+  const local = localIds ? [...localIds] : [...getCompletedNodeIds()];
+  const { merged, toPush } = planProgressMerge(local, serverNodeIds);
+  const pushed = [];
+  const failed = [];
+  if (typeof fetchFn === 'function' && accessToken) {
+    for (const nodeId of toPush) {
+      try {
+        const res = await fetchFn(`${apiBase}/api/v1/costudy/nodes/${nodeId}/complete`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`
+          },
+          credentials: 'include',
+          // Guest quiz scores are not stored locally; completion itself
+          // is what merges (same payload shape LessonStage posts).
+          body: JSON.stringify({ status: 'COMPLETED', score: 100, masteryPct: 100 })
+        });
+        if (res && res.ok) pushed.push(nodeId);
+        else failed.push(nodeId);
+      } catch {
+        failed.push(nodeId);
+      }
+    }
+  } else {
+    failed.push(...toPush);
+  }
+  return { merged: mergeCompletedNodeIds(merged), pushed, failed };
 }

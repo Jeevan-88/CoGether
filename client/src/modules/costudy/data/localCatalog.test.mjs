@@ -14,7 +14,11 @@ import {
   searchCatalog,
   getLocalCurriculum,
   getCourseTree,
-  courseProgress
+  courseProgress,
+  planProgressMerge,
+  syncLocalProgressToServer,
+  getCompletedNodeIds,
+  markNodeCompletedLocally
 } from './localCatalog.js';
 
 test('city structure mirrors the seed: 15 districts, 28 buildings, all placed', () => {
@@ -75,11 +79,11 @@ test('ids are unique across courses, nodes and lessons', () => {
 });
 
 test('empty buildings report zero lessons (honest coming-soon)', () => {
-  assert.equal(buildingLessonCount({ slug: 'typescript-building', id: 'bld_typescript' }), 0);
+  assert.equal(buildingLessonCount({ slug: 'k8s-building', id: 'bld_k8s' }), 0);
   assert.ok(buildingLessonCount({ slug: 'html-building', id: 'bld_html' }) >= 4);
   assert.ok(buildingLessonCount({ slug: 'react-building', id: 'bld_react' }) >= 3);
   assert.ok(buildingLessonCount({ slug: 'nodejs-building', id: 'bld_nodejs' }) >= 3);
-  assert.equal(getLocalRoadmap('typescript-building'), null);
+  assert.equal(getLocalRoadmap('k8s-building'), null);
   assert.equal(getLocalNode('node_does_not_exist'), null);
 });
 
@@ -105,11 +109,11 @@ test('local curriculum maps semesters to real buildings', () => {
   }
 });
 
-test('wave 2: 9 courses / 26 lessons with integrity across all of them', () => {
-  assert.equal(LOCAL_COURSES.length, 9);
-  assert.equal(totalLocalLessons(), 26);
+test('wave 3: 11 courses / 32 lessons with integrity across all of them', () => {
+  assert.equal(LOCAL_COURSES.length, 11);
+  assert.equal(totalLocalLessons(), 32);
   const slugs = LOCAL_COURSES.map((c) => c.subject.slug);
-  for (const slug of ['react-basics', 'nodejs-apis']) assert.ok(slugs.includes(slug), slug);
+  for (const slug of ['react-basics', 'nodejs-apis', 'typescript-basics', 'docker-basics']) assert.ok(slugs.includes(slug), slug);
   // Every lesson: original-content shape (summary, sections, takeaways, quiz).
   for (const course of LOCAL_COURSES) {
     for (const node of course.nodes) {
@@ -139,8 +143,12 @@ test('course tree: districts -> courses -> lessons, progress, coming-soon', () =
   assert.equal(html.progress.total, 4);
   assert.equal(html.progress.pct, 50);
   assert.equal(html.lessons.filter((l) => l.completed).length, 2);
-  // Honest coming-soon: TypeScript building has no course yet.
-  assert.ok(web.comingSoonBuildings.some((b) => b.slug === 'typescript-building'));
+  // Wave 3 filled the TypeScript building; honest coming-soon remains
+  // for buildings without lessons (Kubernetes in the Cloud District).
+  assert.ok(web.courses.some((c) => c.subject.slug === 'typescript-basics'));
+  const cloud = tree.find((b) => b.district.slug === 'cloud');
+  assert.ok(cloud.courses.some((c) => c.subject.slug === 'docker-basics'));
+  assert.ok(cloud.comingSoonBuildings.some((b) => b.slug === 'k8s-building'));
   // Filtered tree only keeps matching branches.
   const filtered = getCourseTree(done, 'binary search');
   assert.ok(filtered.length >= 1 && filtered.every((b) => b.courses.length > 0));
@@ -148,4 +156,105 @@ test('course tree: districts -> courses -> lessons, progress, coming-soon', () =
   assert.deepEqual(getCourseTree(done, 'zzzz-nothing'), []);
   const react = getLocalCourse('react-building');
   assert.deepEqual(courseProgress(react, new Set()), { done: 0, total: 3, pct: 0 });
+});
+
+test('wave 3 lessons are searchable by typing (typescript + docker)', () => {
+  assert.ok(searchCatalog('typescript union').some((r) => r.node?.id === 'node_ts_03'));
+  assert.ok(searchCatalog('dockerfile').some((r) => r.node?.id === 'node_docker_02'));
+  assert.ok(searchCatalog('volumes compose').some((r) => r.node?.id === 'node_docker_03'));
+  assert.equal(buildingLessonCount({ slug: 'typescript-building', id: 'bld_typescript' }), 3);
+  assert.equal(buildingLessonCount({ slug: 'docker-building', id: 'bld_docker' }), 3);
+});
+
+test('progress merge plan: guest local + server union, unknown ids dropped', () => {
+  const plan = planProgressMerge(
+    ['node_ts_01', 'node_html_01', 'node_ts_01', 'node_gone_99', 42, null],
+    ['node_html_01', 'node_docker_01', 'junk']
+  );
+  assert.deepEqual(plan.merged, ['node_docker_01', 'node_html_01', 'node_ts_01']);
+  assert.deepEqual(plan.toPush, ['node_ts_01'], 'only local-only known ids need pushing');
+  assert.deepEqual(planProgressMerge([], []), { merged: [], toPush: [] });
+  assert.deepEqual(planProgressMerge(null, undefined), { merged: [], toPush: [] });
+  // Server-only progress (second device) merges down with nothing to push.
+  const down = planProgressMerge(new Set(), ['node_css_01']);
+  assert.deepEqual(down, { merged: ['node_css_01'], toPush: [] });
+});
+
+test('guest→account sync pushes local-only, merges server, survives failures', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v))
+  };
+  try {
+    // Guest completed two lessons on this device.
+    markNodeCompletedLocally('node_ts_01');
+    markNodeCompletedLocally('node_docker_02');
+    const calls = [];
+    const fetchFn = async (url, opts) => {
+      calls.push({ url, opts });
+      // One push fails (network), the other lands.
+      if (url.includes('node_docker_02')) throw new Error('offline');
+      return { ok: true, status: 200 };
+    };
+    const result = await syncLocalProgressToServer({
+      fetchFn, apiBase: 'https://api.example', accessToken: 'tok',
+      serverNodeIds: ['node_html_01'] // already on the account (other device)
+    });
+    assert.deepEqual(result.pushed, ['node_ts_01']);
+    assert.deepEqual(result.failed, ['node_docker_02']);
+    assert.equal(calls.length, 2, 'server-known ids are not re-pushed');
+    for (const c of calls) {
+      assert.match(c.url, /\/api\/v1\/costudy\/nodes\/node_(ts_01|docker_02)\/complete$/);
+      assert.equal(c.opts.method, 'POST');
+      assert.equal(c.opts.headers.Authorization, 'Bearer tok');
+    }
+    // Local view is the union and nothing was un-completed by the failure.
+    assert.deepEqual(
+      [...getCompletedNodeIds()].sort(),
+      ['node_docker_02', 'node_html_01', 'node_ts_01']
+    );
+    // Retry after reconnect: only the failed node is pushed.
+    const retry = await syncLocalProgressToServer({
+      fetchFn: async () => ({ ok: true, status: 200 }),
+      apiBase: '', accessToken: 'tok',
+      serverNodeIds: ['node_html_01', 'node_ts_01']
+    });
+    assert.deepEqual(retry.pushed, ['node_docker_02']);
+    assert.deepEqual(retry.failed, []);
+    // No token: nothing is pushed, local progress untouched.
+    const anon = await syncLocalProgressToServer({
+      fetchFn, serverNodeIds: [], localIds: ['node_css_01']
+    });
+    assert.deepEqual(anon.pushed, []);
+    assert.deepEqual(anon.failed, ['node_css_01']);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('audit: tree search keeps branch for course+lesson multi-token query', async () => {
+  const { getCourseTree: tree, searchCatalog: search, getNextLocalNode, getLocalCurriculum: curr } =
+    await import('./localCatalog.js');
+  // "typescript" matches the course, "union" the lesson: both the
+  // dropdown search and the tree must keep node_ts_03.
+  assert.ok(search('typescript union').some((r) => r.node?.id === 'node_ts_03'));
+  const filtered = tree(new Set(), 'typescript union');
+  assert.ok(filtered.some((b) => b.courses.some(
+    (c) => c.subject.slug === 'typescript-basics'
+      && c.lessons.some((l) => l.id === 'node_ts_03'))));
+  const dockerTree = tree(new Set(), 'docker volumes');
+  assert.ok(dockerTree.some((b) => b.courses.some((c) => c.subject.slug === 'docker-basics')));
+  // Punctuation tokenisation: people type node.js / css-grid / docker-compose.
+  assert.ok(search('node.js environment').some((r) => r.node?.id === 'node_node_03'));
+  assert.ok(search('css-grid').some((r) => r.node?.id === 'node_css_03'));
+  assert.ok(search('docker-compose volumes').some((r) => r.node?.id === 'node_docker_03'));
+  // Next-lesson navigation: mid-course, end-of-course, unknown.
+  assert.equal(getNextLocalNode('node_ts_01').node.id, 'node_ts_02');
+  assert.equal(getNextLocalNode('node_ts_03'), null);
+  assert.equal(getNextLocalNode('node_nope'), null);
+  // Curriculum places wave-3 courses (semesters 4 and 5).
+  const sems = curr().semesters;
+  assert.ok(sems[3].courses.some((c) => c.subject_slug === 'typescript-basics'));
+  assert.ok(sems[4].courses.some((c) => c.subject_slug === 'docker-basics'));
 });

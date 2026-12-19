@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import CodeSandbox from './CodeSandbox';
 import { API_URL } from '../../../config/api.js';
-import { getLocalNode, markNodeCompletedLocally, getCompletedNodeIds } from '../data/localCatalog.js';
+import { getLocalNode, getNextLocalNode, markNodeCompletedLocally, getCompletedNodeIds } from '../data/localCatalog.js';
 import { useAuth } from '../../../core/AuthContext.jsx';
 
 const API_BASE = API_URL;
@@ -21,8 +21,12 @@ const API_BASE = API_URL;
 // React text nodes (never innerHTML), so lesson content cannot inject HTML.
 function renderMarkdown(md) {
   if (!md) return null;
+  // The seed markdown ends with a "## Check yourself" section containing
+  // quiz questions AND answers. Never render it in the Learn step —
+  // the quiz step is where answers are revealed.
+  const visible = String(md).split(/^##\s+Check yourself\s*$/m)[0];
   const blocks = [];
-  const lines = String(md).split('\n');
+  const lines = visible.split('\n');
   let code = null;
   let list = null;
   const flushList = () => {
@@ -81,7 +85,7 @@ function renderMarkdown(md) {
   return blocks;
 }
 
-export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToRoadmap }) {
+export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToRoadmap, onSelectNode }) {
   const { user, accessToken } = useAuth();
   const [nodeData, setNodeData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -120,7 +124,12 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
               key_takeaways:
                 json.lesson.key_takeaways?.length
                   ? json.lesson.key_takeaways
-                  : localLesson?.key_takeaways
+                  : localLesson?.key_takeaways,
+              // A server row seeded before the sandbox existed must not
+              // remove the Practice step the local catalog ships.
+              sandbox_starter_code:
+                json.lesson.sandbox_starter_code || localLesson?.sandbox_starter_code,
+              summary: json.lesson.summary || localLesson?.summary
             }
           };
         }
@@ -171,18 +180,24 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
   const quiz = Array.isArray(lesson.quiz) ? lesson.quiz : [];
   const hasSandbox = Boolean(lesson.sandbox_starter_code);
   const steps = [
-    { id: 'LEARN', label: '1. Learn', icon: '📖' },
-    ...(quiz.length ? [{ id: 'QUIZ', label: '2. Check yourself', icon: '🧩' }] : []),
-    ...(hasSandbox ? [{ id: 'PRACTICE', label: `${quiz.length ? 3 : 2}. Practice`, icon: '💻' }] : []),
-    { id: 'COMPLETE', label: `${stepsCount(quiz, hasSandbox)}. Complete`, icon: '🏆' }
+    { id: 'LEARN', label: 'Learn', icon: '📖' },
+    ...(quiz.length ? [{ id: 'QUIZ', label: 'Check yourself', icon: '🧩' }] : []),
+    ...(hasSandbox ? [{ id: 'PRACTICE', label: 'Practice', icon: '💻' }] : []),
+    { id: 'COMPLETE', label: 'Complete', icon: '🏆' }
   ];
-  function stepsCount(q, s) {
-    return 2 + (q.length ? 1 : 0) + (s ? 1 : 0) - 1;
-  }
   const quizScore = quiz.filter((q, i) => answers[i] === q.answerIndex).length;
   const allAnswered = quiz.length > 0 && quiz.every((_, i) => answers[i] !== undefined);
+  // Completion requires actually taking the quiz (checked answers),
+  // unless the lesson was already completed on an earlier visit.
+  // Previously the stepper/next buttons let learners skip straight to
+  // Complete, posting a 0% score while still collecting +100 XP.
+  const quizGateOpen = !quiz.length || quizChecked || completed;
+  const stepLocked = (stepId) =>
+    !quizGateOpen && (stepId === 'PRACTICE' || stepId === 'COMPLETE');
+  const nextLesson = getNextLocalNode(nodeId);
 
   const handleComplete = () => {
+    if (completed || !quizGateOpen) return; // no double XP / skipped quiz
     // Local completion always works (offline/guest fallback).
     markNodeCompletedLocally(nodeId);
     setCompleted(true);
@@ -225,10 +240,13 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
           <div
             key={s.id}
             className={`cs-step-tab ${activeStep === s.id ? 'active' : ''} ${completed && s.id === 'COMPLETE' ? 'done' : ''}`}
-            onClick={() => setActiveStep(s.id)}
+            style={stepLocked(s.id) ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+            aria-disabled={stepLocked(s.id) || undefined}
+            title={stepLocked(s.id) ? 'Answer the quiz first' : undefined}
+            onClick={() => { if (!stepLocked(s.id)) setActiveStep(s.id); }}
           >
             <span className="cs-step-number">{idx + 1}</span>
-            <span>{s.icon} {s.label.replace(/^\d+\.\s*/, '')}</span>
+            <span>{stepLocked(s.id) ? '🔒' : s.icon} {s.label}</span>
           </div>
         ))}
       </div>
@@ -330,7 +348,13 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
                 >
                   Check answers
                 </button>
-                <button className="cs-node-action-btn" onClick={nextStep}>
+                <button
+                  className="cs-node-action-btn"
+                  disabled={!quizChecked}
+                  style={{ opacity: quizChecked ? 1 : 0.5 }}
+                  title={quizChecked ? undefined : 'Check your answers first'}
+                  onClick={nextStep}
+                >
                   {hasSandbox ? 'Practice in sandbox →' : 'Finish lesson →'}
                 </button>
               </div>
@@ -360,13 +384,24 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
               <h1 style={{ margin: '10px 0' }}>{lesson.title || node?.title}</h1>
               <p style={{ maxWidth: '520px', margin: '0 auto 24px auto', color: '#444', lineHeight: 1.55 }}>
                 {completed
-                  ? 'Nice work — this lesson is marked complete on your roadmap. The next node in the building is ready when you are.'
+                  ? (nextLesson
+                      ? 'Nice work — this lesson is marked complete on your roadmap. The next lesson in this course is ready when you are.'
+                      : 'Nice work — this lesson is marked complete, and it was the last one in this course. Pick another building on the city map.')
                   : 'Mark this lesson complete to track it on your roadmap, then head back and pick the next node.'}
               </p>
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
                 {!completed && (
                   <button className="cs-node-action-btn" style={{ fontSize: '0.95rem', padding: '10px 24px' }} onClick={handleComplete}>
                     ✓ Mark complete (+100 XP)
+                  </button>
+                )}
+                {completed && nextLesson && onSelectNode && (
+                  <button
+                    className="cs-node-action-btn"
+                    style={{ fontSize: '0.95rem', padding: '10px 24px' }}
+                    onClick={() => onSelectNode(nextLesson.node, { subject: nextLesson.subject })}
+                  >
+                    Next lesson: {nextLesson.node.title} →
                   </button>
                 )}
                 <button className="cs-node-action-btn" style={{ fontSize: '0.95rem', padding: '10px 24px' }} onClick={onBackToRoadmap}>

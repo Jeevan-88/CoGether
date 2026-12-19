@@ -1,6 +1,6 @@
 /**
- * CoStudy catalog seed: 15 districts, 28 buildings, 9 courses (subjects),
- * 26 learning nodes and 26 lessons, upserted idempotently into the
+ * CoStudy catalog seed: 15 districts, 28 buildings, 11 courses (subjects),
+ * 32 learning nodes and 32 lessons, upserted idempotently into the
  * costudy.* tables created by migration 011.
  *
  * Why: migration 011 seeds the city shell but only ONE lesson; the real

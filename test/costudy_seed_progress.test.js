@@ -1,7 +1,7 @@
 /**
  * CoStudy catalog seed + per-user progress API (simulation: no PG/Redis).
  *
- * Covers: seed counts (9 courses / 26 lessons / 26 nodes / 15 districts /
+ * Covers: seed counts (11 courses / 32 lessons / 32 nodes / 15 districts /
  * 28 buildings), seed idempotency against an in-memory upsert store,
  * server/client catalog parity, progress auth (401 unauthenticated and
  * guest), ownership (spoofed userId 403, reads/writes always token user),
@@ -104,17 +104,17 @@ const allowAll = async () => ({ allowed: true });
 (async () => {
   console.log('CoStudy seed + progress suite');
 
-  await check('catalog snapshot parity with client catalog (9 courses / 26 lessons)', async () => {
+  await check('catalog snapshot parity with client catalog (11 courses / 32 lessons)', async () => {
     const client = await import('../client/src/modules/costudy/data/localCatalog.js');
-    assert.strictEqual(CATALOG.courses.length, 9);
-    assert.strictEqual(client.LOCAL_COURSES.length, 9);
+    assert.strictEqual(CATALOG.courses.length, 11);
+    assert.strictEqual(client.LOCAL_COURSES.length, 11);
     assert.strictEqual(CATALOG.districts.length, 15);
     assert.strictEqual(CATALOG.buildings.length, 28);
     assert.deepStrictEqual(validateCatalog(), []);
     const serverNodes = new Map();
     for (const c of CATALOG.courses) for (const n of c.nodes) serverNodes.set(n.id, { c, n });
-    assert.strictEqual(serverNodes.size, 26);
-    assert.strictEqual(client.totalLocalLessons(), 26);
+    assert.strictEqual(serverNodes.size, 32);
+    assert.strictEqual(client.totalLocalLessons(), 32);
     for (const course of client.LOCAL_COURSES) {
       const serverCourse = CATALOG.courses.find((c) => c.subject.id === course.subject.id);
       assert.ok(serverCourse, `${course.subject.id} missing server-side`);
@@ -142,14 +142,14 @@ const allowAll = async () => ({ allowed: true });
   await check('seed is idempotent: second run updates in place, counts stable', async () => {
     const db = makeFakeDb();
     const first = await seedCostudyCatalog({ query: db.query });
-    assert.deepStrictEqual(first, { districts: 15, buildings: 28, courses: 9, nodes: 26, lessons: 26 });
+    assert.deepStrictEqual(first, { districts: 15, buildings: 28, courses: 11, nodes: 32, lessons: 32 });
     const sizesAfterFirst = [...db.tables.entries()].map(([t, m]) => [t, m.size]);
     const second = await seedCostudyCatalog({ query: db.query });
     assert.deepStrictEqual(second, first);
     assert.deepStrictEqual([...db.tables.entries()].map(([t, m]) => [t, m.size]), sizesAfterFirst);
-    assert.strictEqual(db.tables.get('costudy.lessons').size, 26);
-    assert.strictEqual(db.tables.get('costudy.subjects').size, 9);
-    assert.strictEqual(db.tables.get('costudy.learning_nodes').size, 26);
+    assert.strictEqual(db.tables.get('costudy.lessons').size, 32);
+    assert.strictEqual(db.tables.get('costudy.subjects').size, 11);
+    assert.strictEqual(db.tables.get('costudy.learning_nodes').size, 32);
     // Content-only seed: never touches identity/accounts tables.
     assert.ok(db.calls.every((c) => !/identity\.|password_hash/.test(c.text)));
   });

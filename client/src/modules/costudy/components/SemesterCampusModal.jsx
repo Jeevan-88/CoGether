@@ -34,6 +34,12 @@ export default function SemesterCampusModal({ onClose, onSelectSubject }) {
     loadCurriculum();
   }, []);
 
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div className="cs-modal-overlay" onClick={onClose}>
       <div

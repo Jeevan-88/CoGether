@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { API_URL } from '../../../config/api.js';
-import { LOCAL_DISTRICTS, LOCAL_BUILDINGS, buildingLessonCount, getLocalCourse, getCompletedNodeIds } from '../data/localCatalog.js';
+import { LOCAL_DISTRICTS, LOCAL_BUILDINGS, buildingLessonCount, getLocalCourse, getCompletedNodeIds, searchCatalog, searchTokens, normalizeSearchText } from '../data/localCatalog.js';
 
 const API_BASE = API_URL;
 
@@ -34,7 +34,10 @@ function getIconEmoji(iconStr, defaultEmoji = '🏛️') {
     Video: '🎥',
     Eye: '👁️'
   };
-  return map[iconStr] || iconStr;
+  if (map[iconStr]) return map[iconStr];
+  // Unknown icon names from the API are identifiers, not emoji: showing
+  // the raw string ("FolderTree") as a giant glyph breaks the card.
+  return [...String(iconStr)].length <= 2 ? iconStr : defaultEmoji;
 }
 
 /**
@@ -51,6 +54,7 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
   const [camera, setCamera] = useState({ x: -750, y: 0, zoom: 0.82 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, camX: 0, camY: 0 });
+  const dragDistanceRef = useRef(0);
   const viewportRef = useRef(null);
 
   useEffect(() => {
@@ -73,8 +77,15 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
         ]);
         const apiDistricts = distRes.success ? distRes.districts || [] : [];
         const apiBuildings = bldRes.success ? bldRes.buildings || [] : [];
-        setDistricts(withGrid(apiDistricts.length ? apiDistricts : LOCAL_DISTRICTS));
-        setBuildings(apiBuildings.length ? apiBuildings : LOCAL_BUILDINGS);
+        // Local catalog is the floor: server rows overlay by id, so a
+        // partially seeded API cannot make districts/buildings vanish.
+        const overlay = (local, api) => {
+          const byId = new Map(local.map((row) => [row.id, row]));
+          for (const row of api) byId.set(row.id, { ...byId.get(row.id), ...row });
+          return [...byId.values()];
+        };
+        setDistricts(withGrid(overlay(LOCAL_DISTRICTS, apiDistricts)));
+        setBuildings(overlay(LOCAL_BUILDINGS, apiBuildings));
         if (!apiDistricts.length && !apiBuildings.length) {
           setError('Live city data unavailable — showing the built-in catalog.');
         }
@@ -90,11 +101,12 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
     loadCity();
   }, []);
 
-  // Pan handlers
-  const handleMouseDown = (e) => {
-    // Only left click drags canvas
-    if (e.button !== 0) return;
+  // Pan handlers (Pointer Events: mouse + touch + pen; previously
+  // mouse-only, so the map could not be panned on phones at all).
+  const handlePointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     setIsDragging(true);
+    dragDistanceRef.current = 0;
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
@@ -103,10 +115,11 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
     };
   };
 
-  const handleMouseMove = (e) => {
+  const handlePointerMove = (e) => {
     if (!isDragging) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
+    dragDistanceRef.current = Math.max(dragDistanceRef.current, Math.hypot(dx, dy));
     setCamera((prev) => ({
       ...prev,
       x: dragStartRef.current.camX + dx,
@@ -114,7 +127,7 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
     }));
   };
 
-  const handleMouseUp = () => {
+  const handlePointerUp = () => {
     setIsDragging(false);
   };
 
@@ -127,7 +140,7 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
   };
 
   const resetCamera = () => {
-    setCamera({ x: -450, y: -250, zoom: 0.9 });
+    setCamera({ x: -750, y: 0, zoom: 0.82 }); // same framing as first load
   };
 
   // Jump camera directly to a district
@@ -137,13 +150,20 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
     setCamera({ x: -gx * 0.9 + 400, y: -gy * 0.9 + 250, zoom: 1.0 });
   };
 
-  // Filter buildings if user typed search query
+  // Filter buildings if user typed search query: tokenised, and a
+  // building whose *lessons* match (e.g. "css grid", "typescript union")
+  // stays on the map instead of the whole city emptying out.
   const q = searchQuery.trim().toLowerCase();
+  const tokens = searchTokens(searchQuery);
+  const lessonMatchBuildingIds = tokens.length
+    ? new Set(searchCatalog(searchQuery, 100).map((r) => r.building?.id))
+    : null;
   const filteredBuildings = buildings.filter((b) => {
-    if (!q) return true;
-    return [b.name, b.slug, b.category, b.district_name]
-      .filter(Boolean)
-      .some((field) => field.toLowerCase().includes(q));
+    if (!tokens.length) return true;
+    if (lessonMatchBuildingIds.has(b.id)) return true;
+    const haystack = normalizeSearchText(
+      [b.name, b.slug, b.category, b.district_name].filter(Boolean).join(' '));
+    return tokens.every((t) => haystack.includes(t));
   });
   const completedIds = getCompletedNodeIds();
 
@@ -151,10 +171,11 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
     <div
       className="cs-map-viewport"
       ref={viewportRef}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       {/* 2D Infinite City World Canvas */}
       <div
@@ -244,6 +265,8 @@ export default function LearningCityMap({ onSelectBuilding, searchQuery = '' }) 
                       className={`cs-building-card ${isOpen ? 'active-target' : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
+                        // A pan that ends on a building is not a tap.
+                        if (dragDistanceRef.current > 6) return;
                         onSelectBuilding(bld);
                       }}
                       title={isOpen ? `${bld.name} — ${lessonCount} lessons ready` : `${bld.name} — lessons coming soon`}

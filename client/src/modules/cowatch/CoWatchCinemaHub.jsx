@@ -1,5 +1,5 @@
 import { MOVIE_CATALOG } from './movieCatalog.js';
-import { resolvePlayback, matchesSearch, normalizeTitle, verifiedTrailerUrl } from './cowatchPlayback.js';
+import { resolvePlayback, searchItems, normalizeTitle, verifiedTrailerUrl } from './cowatchPlayback.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useSocial } from '../../core/SocialContext.jsx';
@@ -943,12 +943,14 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         ...catalogItems
       ];
       const seen = new Set();
-      raw = pool.filter((item) => {
+      const deduped = pool.filter((item) => {
         const key = normalizeTitle(item.t);
         if (!key || seen.has(key)) return false;
         seen.add(key);
-        return matchesSearch(item, searchTerm, N[item.p] || '');
+        return true;
       });
+      // Tokenised + ranked (exact title first) search-by-typing.
+      raw = searchItems(deduped, searchTerm, N);
     } else {
       const fallbackRaw = C[activeCategory]?.items || [];
       raw = fallbackRaw;
@@ -1817,9 +1819,25 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                 );
               })
             ) : (
-              <p style={{ color: 'var(--grey)', padding: '20px 4vw' }}>
-                No titles matching {searchTerm ? `"${searchTerm}"` : `${selectedLanguage} / ${selectedSubCategory}`}.
-              </p>
+              <div style={{ color: 'var(--grey)', padding: '20px 4vw' }} role="status">
+                <p style={{ margin: '0 0 8px' }}>
+                  No titles matching {searchTerm ? `"${searchTerm}"` : `${selectedLanguage} / ${selectedSubCategory}`}.
+                  {searchTerm ? ' Try fewer words, or check the spelling.' : ''}
+                </p>
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm('')}
+                    style={{
+                      cursor: 'pointer', fontWeight: 800, padding: '6px 14px',
+                      borderRadius: '999px', border: '1px solid currentColor',
+                      background: 'transparent', color: 'inherit'
+                    }}
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </section>

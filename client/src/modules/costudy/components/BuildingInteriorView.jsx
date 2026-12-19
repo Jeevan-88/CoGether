@@ -45,7 +45,9 @@ export default function BuildingInteriorView({ building, onSelectNode, onBackToC
               ...node,
               has_lesson: node.has_lesson ?? Boolean(local?.nodes?.find((n) => n.id === node.id)?.has_lesson),
               status:
-                completedLocal.has(node.id) || serverStatus.get(node.id) === 'COMPLETED'
+                completedLocal.has(node.id)
+                  || serverStatus.get(node.id) === 'COMPLETED'
+                  || serverStatus.get(node.id) === 'MASTERED'
                   ? 'COMPLETED'
                   : node.status || 'NOT_STARTED'
             });
@@ -61,6 +63,7 @@ export default function BuildingInteriorView({ building, onSelectNode, onBackToC
       setLoading(false);
     }
     if (building) loadRoadmap();
+    else setLoading(false);
     return () => { cancelled = true; };
   }, [building]);
 
@@ -97,7 +100,12 @@ export default function BuildingInteriorView({ building, onSelectNode, onBackToC
 
   const { subject, nodes, quest } = roadmap;
   const readyNodes = nodes.filter((n) => n.has_lesson);
-  const completedCount = nodes.filter((n) => n.status === 'COMPLETED').length;
+  // Count only ready nodes so server-only/stale rows cannot push
+  // progress past 100%.
+  const completedCount = readyNodes.filter((n) => n.status === 'COMPLETED').length;
+  const progressPct = readyNodes.length
+    ? Math.min(100, Math.round((completedCount / readyNodes.length) * 100))
+    : 0;
 
   return (
     <div className="cs-interior-view">
@@ -129,12 +137,12 @@ export default function BuildingInteriorView({ building, onSelectNode, onBackToC
           </div>
           <div
             role="progressbar"
-            aria-valuenow={readyNodes.length ? Math.round((completedCount / readyNodes.length) * 100) : 0}
+            aria-valuenow={progressPct}
             aria-valuemin={0} aria-valuemax={100}
             aria-label="Course progress"
             style={{ height: '10px', maxWidth: '420px', background: '#E8E2D2', border: '2px solid #0B0B0B', borderRadius: '5px', overflow: 'hidden', marginTop: '10px' }}
           >
-            <div style={{ height: '100%', width: `${readyNodes.length ? (completedCount / readyNodes.length) * 100 : 0}%`, background: '#7CB518' }} />
+            <div style={{ height: '100%', width: `${progressPct}%`, background: '#7CB518' }} />
           </div>
         </div>
 

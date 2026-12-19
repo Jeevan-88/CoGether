@@ -30,6 +30,7 @@ class LearningRepository {
       SELECT 
         n.id, n.subject_id, n.node_order, n.slug, n.title, 
         n.location_type, n.description, n.estimated_minutes,
+        EXISTS (SELECT 1 FROM costudy.lessons l WHERE l.node_id = n.id) AS has_lesson,
         p.status, p.score, p.mastery_pct
       FROM costudy.learning_nodes n
       LEFT JOIN costudy.user_progress p ON p.node_id = n.id AND p.user_id = $2
@@ -88,20 +89,19 @@ class LearningRepository {
 
     let problems = [];
     if (lesson) {
+      // Client-facing: never select solution_code or test_cases_json —
+      // both would hand learners the answers in the page payload.
+      // (getProblemById below is server-internal for evaluation.)
       const probQuery = `
-        SELECT 
-          id, lesson_id, problem_order, title, difficulty, description, 
-          starter_code, test_cases_json, solution_code
+        SELECT
+          id, lesson_id, problem_order, title, difficulty, description,
+          starter_code
         FROM costudy.problems
         WHERE lesson_id = $1
         ORDER BY problem_order ASC;
       `;
       const pRes = await db.query(probQuery, [lesson.id]);
-      problems = pRes.rows.map((p) => ({
-        ...p,
-        test_cases: p.test_cases_json,
-        points: 25
-      }));
+      problems = pRes.rows.map((p) => ({ ...p, points: 25 }));
     }
 
     return {
@@ -140,7 +140,10 @@ class LearningRepository {
       VALUES ($1, $2, $3, $4, $5,
               CASE WHEN $3::varchar IN ('COMPLETED', 'MASTERED') THEN NOW() ELSE NULL END, NOW())
       ON CONFLICT (user_id, node_id) DO UPDATE SET
-        status = EXCLUDED.status,
+        status = CASE
+          WHEN costudy.user_progress.status = 'MASTERED'
+            AND EXCLUDED.status = 'COMPLETED' THEN 'MASTERED'
+          ELSE EXCLUDED.status END,
         score = GREATEST(costudy.user_progress.score, EXCLUDED.score),
         mastery_pct = GREATEST(costudy.user_progress.mastery_pct, EXCLUDED.mastery_pct),
         completed_at = CASE
@@ -180,7 +183,9 @@ class LearningRepository {
       userId,
       completedNodes: pRes.rows,
       unlocks: uRes.rows,
-      totalScore: pRes.rows.reduce((sum, r) => sum + (r.score || 0), 0)
+      totalScore: pRes.rows
+        .filter((r) => r.status === 'COMPLETED' || r.status === 'MASTERED')
+        .reduce((sum, r) => sum + (r.score || 0), 0)
     };
   }
 }

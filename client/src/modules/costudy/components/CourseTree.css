@@ -1,0 +1,93 @@
+/* CourseTree 3D-lite: layered "canopy" depth within the existing
+   CoStudy look (cream panel, black 2px borders, district theme colours).
+   Pure CSS transforms/shadows — no new dependencies. Depth grows with
+   branch progress (--ct-depth), branches lift on hover/focus, and
+   lesson rows hang from connector stems like leaves on a branch. */
+
+.ct-root {
+  perspective: 900px;
+}
+
+.ct-branch-btn {
+  transform: rotateX(-3deg) translateZ(0);
+  transform-origin: center bottom;
+  box-shadow:
+    0 var(--ct-depth, 3px) 0 #0b0b0b,
+    0 calc(var(--ct-depth, 3px) + 4px) 10px rgba(11, 11, 11, 0.18);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.ct-branch-btn:hover,
+.ct-branch-btn:focus-visible {
+  transform: rotateX(0deg) translateY(-2px);
+  box-shadow:
+    0 calc(var(--ct-depth, 3px) + 2px) 0 #0b0b0b,
+    0 calc(var(--ct-depth, 3px) + 8px) 14px rgba(11, 11, 11, 0.22);
+}
+.ct-branch-btn:active {
+  transform: rotateX(0deg) translateY(1px);
+  box-shadow: 0 1px 0 #0b0b0b;
+}
+
+.ct-branch-body {
+  transform-origin: top left;
+  animation: ct-grow 220ms ease both;
+}
+@keyframes ct-grow {
+  from { opacity: 0; transform: translateY(-4px) rotateX(-6deg); }
+  to { opacity: 1; transform: translateY(0) rotateX(0deg); }
+}
+
+/* Lesson leaves on stems */
+.ct-lesson {
+  position: relative;
+  transition: transform 140ms ease, background 140ms ease;
+}
+.ct-lesson::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 9px;
+  border-top: 2px dashed #c9c2ac;
+}
+.ct-lesson:hover,
+.ct-lesson:focus-visible {
+  transform: translateX(3px);
+}
+.ct-lesson-done {
+  box-shadow: inset 3px 0 0 #7cb518;
+}
+
+/* Overall canopy progress: filled proportion of the whole tree */
+.ct-canopy {
+  height: 10px;
+  border: 2px solid #0b0b0b;
+  border-radius: 6px;
+  background: #e8e2d2;
+  overflow: hidden;
+  box-shadow: 0 3px 0 #0b0b0b;
+}
+.ct-canopy-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    -45deg, #7cb518 0 8px, #8fce2e 8px 16px
+  );
+  transition: width 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-branch-btn,
+  .ct-lesson,
+  .ct-canopy-fill {
+    transition: none;
+  }
+  .ct-branch-body {
+    animation: none;
+  }
+  .ct-branch-btn:hover,
+  .ct-branch-btn:focus-visible,
+  .ct-lesson:hover,
+  .ct-lesson:focus-visible {
+    transform: none;
+  }
+}

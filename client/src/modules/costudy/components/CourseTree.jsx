@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { getCourseTree, getCompletedNodeIds } from '../data/localCatalog.js';
+import './CourseTree.css';
 
 /**
  * Course tree navigation: District → Course → Lesson.
@@ -7,6 +8,11 @@ import { getCourseTree, getCompletedNodeIds } from '../data/localCatalog.js';
  * completion, and search-by-typing filtering (branches with matches
  * auto-expand while a query is present). Buildings without lessons are
  * shown muted as "coming soon" — never as open courses.
+ *
+ * 3D-lite (CourseTree.css): district branches are layered canopy cards
+ * whose depth/shadow grows with branch progress, lesson rows hang from
+ * connector stems, and a canopy bar shows whole-tree completion. Pure
+ * CSS transforms in the existing cream/black/theme-colour feel.
  */
 export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelectLesson }) {
   // Read fresh each render: server progress merges into local storage
@@ -19,6 +25,9 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
     [completedKey, searchQuery]
   );
   const searching = Boolean(searchQuery.trim());
+  const totalLessons = tree.reduce((sum, b) => sum + b.lessonCount, 0);
+  const totalDone = tree.reduce((sum, b) => sum + b.doneCount, 0);
+  const canopyPct = totalLessons ? Math.round((totalDone / totalLessons) * 100) : 0;
   // Default: expand districts that have written lessons.
   const [openDistricts, setOpenDistricts] = useState(null);
   const [openCourses, setOpenCourses] = useState(() => new Set());
@@ -53,6 +62,7 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
 
   return (
     <aside
+      className="ct-root"
       data-testid="costudy-course-tree"
       aria-label="Course tree"
       style={{
@@ -69,6 +79,19 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
           : 'District → course → lesson. Progress is saved on this device.'}
       </p>
 
+      {!searching && totalLessons > 0 && (
+        <div style={{ marginBottom: '12px' }}>
+          <div className="ct-canopy" role="progressbar" aria-valuenow={canopyPct}
+            aria-valuemin={0} aria-valuemax={100}
+            aria-label={`Course tree progress: ${totalDone} of ${totalLessons} lessons complete`}>
+            <div className="ct-canopy-fill" style={{ width: `${canopyPct}%` }} />
+          </div>
+          <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#666', marginTop: '4px' }}>
+            🌿 Canopy {totalDone}/{totalLessons} lessons ({canopyPct}%)
+          </div>
+        </div>
+      )}
+
       {tree.length === 0 && (
         <p style={{ fontWeight: 700, color: '#666' }}>
           No courses or lessons match “{searchQuery.trim()}” yet.
@@ -79,11 +102,14 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
         <div key={branch.district.id} style={{ marginBottom: '10px' }}>
           <button
             type="button"
+            className="ct-branch-btn"
             aria-expanded={isDistrictOpen(branch)}
             onClick={() => toggleDistrict(branch)}
             style={{
               width: '100%', textAlign: 'left', cursor: 'pointer', background: branch.district.theme_color || '#CCFF00',
-              border: '2px solid #0B0B0B', borderRadius: '8px', padding: '8px 10px', fontWeight: 900
+              border: '2px solid #0B0B0B', borderRadius: '8px', padding: '8px 10px', fontWeight: 900,
+              // Canopy depth grows as the branch fills in (3px -> 7px).
+              '--ct-depth': `${3 + Math.round(4 * (branch.lessonCount ? branch.doneCount / branch.lessonCount : 0))}px`
             }}
           >
             {isDistrictOpen(branch) ? '▾' : '▸'} {branch.district.name}
@@ -93,7 +119,7 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
           </button>
 
           {isDistrictOpen(branch) && (
-            <div style={{ marginLeft: '12px', borderLeft: '2px dashed #C9C2AC', paddingLeft: '10px', marginTop: '6px' }}>
+            <div className="ct-branch-body" style={{ marginLeft: '12px', borderLeft: '2px dashed #C9C2AC', paddingLeft: '10px', marginTop: '8px' }}>
               {branch.courses.map((course) => (
                 <div key={course.subject.slug} style={{ marginBottom: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
@@ -125,6 +151,7 @@ export default function CourseTree({ searchQuery = '', onSelectBuilding, onSelec
                         <button
                           key={lessonItem.id}
                           type="button"
+                          className={`ct-lesson${lessonItem.completed ? ' ct-lesson-done' : ''}`}
                           onClick={() => onSelectLesson?.({
                             type: 'lesson',
                             building: course.building,
