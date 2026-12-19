@@ -46,7 +46,9 @@ services:
     expose:
       - "3001"
     environment:
-      NODE_ENV: staging
+      # staging (api-staging) or production (api.cogether.tech) — set by
+      # scripts/bootstrap-lightsail.sh --mode; defaults to staging.
+      NODE_ENV: ${NODE_ENV:-staging}
       PORT: "3001"
       HOST: 0.0.0.0
       TRUST_PROXY_HOPS: "1"          # exactly one proxy (Caddy) in front

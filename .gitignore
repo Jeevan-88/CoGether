@@ -20,6 +20,7 @@ scripts/*
 !scripts/backup-database.js
 !scripts/verify-staging-config.js
 !scripts/deploy-lightsail.sh
+!scripts/bootstrap-lightsail.sh
 .vercel/
 .wsl_ip
 

@@ -1,5 +1,83 @@
 # CoGether Staging Handover (prepared, not deployed)
 
+Update 2026-12-19 (Sprint 4 P0): production API is DOWN — `api.cogether.tech`
+still CNAMEs to a deleted ALB, so live sign-in/sign-up/guest/chat fail.
+Fix path is the one-command bootstrap below: bring the stack up on the
+existing Lightsail instance in staging mode first, verify, then either
+re-run in production mode or point `api.cogether.tech` at the instance.
+Until then the frontend shows a maintenance banner ("CoGether servers are
+being upgraded — sign-in and chat are temporarily unavailable. Games
+preview still works") with a Retry button, centralised in
+`client/src/config/api.js` (health probe on production hosts + 5xx/network
+handling in `parseApiResponse`/`formatNetworkError`).
+
+## Bootstrap: one command on the instance (Sprint 4)
+
+`scripts/bootstrap-lightsail.sh` is idempotent and budget-guarded
+(`COG_BUDGET_ACK=10usd-cap`, creates no AWS resources). On a fresh Ubuntu
+24.04 instance it installs Docker + compose plugin, clones/pulls the repo,
+generates app secrets on-instance with openssl (JWT/OTP/MFA/COOKIE/COTURN —
+never printed), prompts with hidden input ONLY for external values, writes
+`infra/staging/.env` (chmod 600, verified gitignored), runs
+`verify-staging-config.js --connect` inside the built server image,
+`docker compose up -d`, and polls `/health/ready` (container-local, then
+public HTTPS) with a log tail on failure. Re-running reuses existing `.env`
+values and only prompts for gaps. Later redeploys: `deploy-lightsail.sh`.
+
+```bash
+# On the Lightsail instance (SSH from the Lightsail console), staging first:
+git clone https://github.com/Jeevan-88/CoGether.git ~/CoGether
+cd ~/CoGether
+scripts/bootstrap-lightsail.sh --dry-run                 # plan only, no prompts
+COG_BUDGET_ACK=10usd-cap scripts/bootstrap-lightsail.sh  # staging mode
+# After staging is verified, production mode (api.cogether.tech):
+COG_BUDGET_ACK=10usd-cap scripts/bootstrap-lightsail.sh --mode production
+```
+
+Modes: staging = `api-staging.cogether.tech` + `turn-staging.cogether.tech`,
+`NODE_ENV=staging`, CORS `https://staging.cogether.tech`; production =
+`api.cogether.tech` + `turn.cogether.tech`, `NODE_ENV=production`, CORS
+`https://www.cogether.tech,https://cogether.tech`. Overrides:
+`--api-domain`, `--turn-domain`, or `API_DOMAIN`/`TURN_DOMAIN` env vars
+(`API_DOMAIN=api.cogether.tech` implies production).
+
+What Jeevan pastes interactively ON the instance (names only — never in
+chat/git; secret prompts are hidden): `DATABASE_URL` (Supabase),
+`REDIS_URL` (Upstash), `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS` (default `cogether.co@gmail.com`),
+`FROM_EMAIL` (default `CoGether <auth@cogether.tech>`), and optionally the
+R2 group `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+`R2_BUCKET` (default `cogether-stage-assets`), `R2_PUBLIC_BASE_URL`
+(Enter skips R2 entirely). Everything else is derived or generated.
+
+Order of operations for the production cutover:
+
+1. Free accounts ready first: Supabase (Mumbai), Upstash (Mumbai), Resend
+   (domain SPF/DKIM verified), Google OAuth client. Have the values above
+   open in their consoles before SSHing in.
+2. Lightsail firewall: 80/443 TCP, 443 UDP, 3478 TCP+UDP, 49152-49200 UDP;
+   restrict SSH (22) to Jeevan's IP.
+3. DNS staging: `api-staging` A → `52.66.179.241`, `turn-staging` A →
+   `52.66.179.241`. (Caddy needs DNS resolving to the instance to issue
+   HTTPS certificates.)
+4. Run bootstrap in staging mode; fix any verifier FAIL; confirm
+   `https://api-staging.cogether.tech/health/ready`, then smoke test
+   sign-up → email OTP → sign-in → guest → room/chat against staging
+   (Google redirect URI `https://api-staging.cogether.tech/api/v1/auth/google/callback`
+   must be registered in Google Cloud Console).
+5. Production: register redirect URI
+   `https://api.cogether.tech/api/v1/auth/google/callback`, re-run bootstrap
+   with `--mode production` (same external values are reused from `.env`;
+   app secrets are NOT regenerated), then change DNS:
+   `api.cogether.tech` — delete the dead ALB CNAME, add A → `52.66.179.241`;
+   `turn.cogether.tech` A → `52.66.179.241`. Lower the TTL beforehand if the
+   registrar allows, so rollback is fast.
+6. Verify `https://api.cogether.tech/health/ready`, live sign-in/guest/chat,
+   and that the maintenance banner is gone. Rollback = restore the previous
+   DNS record (or point it back) and/or
+   `docker compose -f infra/staging/docker-compose.staging.yml --env-file infra/staging/.env down`;
+   kill switch for cost = stop the instance in the Lightsail console.
+
 Update 2026-12-19: Lightsail `cogether-stage` (Mumbai, Micro $7/month,
 static IP 52.66.179.241) exists; no app deployed, no DNS changed yet.
 Deploy bundle: `scripts/deploy-lightsail.sh` (budget-guarded, idempotent,
