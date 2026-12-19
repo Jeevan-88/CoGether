@@ -369,7 +369,7 @@ trap 'rm -f "$tmp_env"' EXIT
 {
   printf '# CoGether %s env — written by scripts/bootstrap-lightsail.sh on the instance.\n' "$MODE"
   printf '# NEVER commit this file or paste its values into chat.\n'
-  for name in $ENV_NAMES; do printf "%s='%s'\n" "$name" "${OUT[$name]:-}"; done
+  for name in $ENV_NAMES; do case "${OUT[$name]:-}" in *[!A-Za-z0-9_@.:/%+=,-]*) printf "%s='%s'\n" "$name" "${OUT[$name]:-}" ;; *) printf "%s=%s\n" "$name" "${OUT[$name]:-}" ;; esac; done
   # Preserve any extra keys a human added (e.g. Razorpay) instead of dropping them.
   for name in "${!EXISTING[@]}"; do
     case " $ENV_NAMES " in *" $name "*) ;; *) printf "%s='%s'\n" "$name" "${EXISTING[$name]}" ;; esac
