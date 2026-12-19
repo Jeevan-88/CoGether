@@ -247,16 +247,17 @@ async function connectChecks() {
     const pg = loadDep('pg');
     if (!pg) warn('connect', 'DATABASE_URL', 'pg driver not installed; run npm ci in server/ to probe');
     else {
+      const dbUrl = databaseUrl.replace(/([?&])sslmode=[^&]*/g, '$1').replace(/[?&]$/, '');
       const client = new pg.Client({
-        connectionString: databaseUrl,
+        connectionString: dbUrl,
         ssl: val('DATABASE_SSL') === 'true'
-          ? { rejectUnauthorized: val('DATABASE_SSL_REJECT_UNAUTHORIZED') !== 'false',
+          ? { rejectUnauthorized: val('DATABASE_SSL_REJECT_UNAUTHORIZED') === 'true',
               ...(val('DATABASE_SSL_CA') ? { ca: val('DATABASE_SSL_CA').replace(/\\n/g, '\n') } : {}) }
           : false,
         connectionTimeoutMillis: 8000,
       });
       try { await client.connect(); await client.query('SELECT 1'); pass('connect', 'DATABASE_URL', 'SELECT 1 ok'); }
-      catch (e) { fail('connect', 'DATABASE_URL', `probe failed (${e.code || 'error'})`); }
+      catch (e) { fail('connect', 'DATABASE_URL', `probe failed (${e.code || e.message || 'error'})`); }
       finally { try { await client.end(); } catch { /* ignore */ } }
     }
   }
@@ -267,7 +268,7 @@ async function connectChecks() {
       const redis = new Redis(redisUrl, { lazyConnect: true, connectTimeout: 8000, maxRetriesPerRequest: 1, retryStrategy: () => null });
       try { await redis.connect(); const pong = await redis.ping();
         if (pong === 'PONG') pass('connect', 'REDIS_URL', 'PING ok'); else fail('connect', 'REDIS_URL', 'unexpected PING reply'); }
-      catch (e) { fail('connect', 'REDIS_URL', `probe failed (${e.code || 'error'})`); }
+      catch (e) { fail('connect', 'REDIS_URL', `probe failed (${e.code || e.message || 'error'})`); }
       finally { redis.disconnect(); }
     }
   }
