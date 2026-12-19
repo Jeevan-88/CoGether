@@ -6,6 +6,8 @@ import { MOVIE_CATALOG } from './movieCatalog.js';
 import { YOUTUBE_LEGAL, ytPoster } from './legalCatalog.js';
 import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
+import RetroTV from './components/RetroTV.jsx';
+import { LIVE_CHANNELS, channelById, seriesOf } from './liveChannels.js';
 import './CoWatchClean.css';
 
 // Clean CoWatch: poster shelf only. Legal sources only — official
@@ -55,6 +57,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [q, setQ] = useState('');
   const [detail, setDetail] = useState(null);
   const [room, setRoom] = useState(null); // {movie, code, solo}
+  const [live, setLive] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const videoRef = useRef(null);
@@ -64,8 +67,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const params = new URLSearchParams(window.location.search);
   const inviteRoom = params.get('room');
   const inviteMovie = params.get('movie');
+  const inviteChannel = params.get('channel');
 
-  const rtc = useWebRTC(room && !room.solo ? `cowatch-${room.code}` : null, name,
+  const activeCode = room && !room.solo ? room.code : live && !live.solo ? live.code : null;
+  const rtc = useWebRTC(activeCode ? `cowatch-${activeCode}` : null, name,
     import.meta.env.VITE_SIGNALING_URL || getSignalingUrl(), { autoStartMedia: false });
 
   // Invite link: land straight in the room.
@@ -73,6 +78,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     if (inviteRoom && inviteMovie && !room) {
       const movie = ALL.find((m) => m.id === inviteMovie);
       if (movie) setRoom({ movie, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
+    }
+    if (inviteRoom && inviteChannel && !live) {
+      const channel = channelById(inviteChannel);
+      if (channel) setLive({ channel, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -104,7 +113,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   };
   useEffect(() => {
     const p = rtc.videoSyncPayload;
-    if (!p || !room) return;
+    if (!p) return;
+    if (p.action === 'channel' && live && !live.solo) {
+      const ch = channelById(p.url);
+      if (ch && ch.id !== live.channel.id) setLive({ ...live, channel: ch });
+      return;
+    }
+    if (!room) return;
     suppressRef.current = Date.now() + 1200;
     if (videoRef.current) {
       if (Math.abs(videoRef.current.currentTime - (p.currentTime || 0)) > 2) videoRef.current.currentTime = p.currentTime || 0;
@@ -119,6 +134,47 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rtc.videoSyncPayload]);
 
+  const openLive = (channel, solo) => {
+    const code = Math.random().toString(36).slice(2, 8);
+    setLive({ channel, code, solo });
+    if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&channel=${channel.id}`);
+  };
+  const switchChannel = (channel) => {
+    setLive((l) => (l ? { ...l, channel } : l));
+    if (live && !live.solo) rtc.sendVideoSync?.({ action: 'channel', url: channel.id, currentTime: 0, isPlaying: true });
+  };
+  if (live) {
+    const chat = (
+      <div className="cw2-chat">
+        <b>Chat</b>
+        <div className="cw2-msgs">
+          {(rtc.chatMessages || []).map((msg, i) => (
+            <p key={msg.id || i}><b>{msg.username || msg.sender || 'Friend'}:</b> {msg.text || msg.message}</p>
+          ))}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); if (chatInput.trim()) { rtc.sendChatMessage?.(chatInput.trim()); setChatInput(''); } }}>
+          <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Message…" />
+          <button className="cw2-btn" type="submit">Send</button>
+        </form>
+      </div>
+    );
+    return (
+      <div className="cw2"><div className="cw2-main">
+        <RetroTV channel={live.channel} solo={live.solo} chat={chat}
+          onChannel={switchChannel} onExit={() => setLive(null)}
+          connected={rtc.connected}
+          inviteLink={`${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}`} />
+        {!live.solo && (
+          <DraggableCameraOverlay initialMode="studio" localStream={rtc.localStream}
+            remoteStreams={rtc.remoteStreams} currentUsername={name}
+            micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
+            onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
+            mediaError={rtc.mediaError} mediaState={rtc.mediaState}
+            onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
+        )}
+      </div></div>
+    );
+  }
   if (room) {
     const m = room.movie;
     return (
@@ -191,6 +247,19 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <button className="cw2-btn" onClick={() => openRoom(detail, true)}>Solo</button>
         </div>
         <p style={{ color: '#aaa', fontSize: 13 }}>{detail.rights} · free</p>
+        {(() => { const ser = seriesOf(ALL, detail); return ser && (
+          <div className="cw2-eps"><h2>{ser.title} — Seasons & Episodes</h2>
+            {Object.entries(ser.seasons).map(([sNum, eps]) => (
+              <div key={sNum}><h3>Season {sNum}</h3><div className="cw2-epgrid">
+                {eps.map((ep) => (
+                  <button key={ep.id} className="cw2-ep" onClick={() => setDetail(ep)}>
+                    <img src={ep.poster} alt={ep.title} loading="lazy" />
+                    <div><b>{ep.label}</b><span>{ep.title} · {ep.lang}</span></div>
+                  </button>
+                ))}
+              </div></div>
+            ))}
+          </div>); })()}
       </div></div></div>
     );
   }
@@ -213,6 +282,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         {LANGS.map((l) => <button key={l} className={`cw2-cat ${lang === l ? 'on' : ''}`} onClick={() => setLang(l)}>{l === 'All' ? 'All Languages' : l}<em>{l === 'All' ? ALL.length : count((m) => m.lang === l)}</em></button>)}
         <h4>GENRE</h4>
         {GENRES.map((g) => <button key={g} className={`cw2-cat ${genre === g ? 'on' : ''}`} onClick={() => setGenre(g)}>{g === 'All' ? 'All Genres' : g}<em>{g === 'All' ? ALL.length : count((m) => m.genres.includes(g))}</em></button>)}
+        <h4>LIVE TV</h4>
+        {LIVE_CHANNELS.map((c) => (
+          <button key={c.id} className="cw2-cat" onClick={() => openLive(c, false)}>
+            📺 {c.num}. {c.name}<em>LIVE</em></button>
+        ))}
         <h4>YOU</h4>
         <button className="cw2-cat" onClick={onOpenProfile}>{name}</button>
         <button className="cw2-cat" onClick={onBackToHome}>← Home</button>
@@ -220,6 +294,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       <main className="cw2-main">
         <div className="cw2-top">
           <input className="cw2-search" placeholder="Search movies, anime, series…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="cw2-live-btn" onClick={() => openLive(LIVE_CHANNELS[0], false)}>🔴 LIVE TV · CH LIST</button>
+          <button className="cw2-btn ghost" onClick={() => openLive(LIVE_CHANNELS[0], true)}>Retro TV Solo</button>
         </div>
         {!filtering && (
           <section className="cw2-hero" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>

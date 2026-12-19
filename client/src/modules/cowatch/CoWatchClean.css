@@ -50,3 +50,50 @@
 .cw2-msgs{flex:1;overflow:auto}.cw2-msgs p{margin:6px 0;font-size:14px}
 .cw2-chat form{display:flex;gap:8px}.cw2-chat input{flex:1;padding:10px 14px;border:2px solid #fff;border-radius:999px;font:inherit;min-width:0;background:#000;color:#fff}
 @media(max-width:860px){.cw2-side{display:none}.cw2-room{flex-direction:column}.cw2-chat{width:auto;flex:none;height:300px}.cw2-hero{aspect-ratio:auto;min-height:420px}.cw2-hero-copy{left:20px;right:20px;max-width:none}.cw2-rowscroll .cw2-card{flex-basis:240px}}
+/* Live Channels + Retro TV (original CSS room) */
+.cw2-live-btn{background:#e63946;color:#fff;border:2px solid #fff;border-radius:999px;padding:13px 22px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.cw2-retro{display:flex;gap:16px;align-items:flex-start}
+.cw2-retro .cw2-chat{order:-1}
+.cw2-retro-room{flex:1;min-width:0;position:relative}
+.cw2-retro-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.cw2-era{display:flex;border:2px solid #fff;border-radius:999px;overflow:hidden}
+.cw2-era button{background:#000;color:#fff;border:0;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+.cw2-era button.on{background:#fff;color:#000}
+.cw2-wall{position:relative;border:2px solid #fff;border-radius:30px;overflow:hidden;padding:44px 24px 0;background:linear-gradient(180deg,#f3e5b8 0 72%,#b08968 72% 73%,#8a5a3b 73%);color:#222}
+.era-2010s .cw2-wall{background:linear-gradient(180deg,#dce8d8 0 72%,#a8b8a0 72% 73%,#7a5c40 73%)}
+.cw2-frame-art{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:150px;height:52px;border:6px solid #7a4a21;background:linear-gradient(135deg,#ffe9a8,#f4a261);border-radius:4px}
+.cw2-plant{position:absolute;left:26px;bottom:70px;font-size:52px}
+.cw2-clock{position:absolute;right:30px;top:70px;font-size:44px}
+.cw2-cabinet{position:relative;max-width:820px;margin:34px auto 0;background:linear-gradient(180deg,#8a5a33,#6f4423);border-radius:14px 14px 0 0;padding:22px 30px 0;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.cw2-tv{background:#2b2b2e;border-radius:26px;padding:18px 18px 8px;box-shadow:inset 0 2px 0 #555}
+.era-2010s .cw2-tv{background:#111;border-radius:8px;padding:8px 8px 4px}
+.cw2-screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:18px;overflow:hidden}
+.era-1990s .cw2-screen{border-radius:46px/34px;box-shadow:inset 0 0 60px rgba(0,0,0,.8)}
+.era-2010s .cw2-screen{border-radius:3px}
+.cw2-screen iframe{width:100%;height:100%;border:0;display:block}
+.cw2-osd{position:absolute;top:12px;left:14px;background:rgba(0,0,0,.55);color:#7CFC00;font-family:monospace;font-weight:700;padding:3px 10px;border-radius:6px;pointer-events:none}
+.cw2-static{width:100%;height:100%;background:repeating-conic-gradient(#333 0 .0001turn,#111 .0002turn);opacity:.85}
+.cw2-tv-foot{display:flex;justify-content:space-between;align-items:center;color:#ccc;font-size:12px;padding:6px 4px 2px}
+.cw2-tv-foot i{width:9px;height:9px;border-radius:50%;background:#551111;display:block}
+.cw2-tv-foot i.on{background:#37e05a;box-shadow:0 0 8px #37e05a}
+.cw2-shelf{height:44px;margin-top:16px;border-top:4px solid #5d3a1d;background:repeating-linear-gradient(90deg,transparent 0 120px,rgba(0,0,0,.25) 120px 124px)}
+.cw2-retro-note{color:#bbb;font-size:13px}.cw2-retro-note a{color:#fff}
+.cw2-remote{position:sticky;bottom:16px;margin:8px auto 0;width:fit-content;display:flex;gap:14px;align-items:center;background:linear-gradient(180deg,#3a3a3e,#1c1c1f);border:2px solid #666;border-radius:26px;padding:14px 20px;box-shadow:0 14px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+.cw2-remote button{background:#4a4a50;color:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:17px;cursor:pointer}
+.cw2-remote button:hover{background:#666}
+.cw2-remote .power{background:#c1272d}
+.cw2-remote-col{display:flex;flex-direction:column;align-items:center;gap:5px;color:#ddd;font-size:11px;font-weight:700}
+.cw2-remote-col button{width:38px;height:32px;border-radius:12px}
+.cw2-chlist-btn{width:auto!important;border-radius:999px!important;padding:0 18px;font-weight:800;color:#7CFC00!important;font-family:monospace}
+.cw2-chlist{position:absolute;right:8px;bottom:96px;width:320px;max-height:62vh;overflow:auto;background:rgba(8,12,8,.96);border:2px solid #7CFC00;border-radius:18px;padding:14px;z-index:5}
+.cw2-chlist h4{margin:12px 4px 6px;color:#7CFC00;letter-spacing:.15em;font-size:12px}
+.cw2-chlist button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#fff;font:inherit;font-weight:600;padding:9px 10px;border-radius:10px;cursor:pointer}
+.cw2-chlist button:hover,.cw2-chlist button.on{background:rgba(124,252,0,.16)}
+.cw2-chlist em{font-style:normal;font-family:monospace;color:#7CFC00;width:22px}
+.cw2-chlist span{color:#aaa;font-size:12px}.cw2-chlist i{margin-left:auto;color:#ff4d4d;font-style:normal;font-size:11px;font-weight:800}
+.cw2-eps{margin-top:22px}.cw2-eps h3{margin:16px 0 10px}
+.cw2-epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.cw2-ep{border:2px solid #fff;border-radius:18px;overflow:hidden;background:#141414;color:#fff;padding:0;text-align:left;font:inherit;cursor:pointer}
+.cw2-ep img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.cw2-ep div{padding:9px 12px}.cw2-ep span{color:#aaa;font-size:12px;display:block}
+@media(max-width:860px){.cw2-retro{flex-direction:column}.cw2-retro .cw2-chat{order:2;width:auto}.cw2-plant,.cw2-clock{display:none}}
