@@ -21,6 +21,8 @@
  * progress rows line up; other ids are local until seeded server-side.
  */
 
+import { EXTRA_COURSES, EXTRA_NODES_BY_COURSE } from './moreCourses.js';
+
 // ── Districts (mirror seed; grid_x/grid_y are map-canvas coordinates) ──
 const DISTRICT_DEFS = [
   ['dist_foundation', 'foundation', 'Foundation District', '#FFE082', 'Mathematics, Physics, Discrete Math & Engineering Logic.', 'Binary'],
@@ -544,6 +546,16 @@ export const LOCAL_COURSES = [
   }
 ];
 
+// ── Wave 2 merge: new courses + extension lessons (moreCourses.js) ─────
+for (const course of EXTRA_COURSES) LOCAL_COURSES.push(course);
+for (const [slug, extraNodes] of Object.entries(EXTRA_NODES_BY_COURSE)) {
+  const course = LOCAL_COURSES.find((c) => c.subject.slug === slug);
+  if (course) course.nodes.push(...extraNodes);
+}
+for (const course of LOCAL_COURSES) {
+  course.nodes.sort((a, b) => a.node_order - b.node_order);
+}
+
 // ── Lookups ──────────────────────────────────────────────────────────────
 const norm = (v) => String(v || '').trim().toLowerCase();
 
@@ -629,8 +641,9 @@ export function totalLocalLessons() {
  * [{ type:'course'|'lesson', title, subtitle, building, node? }]
  */
 export function searchCatalog(query, limit = 8) {
-  const q = norm(query);
-  if (!q) return [];
+  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const matches = (text) => tokens.every((t) => norm(text).includes(t));
   const results = [];
   for (const course of LOCAL_COURSES) {
     const building = {
@@ -639,11 +652,7 @@ export function searchCatalog(query, limit = 8) {
       name: course.subject.building_name,
       district_id: null
     };
-    if (
-      norm(course.subject.name).includes(q) ||
-      norm(course.subject.building_name).includes(q) ||
-      norm(course.subject.description).includes(q)
-    ) {
+    if (matches(`${course.subject.name} ${course.subject.building_name} ${course.subject.description}`)) {
       results.push({
         type: 'course',
         title: course.subject.name,
@@ -653,11 +662,10 @@ export function searchCatalog(query, limit = 8) {
       });
     }
     for (const node of course.nodes) {
-      if (
-        norm(node.title).includes(q) ||
-        norm(node.description).includes(q) ||
-        norm(node.lesson?.title).includes(q)
-      ) {
+      if (matches([
+        node.title, node.description, node.lesson?.title,
+        node.lesson?.summary, ...(node.lesson?.key_takeaways || [])
+      ].filter(Boolean).join(' '))) {
         results.push({
           type: 'lesson',
           title: node.lesson?.title || node.title,
@@ -672,6 +680,56 @@ export function searchCatalog(query, limit = 8) {
   // Lessons first when the query looks specific, courses first otherwise is
   // over-engineering: keep catalog order, cap the list.
   return results.slice(0, limit);
+}
+
+/** Progress for one course given a Set of completed node ids. */
+export function courseProgress(course, completedIds = new Set()) {
+  const total = course.nodes.filter((n) => n.lesson).length;
+  const done = course.nodes.filter((n) => n.lesson && completedIds.has(n.id)).length;
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/**
+ * District -> course -> lesson tree for navigation UI. Districts with no
+ * written lessons are included with empty courses so the tree can show
+ * honest coming-soon branches; pass a query to filter to matches only.
+ */
+export function getCourseTree(completedIds = new Set(), query = '') {
+  const tokens = norm(query).split(/\s+/).filter(Boolean);
+  const matches = (text) => !tokens.length || tokens.every((t) => norm(text).includes(t));
+  return LOCAL_DISTRICTS.map((district) => {
+    const courses = LOCAL_COURSES
+      .filter((c) => LOCAL_BUILDINGS.find((b) => b.id === c.subject.building_id)?.district_id === district.id)
+      .map((course) => {
+        const courseMatches = matches(`${course.subject.name} ${course.subject.building_name}`);
+        const lessons = course.nodes
+          .filter((n) => n.lesson)
+          .filter((n) => courseMatches || matches(`${n.title} ${n.lesson.title} ${n.description}`))
+          .map((n) => ({
+            id: n.id, node_order: n.node_order, title: n.lesson.title,
+            nodeTitle: n.title, completed: completedIds.has(n.id)
+          }));
+        return {
+          subject: course.subject,
+          building: {
+            id: course.subject.building_id, slug: course.subject.building_slug,
+            name: course.subject.building_name, district_id: district.id
+          },
+          progress: courseProgress(course, completedIds),
+          lessons,
+          matches: courseMatches || lessons.length > 0
+        };
+      })
+      .filter((c) => !tokens.length || c.matches);
+    const buildings = LOCAL_BUILDINGS.filter((b) => b.district_id === district.id);
+    return {
+      district,
+      courses,
+      comingSoonBuildings: buildings.filter((b) => !getLocalCourse(b.slug || b.id)),
+      lessonCount: courses.reduce((sum, c) => sum + c.progress.total, 0),
+      doneCount: courses.reduce((sum, c) => sum + c.progress.done, 0)
+    };
+  }).filter((branch) => !tokens.length || branch.courses.length > 0);
 }
 
 /** Local curriculum fallback for the semester modal (API shape). */
@@ -696,7 +754,8 @@ export function getLocalCurriculum() {
     [entry('html-foundations'), entry('python-basics'), entry('maths-for-ai', 'Engineering Mathematics I', 4)],
     [entry('css-mastery'), entry('sql-basics')],
     [entry('data-structures', null, 4), entry('javascript-core')],
-    [], [], [], [], []
+    [entry('react-basics'), entry('nodejs-apis')],
+    [], [], [], []
   ].map((courses, i) => ({
     semesterNumber: i + 1,
     yearNumber: Math.ceil((i + 1) / 2),

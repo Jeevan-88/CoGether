@@ -259,7 +259,7 @@ export default function ProductDetailModal({
             <div className="modal-compliance-notice">
               <Info size={13} className="info-icon" />
               <p>
-                <strong>Disclosure:</strong> CoShop is an authorized product discovery and comparison platform. Actual checkout and payments occur securely on the official retailer website. CoShop may earn an affiliate commission from qualifying purchases. Prices and availability are updated regularly from source feeds.
+                <strong>Disclosure:</strong> CoShop is a product discovery platform; checkout and payments happen on the retailer website. CoGether has not joined an affiliate program yet, so links currently earn no commission — once it does, qualifying purchases may earn a commission at no extra cost to you. Prices shown are indicative; verify the live price and availability on the retailer site.
               </p>
             </div>
           </div>

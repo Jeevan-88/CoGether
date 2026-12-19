@@ -124,11 +124,11 @@ export default function ProductCard({
         {storeCount > 1 ? (
           <div className="shop-store-compare-pill">
             <Sparkles size={11} className="compare-sparkle" />
-            <span>Best verified in {storeCount} stores</span>
+            <span>Offers from {storeCount} stores</span>
           </div>
         ) : (
           <div className="shop-store-single-pill">
-            <span>{retailerName ? `Sold by ${retailerName}` : 'Retailer offer'} · affiliate link</span>
+            <span>{retailerName ? `Sold by ${retailerName}` : 'Retailer offer'} · merchant link</span>
           </div>
         )}
 

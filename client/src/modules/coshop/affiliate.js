@@ -21,7 +21,7 @@ export const AFFILIATE_CONFIG = {
 };
 
 export const AFFILIATE_DISCLOSURE =
-  'CoShop contains affiliate links. If you buy through them, CoGether may earn a commission at no extra cost to you. Prices and availability are set by the retailer and can change — check the final price on the retailer site. Checkout happens on the retailer, not on CoShop.';
+  'Affiliate disclosure: CoGether has not joined an affiliate program yet, so CoShop links currently earn no commission. Once a program is active, links marked as affiliate links may earn CoGether a commission at no extra cost to you. Prices shown are indicative — the retailer sets the live price and availability, so check them on the retailer site. Checkout happens on the retailer, not on CoShop.';
 
 export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 

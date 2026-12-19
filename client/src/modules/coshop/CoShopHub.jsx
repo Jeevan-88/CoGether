@@ -17,7 +17,8 @@ import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
 import { curatedCategoryData } from './curatedData.js';
 import CategoryArt3D from './components/CategoryArt3D.jsx';
-import { AFFILIATE_DISCLOSURE } from './affiliate.js';
+import { AFFILIATE_DISCLOSURE, AFFILIATE_LINK_REL } from './affiliate.js';
+import { searchCatalogProducts, resolveGoLink, formatIndicativePrice } from './catalog.js';
 import { CoShopCircularShowroom } from './components/CoShopCircularShowroom.jsx';
 import './CoShopHub.css';
 
@@ -91,6 +92,13 @@ export default function CoShopHub({
   // Right Navigation Active State ('home' | 'categories' | 'cart' | 'deals' | 'bag' | 'wishlist')
   const [activeNav, setActiveNav] = useState('home');
   const [activeCuratedCategory, setActiveCuratedCategory] = useState('beauty');
+  // /go/<slug> resolution (client side until the server redirect exists):
+  // honest "link not yet active" state while no affiliate tag is configured.
+  const [goSlug, setGoSlug] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pathMatch = window.location.pathname.match(/^\/go\/([^/]+)/);
+    return params.get('go') || (pathMatch ? decodeURIComponent(pathMatch[1]) : null);
+  });
   const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
 
   useEffect(() => {
@@ -115,13 +123,14 @@ export default function CoShopHub({
     setViewingProduct({
       id: prod.id,
       title: prod.title || prod.name,
-      brand: prod.brand || 'CoShop Studio',
-      brandRating: '4.8 ★ (303.1K)',
-      reviewsCount: `${prod.reviews || '2.2K'} ratings`,
-      price: parsedPrice,
-      currency: '$',
-      originalPrice: parsedOrig,
-      discount: prod.discount || 31,
+      brand: prod.brand || 'CoShop curated pick',
+      slug: prod.slug || prod.id,
+      brandRating: 'CoShop curated pick',
+      reviewsCount: 'No ratings shown — check the retailer listing',
+      price: prod.indicativeMin || parsedPrice,
+      currency: '₹',
+      originalPrice: prod.indicativeMax || parsedOrig,
+      discount: 0,
       colour: 'Black',
       sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
       images: [
@@ -376,8 +385,28 @@ export default function CoShopHub({
               {/* Typeahead Dropdown */}
               {isSearchFocused && (
                 <div className="coshop-typeahead-dropdown" data-testid="typeahead-content-container">
-                  <div className="coshop-typeahead-header">Popular Searches</div>
-                  {quickSearches.map((qs, i) => (
+                  <div className="coshop-typeahead-header">{searchQuery.trim() ? 'Catalog matches' : 'Popular Searches'}</div>
+                  {searchQuery.trim() && searchCatalogProducts(searchQuery).slice(0, 6).map((prod) => (
+                    <button
+                      key={prod.slug}
+                      type="button"
+                      className="coshop-typeahead-item"
+                      data-testid="coshop-catalog-match"
+                      onMouseDown={() => {
+                        setSearchQuery(prod.title);
+                        setSubmittedQuery(prod.title);
+                        setActiveCuratedCategory(prod.category);
+                        document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                    >
+                      <Search size={14} color="#888" />
+                      <span>{prod.title} · {formatIndicativePrice(prod)}</span>
+                    </button>
+                  ))}
+                  {searchQuery.trim() && searchCatalogProducts(searchQuery).length === 0 && (
+                    <div className="coshop-typeahead-item">No catalog matches for “{searchQuery.trim()}” yet.</div>
+                  )}
+                  {!searchQuery.trim() && quickSearches.map((qs, i) => (
                     <button
                       key={i}
                       type="button"
@@ -776,8 +805,8 @@ export default function CoShopHub({
                 id: p.id,
                 title: p.title,
                 brand: p.brand || 'LSKD',
-                brandRating: '4.8 ★ (303.1K)',
-                reviewsCount: p.rating || '2.2K ratings',
+                brandRating: 'Retailer listing',
+                reviewsCount: 'No ratings shown — check the retailer listing',
                 price: typeof p.price === 'string' ? parseFloat(p.price.replace(/[^0-9.]/g, '')) || 59 : p.price || 59,
                 currency: '$',
                 originalPrice: p.originalPrice ? parseFloat(p.originalPrice.replace(/[^0-9.]/g, '')) : 95,
@@ -838,8 +867,8 @@ export default function CoShopHub({
                       id: p.id,
                       title: p.title,
                       brand: p.brand,
-                      brandRating: '4.8 ★ (303.1K)',
-                      reviewsCount: '2.2K ratings',
+                      brandRating: 'Retailer listing',
+                      reviewsCount: 'No ratings shown — check the retailer listing',
                       price: p.price,
                       currency: '₹',
                       originalPrice: p.originalPrice,
@@ -923,11 +952,17 @@ export default function CoShopHub({
           </div>
         </section>
 
-        {/* ── 4C. CURATED PRODUCTS CAROUSEL FOR ACTIVE SHOWROOM CATEGORY ── */}
+        {/* ── 4C. CURATED CATALOG (honest affiliate catalog, catalog.js) ──
+             Typing in search filters the catalog live across categories;
+             otherwise the active category's picks show. Prices are
+             indicative ranges, never live; no ratings are shown because
+             CoShop has no review data. "View deal" resolves /go/<slug>. */}
         <section id="coshop-curated-products" className="coshop-curation-strip-section">
           <div className="coshop-section-title-wrap coshop-curated-header-row">
             <h2 className="coshop-categories-heading">
-              <span>{(curatedCategoryData[activeCuratedCategory] || curatedCategoryData['beauty']).name} Curated</span>
+              <span>{searchQuery.trim()
+                ? `Catalog matches for “${searchQuery.trim()}”`
+                : `${(curatedCategoryData[activeCuratedCategory] || curatedCategoryData['beauty']).name} Curated`}</span>
               <ChevronRight size={20} className="coshop-heading-arrow" />
             </h2>
             <button
@@ -939,67 +974,57 @@ export default function CoShopHub({
               <ArrowRight size={14} />
             </button>
           </div>
+          <p className="coshop-affiliate-disclosure" role="note">{AFFILIATE_DISCLOSURE}</p>
 
-          {/* ── 4D. RELATED PRODUCTS CAROUSEL FOR ACTIVE CATEGORY ── */}
           <div className="coshop-category-products-carousel-wrap">
             <div className="coshop-category-products-track">
-              {((curatedCategoryData[activeCuratedCategory] || curatedCategoryData['men']).products || []).map((prod) => (
+              {(searchQuery.trim()
+                ? searchCatalogProducts(searchQuery)
+                : searchCatalogProducts('', { category: activeCuratedCategory })
+              ).map((prod) => (
                 <div
-                  key={prod.id}
+                  key={prod.slug}
                   className="coshop-reference-product-card"
-                  onClick={() => {
-                    setViewingProduct({
-                      id: prod.id,
-                      title: prod.title,
-                      brand: prod.brand,
-                      brandRating: '4.8 ★ (303.1K)',
-                      reviewsCount: `${prod.reviews || '2.2K'} ratings`,
-                      price: parseInt(prod.price?.replace?.(/[^0-9]/g, '')) || 59,
-                      currency: '$',
-                      originalPrice: prod.originalPrice ? parseInt(prod.originalPrice.replace(/[^0-9]/g, '')) : 95,
-                      discount: 31,
-                      colour: 'Black',
-                      sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
-                      images: [
-                        prod.image || '/coshop/products/lskd_legging_main.png',
-                        '/coshop/products/lskd_thumb_1.png',
-                        '/coshop/products/lskd_thumb_2.png',
-                        '/coshop/products/lskd_thumb_3.png'
-                      ],
-                      description: prod.title,
-                      retailerName: prod.brand
-                    });
-                    setActiveView('product');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  data-testid="coshop-catalog-card"
+                  onClick={() => openProductDetailPage({
+                    id: prod.slug, slug: prod.slug, title: prod.title,
+                    brand: prod.merchant.name, description: prod.description,
+                    indicativeMin: prod.price.indicativeMin,
+                    indicativeMax: prod.price.indicativeMax
+                  })}
                 >
                   <div className="coshop-ref-prod-img-frame">
-                    <img src={prod.image} alt={prod.title} loading="lazy" />
+                    <CategoryArt3D id={prod.media.icon} title={prod.title} className="coshop-cat-art-svg" />
                   </div>
                   <div className="coshop-ref-prod-info">
-                    <span className="coshop-ref-prod-brand">{prod.brand}</span>
+                    <span className="coshop-ref-prod-brand">via {prod.merchant.name}</span>
                     <h3 className="coshop-ref-prod-title" title={prod.title}>{prod.title}</h3>
-                    <p className="coshop-ref-prod-desc">{prod.description || `${prod.brand} pick in ${(curatedCategoryData[activeCuratedCategory] || {}).name || 'CoShop'} — price & availability confirmed on the retailer site.`}</p>
-                    <div className="coshop-ref-prod-rating">
-                      <div className="coshop-ref-stars">
-                        {[...Array(5)].map((_, i) => (
-                          <Star key={i} size={11} fill="#111" color="#111" />
-                        ))}
-                      </div>
-                      <span className="coshop-ref-reviews-text">({prod.reviews})</span>
-                    </div>
+                    <p className="coshop-ref-prod-desc">{prod.description}</p>
                     <div className="coshop-ref-prod-price-row">
-                      <span className="coshop-ref-price-current">{prod.price}</span>
-                      {prod.originalPrice && (
-                        <span className="coshop-ref-price-orig">{prod.originalPrice}</span>
-                      )}
+                      <span className="coshop-ref-price-current">{formatIndicativePrice(prod)}</span>
                     </div>
+                    <p className="coshop-ref-prod-desc">{prod.price.note}</p>
+                    <button
+                      type="button"
+                      className="coshop-curated-room-jump"
+                      data-testid="coshop-go-link-btn"
+                      onClick={(e) => { e.stopPropagation(); setGoSlug(prod.slug); }}
+                    >
+                      <span>View deal</span>
+                      <ExternalLink size={14} />
+                    </button>
                   </div>
                 </div>
               ))}
+              {searchQuery.trim() && searchCatalogProducts(searchQuery).length === 0 && (
+                <p className="coshop-ref-prod-desc" data-testid="coshop-catalog-empty">
+                  No catalog products match “{searchQuery.trim()}” yet — try “yoga”, “sunscreen” or “earbuds”.
+                </p>
+              )}
             </div>
           </div>
         </section>
+
 
         {/* ── 4E. CURATED DEPARTMENT SECTION: HOME > (EXACT REPLICA OF SCREENSHOT 5) ── */}
         <section className="coshop-department-section" data-testid="department-home-section">
@@ -1109,6 +1134,53 @@ export default function CoShopHub({
           </button>
         </form>
       </div>
+
+      {/* ── /go/<slug> resolution panel: disclosure + honest link state ── */}
+      {goSlug && (() => {
+        const resolved = resolveGoLink(goSlug);
+        return (
+          <div
+            role="dialog" aria-modal="true" data-testid="coshop-go-panel"
+            style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+            onClick={() => setGoSlug(null)}
+          >
+            <div
+              style={{ background: '#fff', color: '#111', borderRadius: '16px', maxWidth: '480px', width: '100%', padding: '22px', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 style={{ margin: '0 0 8px' }}>
+                {resolved.product ? resolved.product.title : 'Link not found'}
+              </h3>
+              {resolved.product && (
+                <p style={{ margin: '0 0 8px', fontWeight: 700 }}>
+                  {formatIndicativePrice(resolved.product)} · {resolved.product.price.note}
+                </p>
+              )}
+              <p data-testid="coshop-go-status" style={{ lineHeight: 1.5 }}>{resolved.message}</p>
+              <p style={{ fontSize: '12px', color: '#555', lineHeight: 1.5 }}>{resolved.disclosure}</p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '14px' }}>
+                {resolved.status === 'ready' && (
+                  <a href={resolved.href} target="_blank" rel={AFFILIATE_LINK_REL}
+                     style={{ background: '#111', color: '#fff', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none' }}>
+                    Continue to {resolved.product.merchant.name} ↗
+                  </a>
+                )}
+                {resolved.status === 'not-active' && resolved.plainMerchantUrl && (
+                  <a href={resolved.plainMerchantUrl} target="_blank" rel="noopener noreferrer"
+                     data-testid="coshop-go-plain-link"
+                     style={{ background: '#111', color: '#fff', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none' }}>
+                    Search on {resolved.product.merchant.name} (plain link, no commission) ↗
+                  </a>
+                )}
+                <button type="button" onClick={() => setGoSlug(null)}
+                        style={{ background: 'transparent', border: '1px solid #ccc', padding: '10px 16px', borderRadius: '999px', fontWeight: 700, cursor: 'pointer' }}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── 6. MODALS & DRAWERS ── */}
       {selectedProduct && (

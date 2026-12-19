@@ -127,6 +127,15 @@ export default function BuildingInteriorView({ building, onSelectNode, onBackToC
             <span className="cs-stat-chip">⚡ {readyNodes.length * 100} XP available</span>
             <span className="cs-stat-chip">✓ {completedCount}/{readyNodes.length} completed</span>
           </div>
+          <div
+            role="progressbar"
+            aria-valuenow={readyNodes.length ? Math.round((completedCount / readyNodes.length) * 100) : 0}
+            aria-valuemin={0} aria-valuemax={100}
+            aria-label="Course progress"
+            style={{ height: '10px', maxWidth: '420px', background: '#E8E2D2', border: '2px solid #0B0B0B', borderRadius: '5px', overflow: 'hidden', marginTop: '10px' }}
+          >
+            <div style={{ height: '100%', width: `${readyNodes.length ? (completedCount / readyNodes.length) * 100 : 0}%`, background: '#7CB518' }} />
+          </div>
         </div>
 
         {quest && (

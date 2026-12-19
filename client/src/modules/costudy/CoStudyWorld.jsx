@@ -3,6 +3,7 @@ import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
 import './CoStudyLayout.css';
 import LearningCityMap from './components/LearningCityMap';
+import CourseTree from './components/CourseTree';
 import BuildingInteriorView from './components/BuildingInteriorView';
 import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
@@ -309,10 +310,19 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
         {/* 1. 2D City Map View */}
         {currentView === 'CITY_MAP' && (
-          <LearningCityMap
-            searchQuery={searchQuery}
-            onSelectBuilding={handleSelectBuilding}
-          />
+          <div style={{ display: 'flex', flex: 1, minHeight: 0, width: '100%' }}>
+            <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
+              <LearningCityMap
+                searchQuery={searchQuery}
+                onSelectBuilding={handleSelectBuilding}
+              />
+            </div>
+            <CourseTree
+              searchQuery={searchQuery}
+              onSelectBuilding={handleSelectBuilding}
+              onSelectLesson={handleSearchResult}
+            />
+          </div>
         )}
 
         {/* 2. Building Interior Campus Roadmap */}

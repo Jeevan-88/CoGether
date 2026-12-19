@@ -9,8 +9,8 @@ export const LSKD_LEGGINGS_PRODUCT = {
   id: 'lskd-fusion-legging',
   title: 'O.G. Fusion Ultra High-Rise Full Length Legging Pockets - Black',
   brand: 'LSKD',
-  brandRating: '4.8 ★ (303.1K)',
-  reviewsCount: '2.2K ratings',
+  brandRating: 'Retailer listing',
+  reviewsCount: 'No ratings shown — check the retailer listing',
   price: 59,
   currency: 'A$',
   originalPrice: 95,
@@ -45,10 +45,8 @@ export const EDITORIAL_CATALOG_ITEMS = [
     type: 'product',
     brand: 'LSKD US',
     title: 'O.G. Fusion Ultra High-Rise Full...',
-    rating: '★★★★★ (105)',
     price: '$65.00',
     originalPrice: '$95.00',
-    discount: '32% off',
     image: '/coshop/products/lskd_legging_main.png'
   },
   {
@@ -64,17 +62,15 @@ export const EDITORIAL_CATALOG_ITEMS = [
     type: 'product',
     brand: 'LSKD US',
     title: 'Fusion O.G High-Rise Full Length...',
-    rating: '★★★★★ (1)',
     price: '$65.00',
     originalPrice: '$94.00',
-    discount: '31% off',
     image: '/coshop/products/catalog_tights_leggings.png'
   },
   {
     id: 'ed-5',
     type: 'editorial',
     title: 'MUSCLE REPUBLIC',
-    subtitle: '4.8 ★ (58.6K)',
+    subtitle: 'Activewear picks.',
     image: '/coshop/products/catalog_muscle_republic.png',
     bg: '#CBD5E1'
   },
@@ -83,10 +79,8 @@ export const EDITORIAL_CATALOG_ITEMS = [
     type: 'product',
     brand: 'LSKD US',
     title: 'Fusion Bonded High-Rise Full Leng...',
-    rating: '★★★★★ (20)',
     price: '$65.00',
     originalPrice: '$94.00',
-    discount: '31% off',
     image: '/coshop/products/catalog_tights_leggings.png'
   },
   {
@@ -110,10 +104,8 @@ export const EDITORIAL_CATALOG_ITEMS = [
     type: 'product',
     brand: 'LSKD US',
     title: 'Fusion Bonded High-Rise Full Leng...',
-    rating: '★★★★★ (18)',
     price: '$89.00',
     originalPrice: '$128.00',
-    discount: '30% off',
     image: '/coshop/products/cart_lskd_item.png'
   }
 ];
@@ -239,7 +231,7 @@ export default function ProductDetailPage({
               </span>
               <div className="coshop-pdp-store-info">
                 <span className="coshop-pdp-store-name">{product.brand || 'LSKD'}</span>
-                <span className="coshop-pdp-store-rating">{product.brandRating || '4.8 ★ (303.1K)'}</span>
+                <span className="coshop-pdp-store-rating">{product.brandRating || 'Retailer listing'}</span>
               </div>
             </div>
             <button type="button" className="coshop-pdp-more-btn" aria-label="More options">
@@ -252,10 +244,7 @@ export default function ProductDetailPage({
 
           {/* Star Rating Row */}
           <div className="coshop-pdp-ratings-row">
-            <div className="coshop-pdp-stars">
-              {'★★★★★'}
-            </div>
-            <span className="coshop-pdp-rating-count">{product.reviewsCount || '2.2K ratings'}</span>
+            <span className="coshop-pdp-rating-count">{product.reviewsCount || 'No ratings shown — check the retailer listing'}</span>
           </div>
 
           {/* Price Row */}
@@ -268,10 +257,13 @@ export default function ProductDetailPage({
                 {product.currency || 'A$'}{product.originalPrice?.toFixed ? product.originalPrice.toFixed(2) : product.originalPrice}
               </span>
             )}
-            {product.discount && (
+            {product.discount > 0 && (
               <span className="coshop-pdp-discount-badge">{product.discount}% off</span>
             )}
           </div>
+          <p style={{ fontSize: '12px', color: '#666', margin: '4px 0 0' }}>
+            Indicative price — verify the live price at the retailer. Affiliate program not yet active; links earn no commission yet.
+          </p>
 
           {/* Colour Swatch */}
           <div className="coshop-pdp-option-block">
@@ -357,11 +349,11 @@ export default function ProductDetailPage({
                   window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer');
                 } else {
                   handleAddToCartClick();
-                  alert(`Proceeding to instant checkout for ${product.title}`);
+                  alert('CoShop checkout is not available — purchases happen on the retailer site. Use View deal on a catalog product to reach the merchant.');
                 }
               }}
             >
-              {product.affiliateUrl ? `Buy on ${product.retailerName || 'Store'} ↗` : 'Buy now'}
+              {product.affiliateUrl ? `Buy on ${product.retailerName || 'Store'} ↗` : 'Checkout on retailer'}
             </button>
           </div>
 

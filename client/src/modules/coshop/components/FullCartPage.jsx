@@ -6,7 +6,7 @@ export const INITIAL_CART_GROUPS = [
   {
     storeId: 'lskd',
     storeName: 'LSKD',
-    storeRating: '4.8 ★ (303.1K)',
+    storeRating: 'Retailer',
     storeLogo: 'L',
     items: [
       {
@@ -23,7 +23,7 @@ export const INITIAL_CART_GROUPS = [
   {
     storeId: 'unbound-merino',
     storeName: 'Unbound Merino',
-    storeRating: '4.8 ★ (37.4K)',
+    storeRating: 'Retailer',
     storeLogo: 'UM',
     items: [
       {
