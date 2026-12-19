@@ -17,6 +17,41 @@ function loadConfig(env = process.env) {
   }
 
   // Enforce strong secrets in production and staging
+  const DEV_FALLBACK_SECRETS = new Set([
+    'cogether-dev-fallback-secret-never-use-in-production-32bytes-min!',
+    'cogether-dev-otp-hmac-key-never-use-in-production-32bytes!',
+    'cogether-dev-mfa-aes256-key-32b-min!!'
+  ]);
+  if (isProdOrStaging) {
+    for (const [name, value] of [['JWT_SECRET', env.JWT_SECRET], ['OTP_HMAC_KEY', env.OTP_HMAC_KEY || env.OTP_SECRET], ['MFA_ENCRYPTION_KEY', env.MFA_ENCRYPTION_KEY]]) {
+      if (value && DEV_FALLBACK_SECRETS.has(value)) {
+        throw new Error(`FATAL: ${name} is set to the public development fallback value; generate a fresh secret`);
+      }
+    }
+    // Google redirect URI must be the exact HTTPS callback registered in
+    // Google Cloud Console; a localhost default in prod is a config bug
+    // that silently breaks (or worse, misdirects) the OAuth flow.
+    if (env.GOOGLE_CLIENT_ID && env.GOOGLE_REDIRECT_URI && !env.GOOGLE_REDIRECT_URI.startsWith('https://')) {
+      throw new Error('FATAL: GOOGLE_REDIRECT_URI must be an https:// URL in production/staging');
+    }
+    if (env.GOOGLE_CLIENT_ID && !env.GOOGLE_REDIRECT_URI) {
+      throw new Error('FATAL: GOOGLE_REDIRECT_URI is required when GOOGLE_CLIENT_ID is set in production/staging');
+    }
+    // Upstash/remote Redis must use TLS (rediss://); plaintext redis:// to
+    // a non-local host leaks rate-limit/session data and credentials.
+    if (env.REDIS_URL && env.REDIS_URL.startsWith('redis://')) {
+      try {
+        const host = new URL(env.REDIS_URL).hostname;
+        if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
+          throw new Error('FATAL: REDIS_URL must use rediss:// (TLS) for non-local hosts in production/staging');
+        }
+      } catch (e) {
+        if (e.message.startsWith('FATAL')) throw e;
+        throw new Error('FATAL: REDIS_URL is not a valid URL');
+      }
+    }
+  }
+
   let jwtSecret = env.JWT_SECRET;
   if (!jwtSecret) {
     if (isProdOrStaging) {
@@ -142,13 +177,19 @@ function loadConfig(env = process.env) {
     },
     database: {
       url: databaseUrl,
-      ssl: env.DATABASE_SSL === 'true',
+      // Supabase (direct or pooler) requires TLS; never let a missing
+      // DATABASE_SSL silently downgrade that connection to plaintext.
+      ssl: env.DATABASE_SSL === 'true' || /supabase\.(co|com)/.test(databaseUrl || ''),
       // Verify the DB server certificate by default. Only set
       // DATABASE_SSL_REJECT_UNAUTHORIZED=false for a provider whose CA you
       // cannot supply via DATABASE_SSL_CA (accepts MITM risk knowingly).
       sslRejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
       sslCa: env.DATABASE_SSL_CA ? env.DATABASE_SSL_CA.replace(/\\n/g, '\n') : null,
-      poolMax: parseInt(env.DATABASE_POOL_MAX || '20', 10),
+      // Default 5: the API runs on a 1 GB Lightsail instance and Supabase
+      // transaction pooling (port 6543) multiplexes server-side; a large
+      // local pool only queues memory. Raise via DATABASE_POOL_MAX only
+      // with measured need (see docs/auth-hardening-audit.md).
+      poolMax: parseInt(env.DATABASE_POOL_MAX || '5', 10),
       poolIdleTimeoutMs: parseInt(env.DATABASE_IDLE_TIMEOUT_MS || '30000', 10)
     },
     redis: {

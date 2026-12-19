@@ -25,6 +25,9 @@ class DatabaseClient {
       guest_sessions: new Map(),
       email_otps: new Map(),
       login_challenges: new Map(),
+      user_mfa: new Map(),
+      user_mfa_recovery_codes: new Map(),
+      identities: new Map(),
       costudy_progress: new Map(),
       telemetry_events: []
     };
@@ -126,7 +129,7 @@ class DatabaseClient {
 
   _handleSimulatedQuery(text, params = []) {
     const cleanSql = text.trim();
-    logger.debug('[Simulated DB] query execution', { sql: cleanSql.slice(0, 80), params });
+    logger.debug('[Simulated DB] query execution', { sql: cleanSql.slice(0, 80) });
 
 
     // ── EMAIL OTPS + LOGIN CHALLENGES (dev simulation only) ──
@@ -182,11 +185,16 @@ class DatabaseClient {
       }
       if (cleanSql.startsWith('UPDATE identity.email_otps')) {
         let n = 0;
+        const updatedRows = [];
         for (const o of otps.values()) {
           if (cleanSql.includes('attempt_count = $1')) {
             if (o.id === params[1]) { o.attempt_count = params[0]; n++; }
+          } else if (cleanSql.includes('attempt_count = attempt_count + 1')) {
+            if (o.id === params[0]) { o.attempt_count = (o.attempt_count || 0) + 1; n++; }
           } else if (cleanSql.includes('WHERE id = $1')) {
-            if (o.id === params[0]) { o.consumed_at = new Date(); n++; }
+            if (o.id === params[0] && !o.consumed_at) {
+              o.consumed_at = new Date(); n++; updatedRows.push({ id: o.id });
+            }
           } else if (!o.consumed_at && (o.email_normalized || '').toLowerCase() === String(params[0] || '').toLowerCase()) {
             if (cleanSql.includes('purpose = $2') && o.purpose !== params[1]) continue;
             if (cleanSql.includes("purpose = 'login'") && o.purpose !== 'login') continue;
@@ -194,7 +202,7 @@ class DatabaseClient {
             o.consumed_at = new Date(); n++;
           }
         }
-        return { rows: [], rowCount: n };
+        return { rows: updatedRows, rowCount: n };
       }
       if (cleanSql.startsWith('DELETE FROM identity.email_otps')) {
         let n = 0;
@@ -338,6 +346,21 @@ class DatabaseClient {
           if (cleanSql.includes('failed_login_attempts = failed_login_attempts + 1')) {
             user.failed_login_attempts = (user.failed_login_attempts || 0) + 1;
           }
+          const failedMatch = cleanSql.match(/failed_login_attempts = \$(\d+)/);
+          if (failedMatch) {
+            user.failed_login_attempts = params[Number(failedMatch[1]) - 1];
+          }
+          if (/lockout_until = NOW\(\) \+/.test(cleanSql) || /lock_until = NOW\(\) \+/.test(cleanSql)) {
+            const intervalParam = params.find((x) => typeof x === 'string' && /minute/.test(x));
+            const mins = intervalParam ? parseInt(intervalParam, 10) || 1 : 1;
+            const until = new Date(Date.now() + mins * 60 * 1000);
+            user.lockout_until = until;
+            user.lock_until = until;
+          }
+          if (cleanSql.includes('mfa_enabled = true')) user.mfa_enabled = true;
+          if (cleanSql.includes('mfa_enabled = false')) user.mfa_enabled = false;
+          if (cleanSql.includes('password_hash = NULL')) user.password_hash = null;
+          if (cleanSql.includes('is_verified = FALSE') || cleanSql.includes('is_verified = false')) user.is_verified = false;
           if (cleanSql.includes('lock_until = $1')) {
             user.lock_until = params[0];
             user.lockout_until = params[0];
@@ -382,21 +405,56 @@ class DatabaseClient {
       if (cleanSql.startsWith('INSERT INTO identity.emails')) {
         const userId = params[0];
         const emailNorm = String(params[1] || '').toLowerCase();
-        const isVerified = Boolean(params[2]);
+        // Column-aware: verified_at may be NOW(), a $param, or NULL.
+        // (Previously params[2] — is_primary — made every email verified.)
+        const cols = (cleanSql.match(/\(([^)]+)\)\s*VALUES/i)?.[1] || '')
+          .split(',').map((c) => c.trim());
+        const valuesPart = cleanSql.slice(cleanSql.search(/VALUES/i));
+        let verifiedAt = null;
+        const vIdx = cols.indexOf('verified_at');
+        if (vIdx >= 0) {
+          if (/ON CONFLICT[\s\S]*verified_at = NOW\(\)/i.test(cleanSql) && /verified_at[^)]*NOW\(\)/i.test(valuesPart)) {
+            verifiedAt = new Date();
+          } else if (/\bNOW\(\)/i.test(valuesPart.split(',')[vIdx] || '')) {
+            verifiedAt = new Date();
+          } else {
+            // Count $params before this column to find its param index.
+            const before = valuesPart.split(',').slice(0, vIdx).join(',');
+            const paramCount = (before.match(/\$\d+/g) || []).length;
+            const tok = (valuesPart.split(',')[vIdx] || '').trim();
+            const paramTok = tok.match(/\$(\d+)/);
+            if (paramTok) {
+              const v = params[Number(paramTok[1]) - 1];
+              verifiedAt = v ? new Date(v) : null;
+            } else if (paramCount >= 0 && cols[vIdx] === 'verified_at' && /NULL/i.test(tok)) {
+              verifiedAt = null;
+            }
+          }
+        }
+        const existing = Array.from(this._simulatedTables.emails.values())
+          .find((e) => e.email_normalized === emailNorm);
+        if (existing && /DO UPDATE SET verified_at = NOW\(\)/i.test(cleanSql)) {
+          existing.verified_at = new Date();
+          return { rows: [existing], rowCount: 1 };
+        }
+        if (existing && /DO NOTHING/i.test(cleanSql)) {
+          return { rows: [], rowCount: 0 };
+        }
         const record = {
           user_id: userId,
           email_normalized: emailNorm,
           is_primary: true,
-          verified_at: isVerified ? new Date() : null
+          verified_at: verifiedAt
         };
         this._simulatedTables.emails.set(userId, record);
         return { rows: [record], rowCount: 1 };
       }
       if (cleanSql.startsWith('SELECT')) {
         const val = String(params[0] || '').toLowerCase();
-        const row =
+        let row =
           this._simulatedTables.emails.get(params[0]) ||
           Array.from(this._simulatedTables.emails.values()).find((e) => e.email_normalized === val);
+        if (row && cleanSql.includes('verified_at IS NOT NULL') && !row.verified_at) row = null;
         return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
       }
       if (cleanSql.startsWith('UPDATE identity.emails')) {
@@ -570,14 +628,26 @@ class DatabaseClient {
       if (cleanSql.startsWith('SELECT')) {
         const identifier = String(params[0] || '').toLowerCase();
         const token = params[1];
+        const typeFilter = cleanSql.includes('PASSWORD_RESET') ? 'PASSWORD_RESET'
+          : cleanSql.includes('EMAIL_VERIFY') ? 'EMAIL_VERIFY' : null;
         const found = Array.from(this._simulatedTables.verification_tokens.values()).find(
-          (t) => t.identifier === identifier && t.token === token
+          (t) => t.identifier === identifier && t.token === token && (!typeFilter || t.type === typeFilter)
         );
         return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
       }
 
-      // 3. DELETE token
+      // 3. DELETE token (by id, or invalidate-all by identifier+type)
       if (cleanSql.startsWith('DELETE')) {
+        if (cleanSql.includes('identifier = $1')) {
+          let n = 0;
+          for (const [id, t] of this._simulatedTables.verification_tokens) {
+            if (t.identifier === String(params[0] || '').toLowerCase()
+              && (!params[1] || t.type === params[1])) {
+              this._simulatedTables.verification_tokens.delete(id); n++;
+            }
+          }
+          return { rows: [], rowCount: n };
+        }
         const id = params[0];
         this._simulatedTables.verification_tokens.delete(id);
         return { rows: [], rowCount: 1 };
@@ -611,7 +681,10 @@ class DatabaseClient {
       if (cleanSql.startsWith('SELECT') && (cleanSql.includes('token_hash = $1') || cleanSql.includes('refresh_token_hash = $1'))) {
         const tokenHash = params[0];
         const session = this._simulatedTables.sessions.get(tokenHash);
-        if (session && !session.revoked_at && new Date(session.expires_at) > new Date()) {
+        // Revoked sessions MUST be returned: validateAndRotateSession
+        // relies on seeing revoked_at for reuse detection (as real PG
+        // does). Hiding them made reuse undetectable in simulation.
+        if (session) {
           const user = this._simulatedTables.users.get(session.user_id) || {
             id: session.user_id,
             email: 'user@cogether.tech',
@@ -635,15 +708,110 @@ class DatabaseClient {
         return { rows: [], rowCount: 0 };
       }
 
-      // 3. UPDATE session (revoke by token hash or session id)
+      // 3. UPDATE session (revoke by token hash, session id, or user)
       if (cleanSql.startsWith('UPDATE identity.sessions')) {
         const identifier = params[0];
+        const rows = [];
         for (const session of this._simulatedTables.sessions.values()) {
-          if (session.id === identifier || session.token_hash === identifier) {
-            session.revoked_at = new Date();
-          }
+          const matches = cleanSql.includes('WHERE user_id = $1')
+            ? session.user_id === identifier
+            : (session.id === identifier || session.token_hash === identifier);
+          if (!matches) continue;
+          if (cleanSql.includes('revoked_at IS NULL') && session.revoked_at) continue;
+          if (cleanSql.includes('user_id = $2') && session.user_id !== params[1]) continue;
+          session.revoked_at = new Date();
+          rows.push({ id: session.id });
         }
+        return { rows, rowCount: rows.length };
+      }
+      if (cleanSql.startsWith('SELECT') && cleanSql.includes('WHERE user_id = $1')) {
+        const rows = Array.from(this._simulatedTables.sessions.values())
+          .filter((x) => x.user_id === params[0] && !x.revoked_at && new Date(x.expires_at) > new Date());
+        return { rows, rowCount: rows.length };
+      }
+    }
+
+    // ── MFA TABLES ──
+    if (cleanSql.includes('identity.user_mfa_recovery_codes')) {
+      const codes = this._simulatedTables.user_mfa_recovery_codes;
+      if (cleanSql.startsWith('INSERT')) {
+        const record = { id: crypto.randomUUID(), user_id: params[0], code_hash: params[1], consumed_at: null, created_at: new Date() };
+        codes.set(record.id, record);
+        return { rows: [record], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const rows = Array.from(codes.values())
+          .filter((c) => c.user_id === params[0] && !c.consumed_at);
+        return { rows, rowCount: rows.length };
+      }
+      if (cleanSql.startsWith('UPDATE')) {
+        const row = codes.get(params[0]);
+        if (row && !row.consumed_at) {
+          row.consumed_at = new Date();
+          return { rows: [{ id: row.id }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      }
+      if (cleanSql.startsWith('DELETE')) {
+        let n = 0;
+        for (const [id, c] of codes) if (c.user_id === params[0]) { codes.delete(id); n++; }
+        return { rows: [], rowCount: n };
+      }
+    }
+    if (cleanSql.includes('identity.user_mfa')) {
+      const mfa = this._simulatedTables.user_mfa;
+      if (cleanSql.startsWith('INSERT')) {
+        const record = {
+          user_id: params[0], encrypted_secret: params[1], iv: params[2],
+          auth_tag: params[3], confirmed_at: null, last_used_timestep: 0
+        };
+        mfa.set(params[0], record);
+        return { rows: [record], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const row = mfa.get(params[0]);
+        return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      }
+      if (cleanSql.startsWith('UPDATE')) {
+        const userId = params[params.length - 1];
+        const row = mfa.get(userId);
+        if (row) {
+          if (cleanSql.includes('confirmed_at = NOW()')) row.confirmed_at = new Date();
+          const tsMatch = cleanSql.match(/last_used_timestep = \$(\d+)/);
+          if (tsMatch) row.last_used_timestep = params[Number(tsMatch[1]) - 1];
+          return { rows: [row], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      }
+      if (cleanSql.startsWith('DELETE')) {
+        mfa.delete(params[0]);
         return { rows: [], rowCount: 1 };
+      }
+    }
+    if (cleanSql.includes('identity.identities')) {
+      const ids = this._simulatedTables.identities;
+      if (cleanSql.startsWith('INSERT')) {
+        const cols = (cleanSql.match(/\(([^)]+)\)\s*VALUES/i)?.[1] || '')
+          .split(',').map((c) => c.trim());
+        const byCol = {};
+        // Literal provider ('google'/'email'/'password') consumes no param.
+        let pi = 0;
+        const litProvider = (cleanSql.match(/VALUES\s*\([^,]*,\s*'([a-z]+)'/i) || [])[1];
+        for (const col of cols) {
+          if (col === 'provider' && litProvider) { byCol[col] = litProvider; continue; }
+          if (['created_at', 'updated_at'].includes(col)) continue;
+          byCol[col] = params[pi++];
+        }
+        const key = `${byCol.provider}:${byCol.provider_subject}`;
+        if (!ids.has(key)) ids.set(key, { ...byCol });
+        return { rows: [ids.get(key)], rowCount: 1 };
+      }
+      if (cleanSql.startsWith('SELECT')) {
+        const provider = (cleanSql.match(/provider = '([a-z]+)'/i) || [])[1];
+        const row = Array.from(ids.values()).find(
+          (r) => r.provider_subject === params[0] && (!provider || r.provider === provider)
+        );
+        return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
       }
     }
 

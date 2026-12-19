@@ -6,12 +6,22 @@ import { analytics } from '../core/analytics.js';
 import './AuthStyles.css';
 import { setAccessToken, setRefreshToken } from '../core/tokenStore.js';
 
+const REMEMBERED_EMAIL_KEY = 'cogether_remembered_email';
+
 export default function LoginPage({ onNavigate, onLoginSuccess }) {
   const { restoreSession } = useAuth();
-  const [email, setEmail] = useState('');
+  // Email persistence is opt-in only ("Remember me" below): the email is
+  // stored solely when the user previously ticked the box, and removed
+  // when they sign in without it. Passwords are never persisted/prefilled.
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem(REMEMBERED_EMAIL_KEY) || ''; } catch { return ''; }
+  });
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => {
+    try { return Boolean(localStorage.getItem(REMEMBERED_EMAIL_KEY)); } catch { return false; }
+  });
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -30,12 +40,13 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
     setErrorMessage('');
     setSuccessMessage('');
 
-    if (!email.trim()) {
-      setErrorMessage('Please enter your email address');
-      return;
-    }
-    if (!password) {
-      setErrorMessage('Please enter your password');
+    const errors = {};
+    if (!email.trim()) errors.email = 'Please enter your email address.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter a valid email address, like you@example.com.';
+    if (!password) errors.password = 'Please enter your password.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      document.getElementById(errors.email ? 'login-email' : 'login-password')?.focus();
       return;
     }
 
@@ -67,6 +78,14 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
         return;
       }
 
+      if (data.mfaRequired) {
+        setErrorMessage('Two-factor authentication is enabled on this account. Complete sign-in from the CoGether sign-in panel to enter your authenticator code.');
+        return;
+      }
+      try {
+        if (rememberMe) localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim().toLowerCase());
+        else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      } catch { /* storage unavailable */ }
       if (data.accessToken) {
         setAccessToken(data.accessToken);
       }
@@ -129,11 +148,18 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
                 className="auth-input"
                 placeholder="you@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setFieldErrors((f) => ({ ...f, email: undefined })); }}
                 required
                 autoComplete="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
               />
             </div>
+            {fieldErrors.email && <p id="login-email-error" className="auth-field-error" role="alert">{fieldErrors.email}</p>}
           </div>
 
           <div className="auth-field-group">
@@ -146,19 +172,23 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
                 className="auth-input"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => { setPassword(e.target.value); setFieldErrors((f) => ({ ...f, password: undefined })); }}
                 required
                 autoComplete="current-password"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
               />
               <button
                 type="button"
                 className="auth-toggle-pwd"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+            {fieldErrors.password && <p id="login-password-error" className="auth-field-error" role="alert">{fieldErrors.password}</p>}
           </div>
 
           <div className="auth-row-options">
@@ -187,6 +217,12 @@ export default function LoginPage({ onNavigate, onLoginSuccess }) {
             {loading ? 'Signing in...' : 'Sign In'}
             {!loading && <ArrowRight size={18} />}
           </button>
+          <p className="auth-alt-methods">
+            Prefer Google, an email passcode, or exploring as a guest?{' '}
+            <a href="/" onClick={(e) => { e.preventDefault(); navigateTo('/'); }}>
+              Open the sign-in panel
+            </a>
+          </p>
         </form>
 
         <div className="auth-footer">

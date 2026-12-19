@@ -125,13 +125,29 @@ async function validateAndRotateSession(rawRefreshToken, metadata = {}) {
   try {
     await client.query('BEGIN');
 
-    // Revoke old token
-    await client.query(
-      `UPDATE identity.sessions 
-       SET revoked_at = NOW() 
-       WHERE id = $1`,
+    // Revoke old token atomically: only the first concurrent rotation
+    // wins. A second presenter of the same token is reuse (theft
+    // signal), not a second valid rotation.
+    const revokeRes = await client.query(
+      `UPDATE identity.sessions
+       SET revoked_at = NOW()
+       WHERE id = $1 AND revoked_at IS NULL
+       RETURNING id`,
       [session.id]
     );
+    if (revokeRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      logger.warn('Refresh token reuse detected during rotation race; revoking all sessions', {
+        userId: session.user_id
+      });
+      await revokeAllUserSessions(session.user_id).catch(() => {});
+      return {
+        valid: false,
+        error: 'SESSION_ALREADY_REVOKED',
+        code: 'TOKEN_REUSE_DETECTED',
+        message: 'Security violation: Refresh token reuse detected. All active sessions have been terminated.'
+      };
+    }
 
     // Issue new rotated session
     const newSessionRes = await client.query(

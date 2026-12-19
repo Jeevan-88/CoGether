@@ -106,7 +106,9 @@ class StorageService {
     const ext = ALLOWED_MIME_TYPES[finalMime];
 
     const uniqueSuffix = crypto.randomBytes(8).toString('hex');
-    const filename = `avatar_${userId}_${uniqueSuffix}.${ext}`;
+    // userId comes from a signed token, but never let it shape a path.
+    const safeUserId = String(userId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'user';
+    const filename = `avatar_${safeUserId}_${uniqueSuffix}.${ext}`;
 
     // 1. Cloud object storage, only when explicitly configured.
     // No S3/R2 SDK is wired into this service yet, so fail loudly instead

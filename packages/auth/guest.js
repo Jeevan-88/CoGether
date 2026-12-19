@@ -18,7 +18,12 @@ function createGuestSession({ displayName = 'Guest', expiresInSeconds = GUEST_SE
   // Cap at 300 seconds max to prevent any client-requested extension
   const duration = Math.min(Math.max(1, expiresInSeconds), GUEST_SESSION_DURATION_SECONDS);
   const guestId = 'gst_' + crypto.randomBytes(8).toString('hex');
-  const safeName = (displayName || 'Guest').trim().substring(0, 50) || 'Guest';
+  // Guest names are shown to other room members: strip markup/control
+  // characters at mint time (output encoding still applies at render).
+  const safeName = String(displayName || 'Guest')
+    .replace(/[<>"'`\\]/g, '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim().substring(0, 50) || 'Guest';
 
   const expiresAtDate = new Date(Date.now() + duration * 1000);
   const expiresAt = expiresAtDate.toISOString();

@@ -55,7 +55,7 @@ function getGoogleAuthUrl(state = null) {
   };
 }
 
-async function verifyGoogleIdToken(idToken) {
+async function verifyGoogleIdToken(idToken, expectedNonce = null) {
   if (!idToken || typeof idToken !== 'string') {
     return { valid: false, error: 'ID_TOKEN_REQUIRED' };
   }
@@ -75,6 +75,7 @@ async function verifyGoogleIdToken(idToken) {
           sub: parsed.sub || 'google-test-sub-' + Date.now(),
           email: (parsed.email || 'test@example.com').toLowerCase(),
           email_verified: parsed.email_verified !== false,
+          nonce: parsed.nonce || null,
           name: parsed.name || 'Google Test User',
           picture: parsed.picture || null
         }
@@ -87,13 +88,19 @@ async function verifyGoogleIdToken(idToken) {
   try {
     const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
     if (!res.ok) {
-      const errBody = await res.text();
-      return { valid: false, error: `Google token verification failed: ${errBody}` };
+      // Do not echo Google's error body to clients/logs verbatim.
+      return { valid: false, error: 'GOOGLE_TOKEN_VERIFICATION_FAILED' };
     }
 
     const data = await res.json();
     const config = getConfig();
-    if (config.auth.google.clientId && data.aud !== config.auth.google.clientId) {
+    // Audience check is mandatory: without a configured client ID we
+    // cannot tell a token minted for CoGether from one minted for any
+    // other Google client, so fail closed instead of skipping the check.
+    if (!config.auth.google.clientId) {
+      return { valid: false, error: 'GOOGLE_CLIENT_ID_NOT_CONFIGURED' };
+    }
+    if (data.aud !== config.auth.google.clientId) {
       return { valid: false, error: 'TOKEN_AUDIENCE_MISMATCH' };
     }
     if (!['accounts.google.com', 'https://accounts.google.com'].includes(data.iss)) {
@@ -102,6 +109,13 @@ async function verifyGoogleIdToken(idToken) {
     if (!data.exp || Number(data.exp) * 1000 <= Date.now()) {
       return { valid: false, error: 'TOKEN_EXPIRED' };
     }
+    if (expectedNonce) {
+      const a = Buffer.from(String(data.nonce || ''));
+      const b = Buffer.from(String(expectedNonce));
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return { valid: false, error: 'TOKEN_NONCE_MISMATCH' };
+      }
+    }
 
     return {
       valid: true,
@@ -109,6 +123,7 @@ async function verifyGoogleIdToken(idToken) {
         sub: data.sub,
         email: (data.email || '').toLowerCase(),
         email_verified: data.email_verified === 'true' || data.email_verified === true,
+        nonce: data.nonce || null,
         name: data.name || data.email,
         picture: data.picture || null
       }
@@ -141,8 +156,7 @@ async function exchangeCodeForTokens(code, codeVerifier = null) {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      return { success: false, error: `Token exchange failed: ${errText}` };
+      return { success: false, error: 'TOKEN_EXCHANGE_FAILED' };
     }
 
     const tokens = await res.json();
@@ -152,8 +166,17 @@ async function exchangeCodeForTokens(code, codeVerifier = null) {
   }
 }
 
+/** Timing-safe OAuth state comparison (login-CSRF defence). */
+function verifyOAuthState(providedState, expectedState) {
+  if (!providedState || !expectedState) return false;
+  const a = Buffer.from(String(providedState));
+  const b = Buffer.from(String(expectedState));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 module.exports = {
   generateOAuthState,
+  verifyOAuthState,
   generatePkcePair,
   getGoogleAuthUrl,
   verifyGoogleIdToken,

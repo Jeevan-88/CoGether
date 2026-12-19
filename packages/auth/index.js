@@ -1,10 +1,10 @@
 const { signToken, verifyToken } = require('./jwt');
 const { createGuestSession, validateGuestSession, GUEST_SESSION_DURATION_SECONDS } = require('./guest');
-const { authenticateToken, requireEntitlement, hasSufficientTier, TIER_RANK } = require('./entitlements');
+const { authenticateToken, requireEntitlement, requireMember, hasSufficientTier, TIER_RANK } = require('./entitlements');
 const { normalizeEmail, generateOtp, hashOtp, verifyOtpHash } = require('./passwordless');
 const { createSession, validateAndRotateSession, revokeSession, revokeAllUserSessions } = require('./sessionManager');
-const { generateOAuthState, getGoogleAuthUrl, verifyGoogleIdToken, exchangeCodeForTokens } = require('./googleOAuth');
-const { validatePassword, hashPassword, verifyPassword, dummyVerifyPassword } = require('./passwords');
+const { generateOAuthState, verifyOAuthState, getGoogleAuthUrl, verifyGoogleIdToken, exchangeCodeForTokens } = require('./googleOAuth');
+const { validatePassword, hashPassword, verifyPassword, dummyVerifyPassword, isCommonPassword, isBreachedPassword } = require('./passwords');
 const {
   encryptSecret,
   decryptSecret,
@@ -24,6 +24,7 @@ module.exports = {
   GUEST_SESSION_DURATION_SECONDS,
   authenticateToken,
   requireEntitlement,
+  requireMember,
   hasSufficientTier,
   TIER_RANK,
 
@@ -32,6 +33,8 @@ module.exports = {
   hashPassword,
   verifyPassword,
   dummyVerifyPassword,
+  isCommonPassword,
+  isBreachedPassword,
 
   // MFA
   encryptSecret,
@@ -56,6 +59,7 @@ module.exports = {
 
   // Google OAuth
   generateOAuthState,
+  verifyOAuthState,
   getGoogleAuthUrl,
   verifyGoogleIdToken,
   exchangeCodeForTokens

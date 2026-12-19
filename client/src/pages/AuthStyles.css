@@ -523,3 +523,33 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Inline field validation + alternative sign-in methods (auth gate UX) */
+.auth-field-error {
+  color: #fca5a5;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.auth-input[aria-invalid="true"] {
+  border-color: #ef4444;
+}
+.auth-alt-methods {
+  color: #a1a1aa;
+  font-size: 14px;
+  text-align: center;
+  margin: 16px 0 0;
+}
+.auth-alt-methods a {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.auth-input:focus-visible,
+.auth-toggle-pwd:focus-visible,
+.auth-submit-btn:focus-visible {
+  outline: 2px solid #ffe500;
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .auth-card-container { padding: 20px 16px; }
+  .auth-input { font-size: 16px; /* prevents iOS focus zoom */ }
+}

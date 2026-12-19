@@ -45,8 +45,10 @@ function authenticateToken(req, res, next) {
   const token = parts[1];
   const result = verifyToken(token);
 
-  // A pre-MFA challenge ticket is not an access token.
-  if (result.valid && result.claims && !['access', 'guest'].includes(result.claims.type || 'access')) {
+  // A pre-MFA challenge ticket is not an access token. Tokens with no
+  // type claim are also rejected: signToken always sets one, so a
+  // typeless token was not minted by the current issuer.
+  if (result.valid && result.claims && !['access', 'guest'].includes(result.claims.type)) {
     return res.status(401).json({
       error: { code: 'MFA_REQUIRED', message: 'Complete multi-factor authentication to continue', requestId: req.id }
     });
@@ -156,10 +158,35 @@ function requireEntitlement(requiredTier) {
   };
 }
 
+/**
+ * Middleware for member-only endpoints: a valid NON-guest access token
+ * is required. Guest tokens (5-minute, room/game scope) must never reach
+ * profile, billing, MFA, password, admin or progress mutations. Apply
+ * after authenticateToken, or standalone (it runs authenticateToken
+ * first when req.user is unset).
+ */
+function requireMember(req, res, next) {
+  const check = () => {
+    if (!req.user || req.user.isGuest || String(req.user.id || '').startsWith('gst_')) {
+      return res.status(401).json({
+        error: {
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Sign in with a CoGether account to continue.',
+          requestId: req.id
+        }
+      });
+    }
+    return next();
+  };
+  if (req.user === undefined) return authenticateToken(req, res, check);
+  return check();
+}
+
 module.exports = {
   PlanTiers,
   TIER_RANK,
   hasSufficientTier,
   authenticateToken,
-  requireEntitlement
+  requireEntitlement,
+  requireMember
 };

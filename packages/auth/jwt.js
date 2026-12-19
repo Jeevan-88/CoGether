@@ -44,7 +44,8 @@ function signToken(payload, options = {}) {
     aud: payload.aud || 'cogether-web',
     type: payload.type || 'access',
     iat: now,
-    exp: now + expiresInSeconds
+    exp: now + expiresInSeconds,
+    jti: payload.jti || crypto.randomBytes(16).toString('hex')
   };
 
   const encodedHeader = base64UrlEncode(JSON.stringify(header));

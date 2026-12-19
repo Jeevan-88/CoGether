@@ -25,7 +25,8 @@ const { logger } = require('../observability');
 
 function getDerivedEncryptionKey() {
   const config = getConfig();
-  const rawKey = config.auth.mfaEncryptionKey || 'cogether-dev-mfa-aes256-key-32b-min!!';
+  const rawKey = config.auth.mfaEncryptionKey;
+  if (!rawKey) throw new Error('FATAL: MFA_ENCRYPTION_KEY is required');
   // Ensure exactly 32 bytes for AES-256
   return crypto.createHash('sha256').update(rawKey).digest();
 }
@@ -173,7 +174,8 @@ function generateRecoveryCodes(count = 8) {
 function hashRecoveryCode(code) {
   const normalized = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const config = getConfig();
-  const key = config.auth.otpHmacKey || 'cogether-dev-otp-hmac-key-never-use-in-production-32bytes!';
+  const key = config.auth.otpHmacKey;
+  if (!key) throw new Error('FATAL: OTP_HMAC_KEY is required');
   return crypto.createHmac('sha256', key).update(`mfa_recovery:${normalized}`).digest('hex');
 }
 

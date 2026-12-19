@@ -19,7 +19,9 @@ const {
   validateAndRotateSession,
   revokeSession,
   revokeAllUserSessions,
-  validateGuestSession
+  validateGuestSession,
+  dummyVerifyPassword,
+  isCommonPassword
 } = require('../../packages/auth');
 const { profileService } = require('../../services/identity/profileService');
 const {
@@ -97,8 +99,42 @@ async function checkRateLimit(key, limit, windowSec) {
     const res = await redis.consumeRateLimit(`auth_route:${key}`, limit, windowSec);
     return res.allowed;
   } catch {
-    return true;
+    // Fail closed in production/staging: a broken limiter must not open
+    // credential endpoints to unlimited guessing. (The Redis client
+    // already falls back to in-memory limiting, so this is last-resort.)
+    return !(process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging');
   }
+}
+
+// Account keys in the limiter are hashed: raw emails are PII and do not
+// belong in Redis keyspace/logs.
+function accountKey(email) {
+  return crypto.createHash('sha256').update(String(email || '')).digest('hex').slice(0, 32);
+}
+
+// Verification/reset tokens are bearer secrets: hash at rest, raw value
+// only ever leaves in the email link.
+function hashActionToken(raw) {
+  return crypto.createHash('sha256').update(String(raw || '')).digest('hex');
+}
+async function issueActionToken(email, type, intervalSql) {
+  // Internal constants only — never caller/user input (SQL literal below).
+  if (!['EMAIL_VERIFY', 'PASSWORD_RESET'].includes(type)) throw new Error('INVALID_TOKEN_TYPE');
+  if (!['24 hours', '1 hour'].includes(intervalSql)) throw new Error('INVALID_TOKEN_TTL');
+  const raw = crypto.randomBytes(32).toString('hex');
+  await db.query(
+    `DELETE FROM identity.verification_tokens WHERE identifier = $1 AND type = $2`,
+    [email, type]
+  ).catch(() => {});
+  await db.query(
+    `INSERT INTO identity.verification_tokens (identifier, token, type, expires_at)
+     VALUES ($1, $2, '${type}', NOW() + INTERVAL '${intervalSql}')`,
+    [email, hashActionToken(raw)]
+  );
+  return raw;
+}
+function isDevLikeEnv() {
+  return !process.env.NODE_ENV || process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
 }
 
 function validateStrongPassword(password) {
@@ -110,6 +146,12 @@ function validateStrongPassword(password) {
   }
   if (!/[0-9!@#$%^&*(),.?":{}|<>_-]/.test(password)) {
     return { valid: false, message: 'Password must include at least one number or special character.' };
+  }
+  if (password.length > 128) {
+    return { valid: false, message: 'Password cannot exceed 128 characters.' };
+  }
+  if (isCommonPassword(password)) {
+    return { valid: false, message: 'That password is too common or has appeared in data breaches. Choose a different one.' };
   }
   return { valid: true };
 }
@@ -265,6 +307,13 @@ async function requireAuth(req, res, next) {
     const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
     const token = bearer || extractCookie(req, 'cogether_access');
 
+    // CSRF: cookie-sourced auth on a mutating request must prove it came
+    // from our client (custom header / allowed Origin). Bearer requests
+    // are inherently CSRF-safe (a cross-site form cannot set the header).
+    if (!bearer && token && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method || '').toUpperCase())) {
+      if (rejectCookieCsrf(req, res)) return;
+    }
+
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -358,6 +407,13 @@ router.post('/signup', async (req, res) => {
 
     const { name, displayName, email, password } = req.body || {};
     const normalizedEmail = normalizeEmailAddress(email);
+    if (normalizedEmail && !(await checkRateLimit(`signup:acct:${accountKey(normalizedEmail)}`, 5, 3600))) {
+      return res.status(429).json({
+        success: false,
+        error: 'RATE_LIMITED',
+        message: 'Too many signup attempts for this email. Please wait and try again.'
+      });
+    }
 
     if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
       return res.status(400).json({
@@ -402,13 +458,8 @@ router.post('/signup', async (req, res) => {
 
     const fullContext = await ensureAndLoadFullContext(createdUser, safeName);
 
-    // Issue Email Verification Token
-    const verifyTokenValue = crypto.randomBytes(32).toString('hex');
-    await db.query(
-      `INSERT INTO identity.verification_tokens (identifier, token, type, expires_at)
-       VALUES ($1, $2, 'EMAIL_VERIFY', NOW() + INTERVAL '24 hours')`,
-      [normalizedEmail, verifyTokenValue]
-    );
+    // Issue Email Verification Token (hashed at rest, prior invalidated)
+    const verifyTokenValue = await issueActionToken(normalizedEmail, 'EMAIL_VERIFY', '24 hours');
 
     const verifyUrl = `${FRONTEND_URL}/verify-email?token=${encodeURIComponent(verifyTokenValue)}&email=${encodeURIComponent(normalizedEmail)}`;
     const emailDelivery = await sendVerificationLinkEmail({
@@ -417,7 +468,7 @@ router.post('/signup', async (req, res) => {
       name: safeName
     });
 
-    if (process.env.NODE_ENV !== 'production') {
+    if (isDevLikeEnv()) {
       logger.info(`[Auth] Verification URL generated for ${normalizedEmail}: ${verifyUrl}`);
       console.log(`\n=======================================================`);
       console.log(`✉️ [MOCK EMAIL VERIFICATION] To: ${normalizedEmail}`);
@@ -459,7 +510,7 @@ async function verifyEmailTokenHandler(emailInput, tokenInput) {
     `SELECT * FROM identity.verification_tokens
      WHERE identifier = $1 AND token = $2 AND type = 'EMAIL_VERIFY'
      LIMIT 1`,
-    [normalizedEmail, rawToken]
+    [normalizedEmail, hashActionToken(rawToken)]
   );
 
   if (tokenRes.rows.length === 0) {
@@ -507,6 +558,9 @@ async function verifyEmailTokenHandler(emailInput, tokenInput) {
 
 router.post('/verify-email', async (req, res) => {
   try {
+    if (!(await checkRateLimit(`verify_email:${getClientIp(req)}`, 20, 600))) {
+      return res.status(429).json({ success: false, error: 'RATE_LIMITED', message: 'Too many verification attempts. Please wait.' });
+    }
     const { email, token } = req.body || {};
     const outcome = await verifyEmailTokenHandler(email, token);
     return res.status(outcome.status).json(outcome.body);
@@ -548,7 +602,7 @@ router.post('/resend-verification', async (req, res) => {
       });
     }
 
-    if (!(await checkRateLimit(`resend_verify:${ip}:${targetEmail}`, 3, 600))) {
+    if (!(await checkRateLimit(`resend_verify:${ip}:${accountKey(targetEmail)}`, 3, 600))) {
       return res.status(429).json({
         success: false,
         error: 'RATE_LIMITED',
@@ -565,19 +619,15 @@ router.post('/resend-verification', async (req, res) => {
     }
 
     if (user.is_verified) {
+      // Generic response: do not confirm account/verification state to
+      // an unauthenticated caller (enumeration).
       return res.json({
         success: true,
-        alreadyVerified: true,
-        message: 'Your email address is already verified.'
+        message: 'If your account exists and is unverified, a verification link has been sent.'
       });
     }
 
-    const verifyTokenValue = crypto.randomBytes(32).toString('hex');
-    await db.query(
-      `INSERT INTO identity.verification_tokens (identifier, token, type, expires_at)
-       VALUES ($1, $2, 'EMAIL_VERIFY', NOW() + INTERVAL '24 hours')`,
-      [targetEmail, verifyTokenValue]
-    );
+    const verifyTokenValue = await issueActionToken(targetEmail, 'EMAIL_VERIFY', '24 hours');
 
     const verifyUrl = `${FRONTEND_URL}/verify-email?token=${encodeURIComponent(verifyTokenValue)}&email=${encodeURIComponent(targetEmail)}`;
     const delivery = await sendVerificationLinkEmail({
@@ -623,6 +673,13 @@ router.post('/login', async (req, res, next) => {
 
     const { email, password, rememberMe, directLogin } = req.body || {};
     const normalizedEmail = normalizeEmailAddress(email);
+    if (normalizedEmail && !(await checkRateLimit(`login:acct:${accountKey(normalizedEmail)}`, 30, 600))) {
+      return res.status(429).json({
+        success: false,
+        error: 'RATE_LIMITED',
+        message: 'Too many sign-in attempts. Please wait and try again.'
+      });
+    }
 
     if (!normalizedEmail || !password) {
       return res.status(400).json({
@@ -638,19 +695,13 @@ router.post('/login', async (req, res, next) => {
       return next();
     }
     if (!user || !user.password_hash) {
+      // Dummy Argon2 verify: unknown/no-password accounts must cost the
+      // same time as a wrong password (timing enumeration defence).
+      await dummyVerifyPassword(password);
       return res.status(401).json({
         success: false,
         error: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password.'
-      });
-    }
-
-    const activeLock = user.lock_until || user.lockout_until;
-    if (activeLock && new Date(activeLock) > new Date()) {
-      return res.status(423).json({
-        success: false,
-        error: 'ACCOUNT_LOCKED',
-        message: 'Account temporarily locked due to repeated failed attempts. Try again in 15 minutes.'
       });
     }
 
@@ -672,6 +723,17 @@ router.post('/login', async (req, res, next) => {
         success: false,
         error: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password.'
+      });
+    }
+
+    // Lock state revealed only after password proof (existence oracle
+    // otherwise).
+    const activeLock = user.lock_until || user.lockout_until;
+    if (activeLock && new Date(activeLock) > new Date()) {
+      return res.status(423).json({
+        success: false,
+        error: 'ACCOUNT_LOCKED',
+        message: 'Account temporarily locked due to repeated failed attempts. Try again in 15 minutes.'
       });
     }
 
@@ -707,6 +769,12 @@ router.post('/login', async (req, res, next) => {
 
     if (!user.email) user.email = normalizedEmail;
     const fullContext = await ensureAndLoadFullContext(user);
+
+    // Session-fixation defence: any refresh session presented with the
+    // login request is revoked; the authenticated session is always a
+    // freshly minted one.
+    const presentedRefresh = req.body?.refreshToken || extractCookie(req, 'cogether_refresh');
+    if (presentedRefresh) await revokeSession(presentedRefresh).catch(() => {});
 
     const session = await createSession(user.id, {
       userAgent: req.headers?.['user-agent'],
@@ -852,6 +920,9 @@ router.post('/forgot-password', async (req, res) => {
 
     const normalizedEmail = normalizeEmailAddress(req.body?.email);
     const genericMsg = 'If an account with that email exists, password reset instructions have been dispatched.';
+    if (normalizedEmail && !(await checkRateLimit(`forgot:acct:${accountKey(normalizedEmail)}`, 3, 3600))) {
+      return res.json({ success: true, message: genericMsg });
+    }
 
     if (!normalizedEmail || !isValidEmailFormat(normalizedEmail)) {
       return res.json({ success: true, message: genericMsg });
@@ -859,12 +930,7 @@ router.post('/forgot-password', async (req, res) => {
 
     const user = await findUserByEmail(normalizedEmail);
     if (user) {
-      const resetToken = crypto.randomBytes(32).toString('hex');
-      await db.query(
-        `INSERT INTO identity.verification_tokens (identifier, token, type, expires_at)
-         VALUES ($1, $2, 'PASSWORD_RESET', NOW() + INTERVAL '1 hour')`,
-        [normalizedEmail, resetToken]
-      );
+      const resetToken = await issueActionToken(normalizedEmail, 'PASSWORD_RESET', '1 hour');
 
       const resetUrl = `${FRONTEND_URL}/reset-password?token=${encodeURIComponent(resetToken)}&email=${encodeURIComponent(normalizedEmail)}`;
       await sendPasswordResetLinkEmail({
@@ -873,7 +939,7 @@ router.post('/forgot-password', async (req, res) => {
         name: user.display_name || user.name
       });
 
-      if (process.env.NODE_ENV !== 'production') {
+      if (isDevLikeEnv()) {
         logger.info(`[Auth] Password reset link generated: ${resetUrl}`);
         console.log(`\n=======================================================`);
         console.log(`🔑 [PASSWORD RESET URL] To: ${normalizedEmail}`);
@@ -891,6 +957,9 @@ router.post('/forgot-password', async (req, res) => {
 
 router.post('/reset-password', async (req, res) => {
   try {
+    if (!(await checkRateLimit(`reset_pw:${getClientIp(req)}`, 20, 600))) {
+      return res.status(429).json({ success: false, error: 'RATE_LIMITED', message: 'Too many reset attempts. Please wait.' });
+    }
     const { email, token, password, newPassword } = req.body || {};
     const normalizedEmail = normalizeEmailAddress(email);
     const finalPassword = password || newPassword;
@@ -917,7 +986,7 @@ router.post('/reset-password', async (req, res) => {
       `SELECT * FROM identity.verification_tokens
        WHERE identifier = $1 AND token = $2 AND type = 'PASSWORD_RESET'
        LIMIT 1`,
-      [normalizedEmail, rawToken]
+      [normalizedEmail, hashActionToken(rawToken)]
     );
 
     if (tokenRes.rows.length === 0) {
@@ -959,6 +1028,10 @@ router.post('/reset-password', async (req, res) => {
     }
 
     await db.query(`DELETE FROM identity.verification_tokens WHERE id = $1`, [tokenRecord.id]);
+    await db.query(
+      `DELETE FROM identity.verification_tokens WHERE identifier = $1 AND type = $2`,
+      [normalizedEmail, 'PASSWORD_RESET']
+    ).catch(() => {});
     if (updatedRes.rows[0]?.id) {
       await revokeAllUserSessions(updatedRes.rows[0].id).catch(() => {});
     }

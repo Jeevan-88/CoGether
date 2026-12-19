@@ -16,6 +16,12 @@ try {
 
 let lastSentEmailPreview = null;
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 async function sendTransactionalEmail({ to, subject, html, text, category = 'transactional' }) {
   const normalizedTo = String(to || '').trim().toLowerCase();
   if (!normalizedTo || !normalizedTo.includes('@')) {
@@ -81,8 +87,13 @@ async function sendTransactionalEmail({ to, subject, html, text, category = 'tra
     }
   }
 
-  const isProdOrStaging = config.env === 'production' || config.env === 'staging';
-  lastSentEmailPreview = { to: normalizedTo, subject, text, category, createdAt: new Date().toISOString() };
+  const isProdOrStaging = config.env === 'production' || config.env === 'staging'
+    || process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+  // Preview contains live verification/reset links: retain ONLY in
+  // development/test, never in staging/production process memory.
+  if (!isProdOrStaging) {
+    lastSentEmailPreview = { to: normalizedTo, subject, text, category, createdAt: new Date().toISOString() };
+  }
 
   if (isProdOrStaging) {
     logger.warn('Transactional email not delivered: configure RESEND_API_KEY or SMTP credentials', {
@@ -101,15 +112,15 @@ async function sendTransactionalEmail({ to, subject, html, text, category = 'tra
 }
 
 async function sendVerificationLinkEmail({ to, verifyUrl, name }) {
-  const greetingName = name ? ` ${name}` : '';
+  const greetingName = name ? ` ${String(name).slice(0, 80)}` : '';
   const subject = 'Verify your CoGether email address';
   const text = `Hi${greetingName},\n\nVerify your CoGether account by visiting this link (valid for 24 hours):\n${verifyUrl}\n\nIf you did not create this account, you can ignore this email.`;
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px; background: #0f1014; color: #f3f4f6; border-radius: 16px; border: 1px solid #23262f;">
       <h2 style="margin: 0 0 12px; color: #ffffff;">Verify your email for <span style="color: #10b981;">CoGether</span></h2>
-      <p style="color: #9ca3af; font-size: 14px; line-height: 1.6;">Hi${greetingName}, click the button below to verify your email address and unlock full profile sync across Co-Watch, Co-Play, Co-Shop, and Co-Study.</p>
-      <a href="${verifyUrl}" style="display: inline-block; margin: 24px 0; padding: 12px 24px; background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; border-radius: 10px;">Verify Email Address</a>
-      <p style="color: #6b7280; font-size: 12px; word-break: break-all;">Or copy this link: ${verifyUrl}</p>
+      <p style="color: #9ca3af; font-size: 14px; line-height: 1.6;">Hi${escapeHtml(greetingName)}, click the button below to verify your email address and unlock full profile sync across Co-Watch, Co-Play, Co-Shop, and Co-Study.</p>
+      <a href="${escapeHtml(verifyUrl)}" style="display: inline-block; margin: 24px 0; padding: 12px 24px; background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; border-radius: 10px;">Verify Email Address</a>
+      <p style="color: #6b7280; font-size: 12px; word-break: break-all;">Or copy this link: ${escapeHtml(verifyUrl)}</p>
     </div>
   `;
   return sendTransactionalEmail({ to, subject, html, text, category: 'email_verification' });
@@ -122,9 +133,9 @@ async function sendPasswordResetLinkEmail({ to, resetUrl, name }) {
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px; background: #0f1014; color: #f3f4f6; border-radius: 16px; border: 1px solid #23262f;">
       <h2 style="margin: 0 0 12px; color: #ffffff;">Password reset for <span style="color: #10b981;">CoGether</span></h2>
-      <p style="color: #9ca3af; font-size: 14px; line-height: 1.6;">Hi${greetingName}, use the link below to set a new password. It expires in 1 hour.</p>
-      <a href="${resetUrl}" style="display: inline-block; margin: 24px 0; padding: 12px 24px; background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; border-radius: 10px;">Reset Password</a>
-      <p style="color: #6b7280; font-size: 12px; word-break: break-all;">Or copy this link: ${resetUrl}</p>
+      <p style="color: #9ca3af; font-size: 14px; line-height: 1.6;">Hi${escapeHtml(greetingName)}, use the link below to set a new password. It expires in 1 hour.</p>
+      <a href="${escapeHtml(resetUrl)}" style="display: inline-block; margin: 24px 0; padding: 12px 24px; background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; border-radius: 10px;">Reset Password</a>
+      <p style="color: #6b7280; font-size: 12px; word-break: break-all;">Or copy this link: ${escapeHtml(resetUrl)}</p>
     </div>
   `;
   return sendTransactionalEmail({ to, subject, html, text, category: 'password_reset' });
@@ -134,5 +145,9 @@ module.exports = {
   sendTransactionalEmail,
   sendVerificationLinkEmail,
   sendPasswordResetLinkEmail,
-  getLastSentEmailPreviewForTest: () => lastSentEmailPreview
+  getLastSentEmailPreviewForTest: () => {
+    const cfg = getConfig();
+    if (cfg.env === 'production' || cfg.env === 'staging') return null;
+    return lastSentEmailPreview;
+  }
 };

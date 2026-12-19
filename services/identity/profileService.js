@@ -6,6 +6,48 @@
 
 const { db } = require('../../packages/database');
 
+// Handles that impersonate the platform/staff or collide with routes.
+// Checked on the normalized (lowercase) handle; also blocks suffixed
+// variants like admin_1 / cogether_official via prefix rules below.
+const RESERVED_USERNAMES = new Set([
+  'admin','administrator','support','help','cogether','cogether_official','official',
+  'root','system','moderator','mod','staff','team','security','abuse','postmaster',
+  'webmaster','api','www','app','login','signup','register','guest','anonymous',
+  'null','undefined','me','profile','settings','dashboard','billing','keypass',
+  'coplay','cowatch','coshop','costudy','owner','founder','ceo','verified'
+]);
+
+function isReservedUsername(normalized) {
+  if (!normalized) return false;
+  if (RESERVED_USERNAMES.has(normalized)) return true;
+  return /^(admin|cogether|support|official|moderator|system)[_-]/.test(normalized)
+    || /[_-](admin|official|support)$/.test(normalized);
+}
+
+/** Avatar URLs: https or same-origin /uploads only; no javascript:/data: SVG. */
+function sanitizeAvatarUrl(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const url = raw.trim();
+  if (!url || url.length > 2048) return null;
+  if (/^\/uploads\/[A-Za-z0-9._\/-]+$/.test(url) && !url.includes('..')) return url;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (/\.svg($|\?)/i.test(parsed.pathname)) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Display text: strip control chars; markup is encoded at render (React). */
+function sanitizeDisplayText(raw, maxLen) {
+  if (raw === null || raw === undefined) return null;
+  const clean = String(raw).replace(/[\u0000-\u001f\u007f]/g, '').trim().substring(0, maxLen);
+  return clean || null;
+}
+
 class ProfileService {
   normalizeUsername(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -25,6 +67,9 @@ class ProfileService {
     }
     if (!/^[a-zA-Z0-9_]+$/.test(clean)) {
       return { valid: false, error: 'USERNAME_INVALID_CHARS', message: 'Username may only contain letters, numbers, and underscores' };
+    }
+    if (isReservedUsername(clean.toLowerCase())) {
+      return { valid: false, error: 'USERNAME_RESERVED', message: 'That handle is reserved. Please choose another.' };
     }
     return { valid: true, cleanUsername: clean, normalized: clean.toLowerCase() };
   }
@@ -169,10 +214,10 @@ class ProfileService {
       throw new Error('USERNAME_ALREADY_TAKEN');
     }
 
-    const cleanFirst = firstName ? String(firstName).trim().substring(0, 60) : null;
-    const cleanLast = lastName ? String(lastName).trim().substring(0, 60) : null;
+    const cleanFirst = sanitizeDisplayText(firstName, 60);
+    const cleanLast = sanitizeDisplayText(lastName, 60);
     const combinedName = [cleanFirst, cleanLast].filter(Boolean).join(' ').trim();
-    const cleanDisplay = (displayName || combinedName || valid.cleanUsername).trim().substring(0, 100);
+    const cleanDisplay = sanitizeDisplayText(displayName || combinedName, 100) || valid.cleanUsername;
     const cleanAvatarConfig = this.sanitizeAvatarConfig(avatarConfig);
 
     const res = await client.query(
@@ -187,11 +232,16 @@ class ProfileService {
         cleanDisplay,
         cleanFirst,
         cleanLast,
-        avatarUrl ? String(avatarUrl).trim() : null,
+        sanitizeAvatarUrl(avatarUrl),
         cleanAvatarConfig ? JSON.stringify(cleanAvatarConfig) : null,
-        bio ? String(bio).trim().substring(0, 500) : null
+        sanitizeDisplayText(bio, 500)
       ]
-    );
+    ).catch((err) => {
+      // Uniqueness race: two concurrent signups, DB unique constraint is
+      // the arbiter (username_normalized UNIQUE, migration 007).
+      if (err && err.code === '23505') throw new Error('USERNAME_ALREADY_TAKEN');
+      throw err;
+    });
 
     return this.formatProfileRow(res.rows[0]);
   }
@@ -226,7 +276,7 @@ class ProfileService {
     let newUsername = current.username;
     let newNormalized = current.username.toLowerCase();
 
-    if (updates.username !== undefined && updates.username.trim().replace(/^@+/, '') !== current.username) {
+    if (updates.username !== undefined && String(updates.username).trim().replace(/^@+/, '') !== current.username) {
       const valid = this.validateUsername(updates.username);
       if (!valid.valid) throw new Error(valid.error);
 
@@ -238,24 +288,24 @@ class ProfileService {
     }
 
     const firstName = updates.firstName !== undefined
-      ? (updates.firstName ? String(updates.firstName).trim().substring(0, 60) : null)
+      ? sanitizeDisplayText(updates.firstName, 60)
       : current.first_name;
 
     const lastName = updates.lastName !== undefined
-      ? (updates.lastName ? String(updates.lastName).trim().substring(0, 60) : null)
+      ? sanitizeDisplayText(updates.lastName, 60)
       : current.last_name;
 
     const combinedName = [firstName, lastName].filter(Boolean).join(' ').trim();
 
     let displayName = current.display_name;
     if (updates.displayName !== undefined && String(updates.displayName).trim().length > 0) {
-      displayName = String(updates.displayName).trim().substring(0, 100);
+      displayName = sanitizeDisplayText(updates.displayName, 100) || current.display_name;
     } else if ((updates.firstName !== undefined || updates.lastName !== undefined) && combinedName) {
       displayName = combinedName.substring(0, 100);
     }
 
     const avatarUrl = updates.avatarUrl !== undefined
-      ? (updates.avatarUrl ? String(updates.avatarUrl).trim() : null)
+      ? sanitizeAvatarUrl(updates.avatarUrl)
       : current.avatar_url;
 
     const avatarConfig = updates.avatarConfig !== undefined
@@ -263,7 +313,7 @@ class ProfileService {
       : current.avatar_config;
 
     const bio = updates.bio !== undefined
-      ? (updates.bio ? String(updates.bio).trim().substring(0, 500) : null)
+      ? sanitizeDisplayText(updates.bio, 500)
       : current.bio;
 
     const res = await client.query(
@@ -290,7 +340,10 @@ class ProfileService {
         bio,
         userId
       ]
-    );
+    ).catch((err) => {
+      if (err && err.code === '23505') throw new Error('USERNAME_ALREADY_TAKEN');
+      throw err;
+    });
 
     // Keep identity.users.display_name synchronized
     await client.query(
@@ -366,5 +419,9 @@ const profileService = new ProfileService();
 
 module.exports = {
   profileService,
-  ProfileService
+  ProfileService,
+  RESERVED_USERNAMES,
+  isReservedUsername,
+  sanitizeAvatarUrl,
+  sanitizeDisplayText
 };

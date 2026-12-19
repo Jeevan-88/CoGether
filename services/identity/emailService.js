@@ -15,11 +15,13 @@ class EmailService {
     const config = getConfig();
     const { provider, apiKey, fromEmail, smtpHost, smtpPort, smtpUser, smtpPass } = config.auth.email;
 
-    const subject = purpose === 'login' 
-      ? `Your CoGether Login Passcode: ${otp}` 
+    // Never put the OTP in the subject: subjects show on lock screens,
+    // in inbox previews and in mail-provider logs.
+    const subject = purpose === 'login'
+      ? 'Your CoGether login passcode'
       : purpose === 'reset_password'
-      ? `Your CoGether Password Reset Passcode: ${otp}`
-      : `Verify your CoGether account: ${otp}`;
+      ? 'Your CoGether password reset passcode'
+      : 'Verify your CoGether account';
 
     const subtitle = purpose === 'login'
       ? 'Sign In Passcode'

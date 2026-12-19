@@ -17,6 +17,21 @@ const {
   revokeAllUserSessions
 } = require('../../packages/auth');
 const { profileService } = require('./profileService');
+const { redis } = require('../../packages/redis');
+const { sendVerificationLinkEmail } = require('./transactionalEmail');
+
+// Login-challenge tokens are bearer secrets: store only their SHA-256
+// hash at rest (same treatment as refresh tokens), so a DB read leak
+// cannot be replayed as a login challenge.
+function hashChallengeToken(raw) {
+  return crypto.createHash('sha256').update(String(raw || '')).digest('hex');
+}
+function hashAccountKey(email) {
+  return crypto.createHash('sha256').update(String(email || '')).digest('hex').slice(0, 32);
+}
+function isGuestId(userId) {
+  return !userId || String(userId).startsWith('gst_');
+}
 const { emailService } = require('./emailService');
 const { logger } = require('../../packages/observability');
 
@@ -31,7 +46,7 @@ async function getDbClient() {
     return { query: (text, params) => db.query(text, params), release: () => {} };
   }
   try {
-    return await getDbClient();
+    return await db.pool.connect();
   } catch (err) {
     // Pool exists but DB unreachable: db.query() will flip to simulated
     // store in dev-like envs and throw in staging/production.
@@ -45,6 +60,9 @@ async function getDbClient() {
 
 class UserService {
   async requestEmailOtp(rawEmail, requestedPurpose = 'signup', loginChallenge = null) {
+    if (!['signup', 'login', 'reset_password', 'email_verification'].includes(requestedPurpose)) {
+      requestedPurpose = 'signup';
+    }
     const email = normalizeEmail(rawEmail);
     if (!email || !email.includes('@')) {
       return { success: false, error: 'INVALID_EMAIL', message: 'Valid email address is required' };
@@ -53,6 +71,24 @@ class UserService {
     const config = getConfig();
     const resendInterval = config.auth.otpResendIntervalSeconds || 60;
     const otpTtl = config.auth.otpExpiresInSeconds || 600; // 10 minutes
+
+    // Per-account cap (in addition to per-IP route limits and the resend
+    // cooldown): stops email-bombing a victim and OTP-guessing cycles
+    // where each fresh code resets the 5-attempt budget.
+    try {
+      const cap = await redis.consumeRateLimit(
+        `otp-request:acct:${hashAccountKey(email)}`,
+        parseInt(process.env.RATE_LIMIT_OTP_PER_ACCOUNT_PER_HOUR || '6', 10),
+        3600
+      );
+      if (!cap.allowed) {
+        return {
+          success: false,
+          error: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many passcode requests for this email. Please wait and try again.'
+        };
+      }
+    } catch { /* limiter falls back to in-memory internally */ }
 
     // 1. Determine accurate purpose & validate user existence / signup completion state
     let existingUser = await db.query(
@@ -117,7 +153,7 @@ class UserService {
         `SELECT id, user_id, email_normalized, expires_at, consumed_at 
          FROM identity.login_challenges 
          WHERE challenge_token = $1`,
-        [loginChallenge]
+        [hashChallengeToken(loginChallenge)]
       );
 
       if (challengeCheck.rows.length === 0) {
@@ -254,7 +290,7 @@ class UserService {
            FROM identity.login_challenges 
            WHERE challenge_token = $1 
            FOR UPDATE`,
-          [challengeToken]
+          [hashChallengeToken(challengeToken)]
         );
         if (challengePreCheck.rows.length === 0) {
           await client.query('COMMIT');
@@ -299,6 +335,17 @@ class UserService {
 
       const otpRow = otpLookup.rows[0];
 
+      // Channel/purpose binding: a reset or verification code must never
+      // be redeemable as a sign-in code through this endpoint.
+      if (otpRow.purpose === 'reset_password' || otpRow.purpose === 'email_verification') {
+        await client.query('COMMIT');
+        return {
+          success: false,
+          error: 'OTP_PURPOSE_MISMATCH',
+          message: 'That code cannot be used to sign in. Request a sign-in passcode instead.'
+        };
+      }
+
       // Check expiration
       if (new Date(otpRow.expires_at) <= new Date()) {
         await client.query('COMMIT');
@@ -340,11 +387,23 @@ class UserService {
         };
       }
 
-      // 2. Consume OTP atomically and invalidate any remaining active OTPs for this email
-      await client.query(
-        `UPDATE identity.email_otps SET consumed_at = NOW() WHERE id = $1`,
+      // 2. Consume OTP atomically (conditional update is the exactly-once
+      // arbiter even if row locking is unavailable) and invalidate any
+      // remaining active OTPs for this email.
+      const consumeRes = await client.query(
+        `UPDATE identity.email_otps SET consumed_at = NOW()
+         WHERE id = $1 AND consumed_at IS NULL
+         RETURNING id`,
         [otpRow.id]
       );
+      if (!consumeRes.rows || consumeRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return {
+          success: false,
+          error: 'OTP_ALREADY_USED',
+          message: 'This verification code has already been used. Please request a new code.'
+        };
+      }
       await client.query(
         `UPDATE identity.email_otps SET consumed_at = NOW() 
          WHERE email_normalized = $1 AND consumed_at IS NULL AND id != $2`,
@@ -456,7 +515,7 @@ class UserService {
              FROM identity.login_challenges 
              WHERE challenge_token = $1 
              FOR UPDATE`,
-            [challengeToken]
+            [hashChallengeToken(challengeToken)]
           );
 
           if (challengeRes.rows.length === 0) {
@@ -702,11 +761,18 @@ class UserService {
       return { success: false, error: passValidation.error, message: passValidation.message };
     }
 
-    // Check if email already registered
-    const existingEmail = await db.query(
+    // Check if email already registered (both stores: an account created
+    // via /signup may exist in identity.users before identity.emails)
+    let existingEmail = await db.query(
       'SELECT user_id FROM identity.emails WHERE email_normalized = $1 LIMIT 1',
       [email]
     );
+    if (existingEmail.rows.length === 0) {
+      existingEmail = await db.query(
+        'SELECT id AS user_id FROM identity.users WHERE email = $1 LIMIT 1',
+        [email]
+      );
+    }
     if (existingEmail.rows.length > 0) {
       return {
         success: false,
@@ -757,10 +823,14 @@ class UserService {
       );
       const userId = userRes.rows[0].id;
 
-      // 2. Primary Email
+      // 2. Primary Email — NOT verified yet. Marking it verified here
+      // (previous behaviour) enabled pre-hijacking: register a victim's
+      // email with an attacker password, then the victim's Google
+      // sign-in would link into the attacker's account. Verification
+      // happens via the emailed link below or OTP/Google proof.
       await client.query(
         `INSERT INTO identity.emails (user_id, email_normalized, is_primary, verified_at, created_at)
-         VALUES ($1, $2, true, NOW(), NOW())`,
+         VALUES ($1, $2, true, NULL, NOW())`,
         [userId, email]
       );
 
@@ -807,6 +877,30 @@ class UserService {
 
       await client.query('COMMIT');
 
+      // Issue hashed email-verification token + send link (best effort;
+      // resend-verification can re-issue). Raw token only in the email.
+      try {
+        const rawVerifyToken = crypto.randomBytes(32).toString('hex');
+        const verifyTokenHash = crypto.createHash('sha256').update(rawVerifyToken).digest('hex');
+        await db.query(
+          `DELETE FROM identity.verification_tokens WHERE identifier = $1 AND type = $2`,
+          [email, 'EMAIL_VERIFY']
+        ).catch(() => {});
+        await db.query(
+          `INSERT INTO identity.verification_tokens (identifier, token, type, expires_at)
+           VALUES ($1, $2, 'EMAIL_VERIFY', NOW() + INTERVAL '24 hours')`,
+          [email, verifyTokenHash]
+        );
+        const frontendUrl = (process.env.FRONTEND_URL || process.env.CLIENT_URL
+          || (process.env.NODE_ENV === 'production' ? 'https://www.cogether.tech' : 'http://localhost:5173')
+        ).replace(/\/+$/, '');
+        await sendVerificationLinkEmail({
+          to: email,
+          verifyUrl: `${frontendUrl}/verify-email?token=${encodeURIComponent(rawVerifyToken)}&email=${encodeURIComponent(email)}`,
+          name: computedDisplayName
+        }).catch(() => {});
+      } catch { /* verification can be resent; signup itself succeeded */ }
+
       // 7. Establish real authenticated session & tokens
       const session = await createSession(userId, metadata);
       const createdProfile = await profileService.getProfileByUserId(userId);
@@ -823,7 +917,7 @@ class UserService {
       return {
         success: true,
         isNewUser: true,
-        user: { id: userId, email, emailVerified: true, status: 'active', createdAt: userRes.rows[0].created_at },
+        user: { id: userId, email, emailVerified: false, isVerified: false, status: 'active', createdAt: userRes.rows[0].created_at },
         profile: createdProfile,
         preferences: createdPreferences,
         accessToken,
@@ -883,34 +977,30 @@ class UserService {
 
     const user = userRes.rows[0];
 
-    // Check account status
-    if (user.status === 'suspended' || user.status === 'banned') {
-      return { success: false, error: 'ACCOUNT_SUSPENDED', message: 'This account has been deactivated.' };
-    }
+    // Per-account attempt cap across IPs (credential-stuffing defence in
+    // depth alongside per-IP route limits + progressive lockout below).
+    try {
+      const cap = await redis.consumeRateLimit(
+        `login-attempt:acct:${hashAccountKey(email)}`,
+        parseInt(process.env.RATE_LIMIT_LOGIN_PER_ACCOUNT_PER_10MIN || '30', 10),
+        600
+      );
+      if (!cap.allowed) {
+        await dummyVerifyPassword(password);
+        return { success: false, error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
+      }
+    } catch { /* in-memory fallback inside limiter */ }
 
-    // Check progressive lockout (supports both lockout_until and lock_until columns)
-    const activeLock = user.lockout_until || user.lock_until;
-    if (activeLock && new Date(activeLock) > new Date()) {
-      const remainingSeconds = Math.ceil((new Date(activeLock).getTime() - Date.now()) / 1000);
-      return {
-        success: false,
-        error: 'ACCOUNT_TEMPORARILY_LOCKED',
-        message: `Too many failed attempts. Please wait ${remainingSeconds} seconds before trying again.`,
-        retryAfterSeconds: remainingSeconds
-      };
-    }
-
-    // If user has not set a password (e.g., signed up via Google or legacy OTP)
+    // No password set (Google/OTP account): generic error, identical to
+    // wrong-password, so existence/auth-method is not disclosed.
     if (!user.password_hash) {
       await dummyVerifyPassword(password);
-      return {
-        success: false,
-        error: 'NO_PASSWORD_SET',
-        message: 'No password is set for this account. Please sign in with a one-time passcode or Google.'
-      };
+      return { success: false, error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
     }
 
-    // Verify Argon2id password hash
+    // Verify Argon2id password hash FIRST. Lockout/suspension state is
+    // only revealed to a caller who proved the password; revealing it
+    // pre-verification is an account-existence oracle.
     const isValid = await verifyPassword(password, user.password_hash);
 
     if (!isValid) {
@@ -939,6 +1029,21 @@ class UserService {
       }
 
       return { success: false, error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' };
+    }
+
+    if (user.status === 'suspended' || user.status === 'banned') {
+      return { success: false, error: 'ACCOUNT_SUSPENDED', message: 'This account has been deactivated.' };
+    }
+
+    const activeLock = user.lockout_until || user.lock_until;
+    if (activeLock && new Date(activeLock) > new Date()) {
+      const remainingSeconds = Math.ceil((new Date(activeLock).getTime() - Date.now()) / 1000);
+      return {
+        success: false,
+        error: 'ACCOUNT_TEMPORARILY_LOCKED',
+        message: `Too many failed attempts. Please wait ${remainingSeconds} seconds before trying again.`,
+        retryAfterSeconds: remainingSeconds
+      };
     }
 
     // Password is valid: clear failed attempts
@@ -1002,7 +1107,7 @@ class UserService {
         `INSERT INTO identity.login_challenges 
          (challenge_token, user_id, email_normalized, otp_id, expires_at)
          VALUES ($1, $2, $3, $4, NOW() + ($5 || ' seconds')::interval)`,
-        [challengeToken, user.id, email, otpId, otpTtl]
+        [hashChallengeToken(challengeToken), user.id, email, otpId, otpTtl]
       );
 
       // Dispatch through email provider
@@ -1010,7 +1115,7 @@ class UserService {
       if (!sendResult || !sendResult.success) {
         // Clean up created OTP and challenge
         await db.query(`DELETE FROM identity.email_otps WHERE id = $1`, [otpId]).catch(() => {});
-        await db.query(`DELETE FROM identity.login_challenges WHERE challenge_token = $1`, [challengeToken]).catch(() => {});
+        await db.query(`DELETE FROM identity.login_challenges WHERE challenge_token = $1`, [hashChallengeToken(challengeToken)]).catch(() => {});
 
         return {
           success: false,
@@ -1092,6 +1197,21 @@ class UserService {
     }
 
     if (userRes.rows.length > 0) {
+      // Resend cooldown: generic response either way, but do not let an
+      // attacker email-bomb the account owner with reset codes.
+      const recent = await db.query(
+        `SELECT created_at FROM identity.email_otps
+         WHERE email_normalized = $1 AND purpose = 'reset_password' AND consumed_at IS NULL
+           AND created_at > NOW() - ($2 || ' seconds')::interval
+         ORDER BY created_at DESC LIMIT 1`,
+        [email, getConfig().auth.otpResendIntervalSeconds || 60]
+      ).catch(() => ({ rows: [] }));
+      if (recent.rows.length > 0) {
+        return {
+          success: true,
+          message: 'If an account exists with that email, a password reset passcode has been sent.'
+        };
+      }
       // Invalidate existing reset OTPs
       await db.query(
         `UPDATE identity.email_otps 
@@ -1113,6 +1233,9 @@ class UserService {
       );
 
       await emailService.sendOtpEmail({ to: email, otp: rawOtp, purpose: 'reset_password' });
+    } else {
+      // Comparable work for unknown emails (timing enumeration defence).
+      hashOtp(generateOtp(), email, 'reset_password');
     }
 
     return {
@@ -1175,11 +1298,17 @@ class UserService {
         return { success: false, error: 'INVALID_RESET_OTP', message: 'Invalid password reset passcode.' };
       }
 
-      // Consume OTP
-      await client.query(
-        `UPDATE identity.email_otps SET consumed_at = NOW() WHERE id = $1`,
+      // Consume OTP atomically (exactly-once under concurrency)
+      const consumeRes = await client.query(
+        `UPDATE identity.email_otps SET consumed_at = NOW()
+         WHERE id = $1 AND consumed_at IS NULL
+         RETURNING id`,
         [otpRow.id]
       );
+      if (!consumeRes.rows || consumeRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return { success: false, error: 'INVALID_RESET_OTP', message: 'Invalid or expired password reset passcode.' };
+      }
 
       // Find user (check identity.emails first, then identity.users fallback)
       let userRes = await client.query(
@@ -1211,8 +1340,18 @@ class UserService {
 
       await client.query('COMMIT');
 
-      // Revoke all existing sessions for this user to prevent ongoing compromised sessions
+      // Revoke all existing sessions + outstanding reset/verify tokens
+      // and login challenges: a reset must end every other path in.
       await revokeAllUserSessions(userId);
+      await db.query(
+        `DELETE FROM identity.verification_tokens WHERE identifier = $1 AND type = $2`,
+        [email, 'PASSWORD_RESET']
+      ).catch(() => {});
+      await db.query(
+        `UPDATE identity.login_challenges SET consumed_at = NOW()
+         WHERE user_id = $1 AND consumed_at IS NULL`,
+        [userId]
+      ).catch(() => {});
 
       return {
         success: true,
@@ -1231,7 +1370,7 @@ class UserService {
    * Set or update password for authenticated user
    */
   async setPassword(userId, newPassword, currentPassword = null) {
-    if (!userId) {
+    if (isGuestId(userId)) {
       return { success: false, error: 'UNAUTHORIZED', message: 'User must be authenticated' };
     }
 
@@ -1241,7 +1380,7 @@ class UserService {
     }
 
     const userRes = await db.query(
-      `SELECT password_hash FROM identity.users WHERE id = $1`,
+      `SELECT password_hash, is_verified FROM identity.users WHERE id = $1`,
       [userId]
     );
 
@@ -1250,6 +1389,22 @@ class UserService {
     }
 
     const currentHash = userRes.rows[0].password_hash;
+    // Setting a first password (Google/OTP account) is a sensitive
+    // action: require a verified email so a pre-hijacked unverified
+    // account cannot be cemented with a password.
+    if (!currentHash && !userRes.rows[0].is_verified) {
+      const emailRow = await db.query(
+        `SELECT verified_at FROM identity.emails WHERE user_id = $1 AND is_primary = true LIMIT 1`,
+        [userId]
+      ).catch(() => ({ rows: [] }));
+      if (!emailRow.rows[0]?.verified_at) {
+        return {
+          success: false,
+          error: 'EMAIL_VERIFICATION_REQUIRED',
+          message: 'Verify your email address before setting a password.'
+        };
+      }
+    }
     if (currentHash) {
       if (!currentPassword) {
         return { success: false, error: 'CURRENT_PASSWORD_REQUIRED', message: 'Current password is required.' };
@@ -1289,8 +1444,23 @@ class UserService {
    * Returns secret, QR code data URL, and 8 single-use recovery codes
    */
   async enrollMfa(userId) {
-    if (!userId) {
+    if (isGuestId(userId)) {
       return { success: false, error: 'UNAUTHORIZED' };
+    }
+    // Sensitive action: verified email required before MFA enrollment.
+    const verifiedCheck = await db.query(
+      `SELECT u.is_verified, e.verified_at FROM identity.users u
+       LEFT JOIN identity.emails e ON e.user_id = u.id AND e.is_primary = true
+       WHERE u.id = $1 LIMIT 1`,
+      [userId]
+    ).catch(() => ({ rows: [] }));
+    const vRow = verifiedCheck.rows[0];
+    if (vRow && !vRow.is_verified && !vRow.verified_at) {
+      return {
+        success: false,
+        error: 'EMAIL_VERIFICATION_REQUIRED',
+        message: 'Verify your email address before enabling two-factor authentication.'
+      };
     }
     // Re-enrollment while MFA is enabled would overwrite the confirmed
     // secret and delete recovery codes before confirmation (takeover /
@@ -1348,7 +1518,7 @@ class UserService {
    * Confirm MFA Enrollment
    */
   async confirmMfa(userId, code) {
-    if (!userId || !code) {
+    if (isGuestId(userId) || !code) {
       return { success: false, error: 'CODE_REQUIRED', message: 'Verification code is required.' };
     }
 
@@ -1457,11 +1627,18 @@ class UserService {
         return { success: false, error: 'INVALID_RECOVERY_CODE', message: 'Invalid or already used recovery code.' };
       }
 
-      // Mark recovery code consumed
-      await db.query(
-        `UPDATE identity.user_mfa_recovery_codes SET consumed_at = NOW() WHERE id = $1`,
+      // Mark recovery code consumed atomically: concurrent presenters
+      // of the same code — only the first update wins.
+      const consumeRes = await db.query(
+        `UPDATE identity.user_mfa_recovery_codes
+         SET consumed_at = NOW()
+         WHERE id = $1 AND consumed_at IS NULL
+         RETURNING id`,
         [matchedId]
       );
+      if (!consumeRes.rows || consumeRes.rows.length === 0) {
+        return { success: false, error: 'INVALID_RECOVERY_CODE', message: 'Invalid or already used recovery code.' };
+      }
     } else {
       return { success: false, error: 'MFA_CREDENTIAL_REQUIRED', message: 'Passcode or recovery code is required.' };
     }
@@ -1495,7 +1672,7 @@ class UserService {
    * Disable MFA
    */
   async disableMfa(userId, passwordOrCode) {
-    if (!userId || !passwordOrCode) {
+    if (isGuestId(userId) || !passwordOrCode) {
       return { success: false, error: 'VERIFICATION_REQUIRED', message: 'Password or verification code is required to disable MFA.' };
     }
 
@@ -1531,6 +1708,10 @@ class UserService {
         const res = verifyMfaToken({ token: passwordOrCode, secret, lastUsedTimeStep: row.last_used_timestep || 0 });
         if (res.valid) {
           authenticated = true;
+          await db.query(
+            `UPDATE identity.user_mfa SET last_used_timestep = $1, updated_at = NOW() WHERE user_id = $2`,
+            [res.timeStep, userId]
+          ).catch(() => {});
         }
       }
     }
@@ -1546,8 +1727,8 @@ class UserService {
     return { success: true, message: 'Two-factor authentication disabled successfully.' };
   }
 
-  async authenticateGoogle(idToken, metadata = {}) {
-    const verified = await verifyGoogleIdToken(idToken);
+  async authenticateGoogle(idToken, metadata = {}, expectedNonce = null) {
+    const verified = await verifyGoogleIdToken(idToken, expectedNonce);
     if (!verified.valid) {
       return { success: false, error: 'INVALID_GOOGLE_TOKEN', details: verified.error };
     }
@@ -1564,6 +1745,7 @@ class UserService {
 
       let userId = null;
       let isNewUser = false;
+      let claimedUnverified = false;
 
       // 1. Check if Google identity already linked
       const idLookup = await client.query(
@@ -1574,8 +1756,15 @@ class UserService {
 
       if (idLookup.rows.length > 0) {
         userId = idLookup.rows[0].user_id;
+        const statusRes = await client.query(
+          `SELECT status FROM identity.users WHERE id = $1 LIMIT 1`, [userId]
+        ).catch(() => ({ rows: [] }));
+        if (['suspended', 'banned'].includes(statusRes.rows[0]?.status)) {
+          await client.query('ROLLBACK');
+          return { success: false, error: 'ACCOUNT_SUSPENDED', message: 'This account has been deactivated.' };
+        }
         await client.query(
-          `UPDATE identity.users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1`,
+          `UPDATE identity.users SET last_login_at = NOW(), is_verified = TRUE, updated_at = NOW() WHERE id = $1`,
           [userId]
         );
       } else {
@@ -1586,8 +1775,53 @@ class UserService {
           [normalizedEmail]
         );
 
-        if (emailLookup.rows.length > 0) {
-          // Link Google identity to existing user account (prevent duplicate user creation)
+        // Unverified account with this email (possible pre-hijack: someone
+        // registered the victim's email with their own password). Google
+        // email_verified is proof of ownership, so claim the account and
+        // destroy the pre-existing credentials/sessions/MFA rather than
+        // linking into an attacker-controlled account or dead-ending.
+        if (emailLookup.rows.length === 0) {
+          const unverifiedLookup = await client.query(
+            `SELECT user_id FROM identity.emails
+             WHERE email_normalized = $1 AND verified_at IS NULL`,
+            [normalizedEmail]
+          );
+          if (unverifiedLookup.rows.length > 0) {
+            claimedUnverified = true;
+            userId = unverifiedLookup.rows[0].user_id;
+            await client.query(
+              `UPDATE identity.users
+               SET password_hash = NULL, mfa_enabled = false, is_verified = TRUE,
+                   failed_login_attempts = 0, lock_until = NULL, lockout_until = NULL,
+                   last_login_at = NOW(), updated_at = NOW()
+               WHERE id = $1`,
+              [userId]
+            );
+            await client.query(
+              `UPDATE identity.emails SET verified_at = NOW() WHERE email_normalized = $1`,
+              [normalizedEmail]
+            ).catch(() => {});
+            await client.query(
+              `DELETE FROM identity.user_mfa WHERE user_id = $1`, [userId]
+            ).catch(() => {});
+            await client.query(
+              `DELETE FROM identity.user_mfa_recovery_codes WHERE user_id = $1`, [userId]
+            ).catch(() => {});
+            await client.query(
+              `INSERT INTO identity.identities
+               (user_id, provider, provider_subject, provider_email)
+               VALUES ($1, 'google', $2, $3)
+               ON CONFLICT (provider, provider_subject) DO NOTHING`,
+              [userId, googleSub, normalizedEmail]
+            );
+            logger.warn('Google sign-in claimed unverified account; prior credentials revoked', { userId });
+          }
+        }
+
+        if (claimedUnverified) {
+          // fall through to session issuance below (sessions revoked after commit)
+        } else if (emailLookup.rows.length > 0) {
+          // Link Google identity to existing VERIFIED account
           userId = emailLookup.rows[0].user_id;
           await client.query(
             `INSERT INTO identity.identities 
@@ -1606,8 +1840,8 @@ class UserService {
           isNewUser = true;
           const userDisplayName = name || normalizedEmail.split('@')[0];
           const userRes = await client.query(
-            `INSERT INTO identity.users (status, display_name, email, last_login_at, created_at, updated_at)
-             VALUES ('active', $1, $2, NOW(), NOW(), NOW())
+            `INSERT INTO identity.users (status, display_name, email, is_verified, last_login_at, created_at, updated_at)
+             VALUES ('active', $1, $2, TRUE, NOW(), NOW(), NOW())
              RETURNING id`,
             [userDisplayName, normalizedEmail]
           );
@@ -1651,6 +1885,10 @@ class UserService {
       }
 
       await client.query('COMMIT');
+
+      if (claimedUnverified) {
+        await revokeAllUserSessions(userId).catch(() => {});
+      }
 
       // Google sign-in must not bypass MFA: accounts with MFA enabled get
       // a challenge ticket, not a session, exactly like password login.
@@ -1704,7 +1942,7 @@ class UserService {
   }
 
   async getMeContext(userId) {
-    if (!userId) return null;
+    if (isGuestId(userId)) return null;
 
     const userRes = await db.query(
       `SELECT u.id, u.status, u.name, u.email, u.is_verified, u.onboarding_completed,

@@ -33,6 +33,8 @@ function getOtpHmacKey() {
 /**
  * Computes a keyed HMAC-SHA-256 digest bound to the user's normalized email and purpose
  */
+const OTP_PURPOSES = ['signup', 'login', 'reset_password', 'email_verification'];
+
 function hashOtp(rawOtp, email = '', purpose = 'signup') {
   if (!rawOtp) {
     throw new Error('rawOtp is required for hashing');
@@ -40,7 +42,8 @@ function hashOtp(rawOtp, email = '', purpose = 'signup') {
   const key = getOtpHmacKey();
   const cleanOtp = String(rawOtp).trim();
   const cleanEmail = normalizeEmail(email);
-  const cleanPurpose = String(purpose || 'signup').trim().toLowerCase();
+  const cleanPurpose = OTP_PURPOSES.includes(String(purpose || '').trim().toLowerCase())
+    ? String(purpose).trim().toLowerCase() : 'signup';
 
   const payload = cleanEmail ? `${cleanPurpose}:${cleanEmail}:${cleanOtp}` : cleanOtp;
   return crypto.createHmac('sha256', key).update(payload).digest('hex');
@@ -56,27 +59,18 @@ function verifyOtpHash(rawOtp, expectedHash, email = '', purpose = 'signup') {
   const computedHash = hashOtp(cleanOtp, email, purpose);
 
   const bufA = Buffer.from(computedHash, 'hex');
-  const bufB = Buffer.from(expectedHash, 'hex');
+  const bufB = Buffer.from(String(expectedHash), 'hex');
 
-  if (bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
-    return true;
-  }
-
-  // Fallback for legacy salt-based hashes created before HMAC upgrade
-  try {
-    const config = getConfig();
-    const legacySalt = config.auth.otpSalt || 'cogether-otp-salt-production-secure';
-    const legacyHash = crypto.createHash('sha256').update(`${legacySalt}:${cleanOtp}`).digest('hex');
-    const legacyBuf = Buffer.from(legacyHash, 'hex');
-    if (legacyBuf.length === bufB.length && crypto.timingSafeEqual(legacyBuf, bufB)) {
-      return true;
-    }
-  } catch (_e) {}
-
-  return false;
+  // No legacy fallback: pre-HMAC hashes were salted SHA-256 of the code
+  // alone, NOT bound to email/purpose, so accepting them would let a
+  // code issued for one purpose/account verify for another. Any such
+  // rows are long expired (10-minute TTL); users simply request a
+  // fresh code.
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
 }
 
 module.exports = {
+  OTP_PURPOSES,
   normalizeEmail,
   generateOtp,
   hashOtp,

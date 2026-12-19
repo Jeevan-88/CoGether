@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 const BACKUP_DIR = path.resolve(__dirname, '..', 'backups');
 const RETENTION_DAYS = parseInt(process.env.BACKUP_RETENTION_DAYS || '7', 10);
@@ -55,7 +55,8 @@ async function runBackup() {
     try {
       console.log('🔄 Attempting backup via pg_dump...');
       const env = { ...process.env, PGPASSWORD: dbPassword };
-      execSync(`pg_dump -h ${dbHost} -p ${dbPort} -U ${dbUser} -F p -d ${dbName} -f "${backupPath}"`, {
+      // Argument array, never a shell string: env values cannot inject.
+      execFileSync('pg_dump', ['-h', dbHost, '-p', String(dbPort), '-U', dbUser, '-F', 'p', '-d', dbName, '-f', backupPath], {
         env,
         stdio: 'pipe'
       });
@@ -93,7 +94,8 @@ async function runBackup() {
             const table = row.table_name;
             dumpSql += `-- Table: ${schema}.${table}\n`;
             try {
-              const dataRes = await db.query(`SELECT * FROM ${schema}.${table}`);
+              if (!/^[a-z_][a-z0-9_]*$/.test(table)) continue;
+              const dataRes = await db.query(`SELECT * FROM "${schema}"."${table}"`);
               for (const record of dataRes.rows) {
                 const cols = Object.keys(record);
                 const vals = cols.map((col) => {
@@ -102,7 +104,7 @@ async function runBackup() {
                   if (typeof val === 'number' || typeof val === 'boolean') return String(val);
                   return `'${String(val).replace(/'/g, "''")}'`;
                 });
-                dumpSql += `INSERT INTO ${schema}.${table} (${cols.join(', ')}) VALUES (${vals.join(', ')}) ON CONFLICT DO NOTHING;\n`;
+                dumpSql += `INSERT INTO "${schema}"."${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${vals.join(', ')}) ON CONFLICT DO NOTHING;\n`;
               }
             } catch (_tErr) {
               // skip table if inaccessible
