@@ -174,7 +174,8 @@ function MainApp() {
         setActiveRoom({
           roomId: route.room,
           username: canonicalName,
-          mode: route.roomMode || 'video'
+          mode: route.roomMode || 'video',
+          gameId: route.game || null
         });
       } else {
         setActiveRoom(null);
@@ -346,6 +347,9 @@ function MainApp() {
               setShowAuth(true);
             }}
             initialUser={user}
+            initialRoomId={activeRoom.roomId}
+            initialUsername={activeRoom.username}
+            initialGameId={activeRoom.gameId}
           />
         );
       }

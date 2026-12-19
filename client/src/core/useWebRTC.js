@@ -253,11 +253,12 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
 
       socket.on('connect', () => {
         setConnected(true);
+        const liveStream = localStreamRef.current || stream;
         socket.emit('join-room', {
           roomId,
           username,
-          micEnabled: autoStart ? (stream?.getAudioTracks().length > 0) : false,
-          cameraEnabled: autoStart ? (stream?.getVideoTracks().length > 0) : false
+          micEnabled: Boolean(liveStream?.getAudioTracks().some((t) => t.enabled)),
+          cameraEnabled: Boolean(liveStream?.getVideoTracks().some((t) => t.enabled))
         });
 
         // Trigger ICE restart for any existing peer connections recovering from reconnect
@@ -284,6 +285,20 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
 
       // Handle list of users already in the room
       socket.on('existing-users', async (users) => {
+        setRemoteStreams((prev) => {
+          const next = { ...prev };
+          for (const user of users) {
+            if (!next[user.id]) {
+              next[user.id] = {
+                stream: null,
+                username: user.username,
+                micEnabled: user.micEnabled,
+                cameraEnabled: user.cameraEnabled
+              };
+            }
+          }
+          return next;
+        });
         for (const user of users) {
           const pc = createPeerConnection(user.id, user.username, user.micEnabled, user.cameraEnabled);
           try {
@@ -357,7 +372,21 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
 
       // Incoming Chat Message
       socket.on('chat-message', (messagePayload) => {
-        setChatMessages((prev) => [...prev, messagePayload]);
+        setChatMessages((prev) => (
+          prev.some((m) => m.id === messagePayload.id) ? prev : [...prev, messagePayload]
+        ));
+      });
+
+      // Recent room chat for late joiners (server in-memory history).
+      socket.on('chat-history', (history) => {
+        if (!Array.isArray(history)) return;
+        setChatMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const fresh = history.filter((m) => m && !seen.has(m.id));
+          return [...fresh, ...prev].sort(
+            (a, b) => new Date(a.sentAt || 0) - new Date(b.sentAt || 0)
+          );
+        });
       });
 
       // CoGether Challenge Sync Events
@@ -595,9 +624,9 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     }
   };
 
-  const sendChatMessage = (text) => {
+  const sendChatMessage = (text, clientMsgId = null) => {
     if (socketRef.current && text.trim()) {
-      socketRef.current.emit('send-chat-message', { text });
+      socketRef.current.emit('send-chat-message', { text, clientMsgId });
     }
   };
 

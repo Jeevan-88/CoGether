@@ -78,10 +78,10 @@ export default function GameHeader({
                 type="button"
                 className={`header-av-pill ${isCamActive ? 'is-active-yellow' : 'is-off'}`}
                 onClick={onToggleCamera}
-                title={isCamActive ? 'Camera is ON (Click to Hide)' : 'Camera is OFF (Click to Show)'}
+                title={isCamActive ? 'Camera is ON (click to turn off)' : 'Camera is OFF (click to enable)'}
               >
                 {isCamActive ? <Video size={13} /> : <VideoOff size={13} />}
-                <span>{isCamActive ? 'Cam' : 'Cam off'}</span>
+                <span>{isCamActive ? 'Cam on' : 'Cam off'}</span>
               </button>
             )}
           </div>

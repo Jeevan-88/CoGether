@@ -69,6 +69,10 @@ export function parseCurrentRoute() {
     tab = modeParam;
   }
 
+  if (pathname.startsWith('/room/') && (params.get('game') || params.get('service') === 'games')) {
+    tab = 'gamesHub';
+  }
+
   // Invite token in path /invite/<token>
   let inviteToken = null;
   if (pathname.includes('/invite/')) {
@@ -77,8 +81,20 @@ export function parseCurrentRoute() {
     inviteToken = params.get('invite');
   }
 
-  const room = params.get('room') || null;
-  const roomMode = params.get('roomMode') || params.get('mode') || (room ? 'video' : null);
+  // Discord-style room deep link: /room/<code>?mode=coplay&game=<id>
+  // (path casing preserved — socket room ids are case-sensitive, so read
+  // it from the raw pathname, not the lowercased one).
+  let pathRoom = null;
+  const rawPath = window.location.pathname;
+  if (rawPath.startsWith('/room/')) {
+    pathRoom = decodeURIComponent(rawPath.split('/room/')[1]?.split('/')[0] || '') || null;
+  }
+  const room = pathRoom || params.get('room') || null;
+  // Legacy invite links used ?service=games&room=<code> (no mode) and
+  // landed in the video room; treat service= as the mode alias it meant.
+  const serviceParam = params.get('service');
+  const roomMode = params.get('roomMode') || params.get('mode') || serviceParam || (room ? 'video' : null);
+  const game = params.get('game') || null;
   const watchRoom = params.get('watchRoom') === 'true' || Boolean(room && tab === 'cinemaHub');
 
   const category = params.get('category') || (tab === 'cinemaHub' ? 'Movies' : null);
@@ -96,6 +112,7 @@ export function parseCurrentRoute() {
     setup,
     room,
     roomMode,
+    game,
     watchRoom,
     inviteToken,
     auth,

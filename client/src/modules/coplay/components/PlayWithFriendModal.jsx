@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import { useSocial } from '../../../core/SocialContext';
 import CogetherAvatarRenderer from '../../auth/CogetherAvatarRenderer';
+import { buildInviteLink, parseRoomCodeInput } from '../roomInvite.js';
 import './PlayWithFriendModal.css';
 
-export default function PlayWithFriendModal({ game, onClose, onJoinRoom }) {
+export default function PlayWithFriendModal({ game, onClose, onJoinRoom, currentRoomId = null }) {
   const { friends, createPrivateRoom, inviteFriendToRoom } = useSocial();
   const [activeTab, setActiveTab] = useState('invite'); // 'invite' | 'join'
   const [room, setRoom] = useState(null);
@@ -17,37 +18,41 @@ export default function PlayWithFriendModal({ game, onClose, onJoinRoom }) {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinError, setJoinError] = useState('');
 
-  // Create private room on mount
+  // Room code/link shown = current room when we have one. The DB
+  // private-room record is only needed for in-app friend invites, so
+  // it is created best-effort in the background and never blocks or
+  // replaces the shareable invite link.
+  const displayRoomCode = currentRoomId || room?.room_code || null;
   useEffect(() => {
     let mounted = true;
     const initRoom = async () => {
-      setIsCreatingRoom(true);
+      if (!currentRoomId) setIsCreatingRoom(true);
       try {
         const gameId = game?.id || '2048';
         const newRoom = await createPrivateRoom(gameId);
-        if (mounted && newRoom) {
-          setRoom(newRoom);
-        }
+        if (mounted && newRoom) setRoom(newRoom);
       } catch (err) {
-        console.error('Failed to create private room', err);
+        // Friend-invite record unavailable (guest/offline): the copyable
+        // invite link below still works.
+        console.warn('Private room record unavailable; invite link still works', err);
       } finally {
         if (mounted) setIsCreatingRoom(false);
       }
     };
     initRoom();
     return () => { mounted = false; };
-  }, [game?.id, createPrivateRoom]);
+  }, [game?.id, createPrivateRoom, currentRoomId]);
 
   const handleCopyCode = () => {
-    if (!room?.room_code) return;
-    navigator.clipboard.writeText(room.room_code);
+    if (!displayRoomCode) return;
+    navigator.clipboard.writeText(displayRoomCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleCopyLink = () => {
-    if (!room?.room_code) return;
-    const url = `${window.location.origin}?service=games&room=${encodeURIComponent(room.room_code)}`;
+    if (!displayRoomCode) return;
+    const url = buildInviteLink({ roomId: displayRoomCode, gameId: game?.id });
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -70,19 +75,21 @@ export default function PlayWithFriendModal({ game, onClose, onJoinRoom }) {
 
   const handleJoinByCode = (e) => {
     e.preventDefault();
-    const cleanCode = joinCodeInput.trim().toUpperCase();
-    if (!cleanCode) {
-      setJoinError('Please enter a valid room code');
+    // Accept a bare code or a pasted invite link; preserve casing
+    // (socket rooms are case-sensitive).
+    const parsed = parseRoomCodeInput(joinCodeInput);
+    if (!parsed) {
+      setJoinError('Please enter a valid room code or invite link');
       return;
     }
     if (typeof onJoinRoom === 'function') {
-      onJoinRoom(cleanCode);
+      onJoinRoom(parsed.roomId);
     }
   };
 
   const handleLaunchHostRoom = () => {
-    if (room && typeof onJoinRoom === 'function') {
-      onJoinRoom(room.room_code);
+    if (displayRoomCode && typeof onJoinRoom === 'function') {
+      onJoinRoom(displayRoomCode);
     }
   };
 
@@ -136,7 +143,7 @@ export default function PlayWithFriendModal({ game, onClose, onJoinRoom }) {
                     </div>
                   ) : (
                     <>
-                      <span className="room-code-text">{room?.room_code || 'DUEL-WAIT'}</span>
+                      <span className="room-code-text">{displayRoomCode || 'DUEL-WAIT'}</span>
                       <div className="room-code-buttons">
                         <button
                           type="button"
@@ -223,10 +230,10 @@ export default function PlayWithFriendModal({ game, onClose, onJoinRoom }) {
                 <button
                   type="button"
                   className="btn-enter-room-host"
-                  disabled={!room}
+                  disabled={!displayRoomCode}
                   onClick={handleLaunchHostRoom}
                 >
-                  <span>Enter Room Now</span>
+                  <span>{currentRoomId ? 'Start duo in this room' : 'Enter Room Now'}</span>
                   <ArrowRight size={16} />
                 </button>
               </div>

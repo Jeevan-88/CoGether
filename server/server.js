@@ -2553,7 +2553,10 @@ io.on('connection', (socket) => {
     }
 
     if (!rooms.has(cleanRoomId)) {
-      rooms.set(cleanRoomId, { members: new Map(), hostUserId: socket.userId || socket.id });
+      // chatHistory: in-memory, capped, per-room. Late joiners get recent
+      // context; it is dropped with the room when the last member leaves
+      // (not persisted to DB — room chat is ephemeral by design).
+      rooms.set(cleanRoomId, { members: new Map(), hostUserId: socket.userId || socket.id, chatHistory: [] });
     }
 
     const room = rooms.get(cleanRoomId);
@@ -2599,6 +2602,7 @@ io.on('connection', (socket) => {
 
     socket.emit('existing-users', existingUsers);
     socket.emit('all-users', existingUsers);
+    socket.emit('chat-history', Array.isArray(room.chatHistory) ? room.chatHistory : []);
     socket.to(cleanRoomId).emit('user-joined', {
       id: socket.id,
       userId: socket.userId || socket.id,
@@ -2653,15 +2657,24 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('send-chat-message', ({ text }) => {
+  socket.on('send-chat-message', ({ text, clientMsgId } = {}) => {
     if (!socket.roomId || !text || typeof text !== 'string' || !text.trim() || text.length > 1000) return;
+    const room = rooms.get(socket.roomId);
+    if (!room || !room.members.has(socket.id)) return;
+    const now = new Date();
     const messagePayload = {
-      id: Math.random().toString(36).substring(2, 9),
+      id: `msg-${now.getTime().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+      // Echoed back so the sender can dedupe its optimistic local copy.
+      clientMsgId: typeof clientMsgId === 'string' && clientMsgId.length <= 64 ? clientMsgId : null,
       senderId: socket.id,
       senderName: socket.username || 'Guest',
       text: text.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      sentAt: now.toISOString(),
+      timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
+    if (!Array.isArray(room.chatHistory)) room.chatHistory = [];
+    room.chatHistory.push(messagePayload);
+    if (room.chatHistory.length > 50) room.chatHistory.splice(0, room.chatHistory.length - 50);
     io.to(socket.roomId).emit('chat-message', messagePayload);
   });
 

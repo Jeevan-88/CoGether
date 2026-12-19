@@ -127,12 +127,33 @@ export class CoGetherOpenSourceProvider extends GameProviderAdapter {
       }, timeoutMs);
 
       iframe.onload = () => {
-        if (!resolved) {
-          resolved = true;
-          if (this.timeoutTimer) clearTimeout(this.timeoutTimer);
-          if (onLoaded) onLoaded();
-          resolve(iframe);
+        if (resolved) return;
+        // Same-origin embed blocked by X-Frame-Options/CSP still fires
+        // onload, but with an inaccessible about:blank document — that
+        // was the live "refused to connect" gray box. Detect it and
+        // surface the honest error card instead.
+        if (!isExternal) {
+          let blocked = false;
+          try {
+            const doc = iframe.contentDocument;
+            blocked = !doc || !doc.URL || doc.URL === 'about:blank';
+          } catch { blocked = true; }
+          if (blocked) {
+            resolved = true;
+            if (this.timeoutTimer) clearTimeout(this.timeoutTimer);
+            const err = new GameLaunchError(
+              `The game frame was blocked by the site's framing policy. Please retry, or open the game in a new tab.`,
+              'ERR_EMBED_BLOCKED'
+            );
+            if (onError) onError(err);
+            reject(err);
+            return;
+          }
         }
+        resolved = true;
+        if (this.timeoutTimer) clearTimeout(this.timeoutTimer);
+        if (onLoaded) onLoaded();
+        resolve(iframe);
       };
 
       iframe.onerror = (e) => {
@@ -219,8 +240,14 @@ export function getGameProviderAdapter(game) {
     throw new GameLaunchError('No game specified', 'ERR_NULL_GAME');
   }
 
-  // Open-source locally integrated games use CoGetherOpenSourceProvider with strict sandbox
-  if (game.launchType === 'LOCAL_SOURCE' || game.provider === 'CoGether Open Source') {
+  // First-party self-hosted games (/games/...) and open-source locally
+  // integrated games use CoGetherOpenSourceProvider. Catalog entries
+  // carry no launchType, so without the /games/ check they fell through
+  // to DirectEmbedAdapter, whose sandbox omits allow-same-origin and
+  // turned our own games into opaque-origin frames (broken modules,
+  // fonts, storage).
+  const isFirstParty = typeof game.launchUrl === 'string' && game.launchUrl.startsWith('/games/');
+  if (isFirstParty || game.launchType === 'LOCAL_SOURCE' || game.provider === 'CoGether Open Source') {
     return new CoGetherOpenSourceProvider(game);
   }
 

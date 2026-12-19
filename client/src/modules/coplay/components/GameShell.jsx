@@ -7,6 +7,9 @@ import AppNavShell from '../../../components/common/AppNavShell.jsx';
 import GameHeader from './GameHeader.jsx';
 import GameViewport from './GameViewport.jsx';
 import GameSocialRail from './GameSocialRail.jsx';
+import RoomBar from './RoomBar.jsx';
+import { useSpeaking } from './useSpeaking.js';
+import { buildInviteLink } from '../roomInvite.js';
 import ChallengeModal from './ChallengeModal.jsx';
 import LeaderboardModal from './LeaderboardModal.jsx';
 import DraggableCameraOverlay from './DraggableCameraOverlay.jsx';
@@ -103,8 +106,7 @@ export default function GameShell({
   }, [game?.id, game?.launchUrl, game?.title, game?.thumb, game?.thumbnail]);
 
   // WebRTC Connection for real-time duel, cameras, and data sync
-  const isChallenge = activeMode === 'CHALLENGE';
-  const webrtc = useWebRTC(roomId, currentUsername, SIGNALING_URL, { autoStartMedia: isChallenge });
+  const webrtc = useWebRTC(roomId, currentUsername, SIGNALING_URL, { autoStartMedia: false });
 
   useEffect(() => { setIsCamActive(Boolean(webrtc.cameraEnabled && webrtc.localStream)); },
     [webrtc.cameraEnabled, webrtc.localStream]);
@@ -359,6 +361,46 @@ export default function GameShell({
 
   const connectedPeerCount = Object.keys(webrtc.remoteStreams).length;
 
+  // Discord-style invite: /room/<code>?mode=coplay&game=<id> lands a
+  // friend (guest included) straight in this room, same game.
+  const inviteLink = buildInviteLink({ roomId, gameId: normalizedGame?.id });
+
+  // Keep the address bar on the shareable room URL so copy/refresh
+  // rejoins this room instead of the catalog.
+  useEffect(() => {
+    if (!roomId || !normalizedGame?.id) return;
+    const target = `/room/${encodeURIComponent(roomId)}?mode=coplay&game=${encodeURIComponent(normalizedGame.id)}`;
+    if (window.location.pathname + window.location.search !== target) {
+      window.history.replaceState(window.history.state, document.title, target);
+    }
+  }, [roomId, normalizedGame?.id]);
+
+  const speakingStreams = React.useMemo(() => {
+    const map = { local: webrtc.localStream };
+    for (const [peerId, data] of Object.entries(webrtc.remoteStreams)) map[peerId] = data?.stream || null;
+    return map;
+  }, [webrtc.localStream, webrtc.remoteStreams]);
+  const speaking = useSpeaking(speakingStreams);
+
+  const participants = [
+    {
+      id: 'local',
+      name: currentUsername || 'Guest',
+      isLocal: true,
+      micEnabled: isMicActive,
+      cameraEnabled: isCamActive,
+      speaking: Boolean(speaking.local)
+    },
+    ...Object.entries(webrtc.remoteStreams).map(([peerId, data]) => ({
+      id: peerId,
+      name: data?.username || 'Player',
+      isLocal: false,
+      micEnabled: Boolean(data?.micEnabled),
+      cameraEnabled: Boolean(data?.cameraEnabled),
+      speaking: Boolean(speaking[peerId])
+    }))
+  ];
+
   return (
     <div className={`game-shell-root fade-in ${isFullscreen ? 'is-fullscreen' : ''}`} ref={containerRef}>
       {/* ── Top Game Header Bar (Matches Reference Design: Back to Overview | Afterhours | Solo | Invite friend) ── */}
@@ -375,6 +417,27 @@ export default function GameShell({
         isMicActive={isMicActive}
         onToggleCamera={handleToggleCamera}
         onToggleMic={handleToggleMic}
+      />
+
+      {/* ── Persistent room bar: invite link, participants, cam/mic/
+          screen, voice status — always visible, never behind a tab ── */}
+      <RoomBar
+        roomId={roomId}
+        inviteLink={inviteLink}
+        participants={participants}
+        connected={webrtc.connected}
+        connectionState={webrtc.connectionState}
+        micEnabled={isMicActive}
+        cameraEnabled={isCamActive}
+        isScreenSharing={webrtc.isScreenSharing}
+        mediaError={webrtc.mediaError}
+        mediaState={webrtc.mediaState}
+        remoteStreams={webrtc.remoteStreams}
+        cameraOverlayVisible={isCameraOverlayVisible}
+        onToggleMic={handleToggleMic}
+        onToggleCamera={handleToggleCamera}
+        onToggleScreenShare={webrtc.toggleScreenShare}
+        onRetryMedia={() => webrtc.startMedia?.({ video: true, audio: true })}
       />
 
       {/* ── Main Gameplay Body (Universal Monitor Stage + Collapsible Right Social Rail) ── */}
@@ -409,6 +472,9 @@ export default function GameShell({
           <div className="game-social-rail-container">
             <GameSocialRail
               roomId={roomId}
+              inviteLink={inviteLink}
+              speaking={speaking}
+              selfSocketId={webrtc.socketRef?.current?.id || null}
               currentUsername={currentUsername}
               userProfile={profile}
               localStream={webrtc.localStream}

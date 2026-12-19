@@ -13,6 +13,7 @@ import LeaderboardModal from './components/LeaderboardModal.jsx';
 import AppleGameDetail from './components/AppleGameDetail.jsx';
 import GamePlayer from './components/GamePlayer.jsx';
 import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
+import { generateRoomCode } from './roomInvite.js';
 import './CoPlayGamesHub.css';
 
 // Palette Tokens for SVG Geometric Art
@@ -459,7 +460,7 @@ const SECTIONS = [
   ['partner', 'Partnered games', 'From studios we work with']
 ];
 
-const TOP_SLIDE_IDS = ['skydash', 'mythlings', '2048', 'ttt', 'drift', 'orbit', 'hex'];
+const TOP_SLIDE_IDS = ['metro-rush', 'skydash', '2048', 'ttt', 'lantern-dash', 'hex', 'ember-vale'];
 
 // Playable = explicitly ok AND (real embedded URL or built-in in-room game).
 // Placeholder catalog entries (no ok / no launchUrl) must never open a room.
@@ -491,7 +492,7 @@ const TILE_COLORS = {
   2048: ['#FFE500', '#000000']
 };
 
-export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
+export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialRoomId = null, initialUsername = null, initialGameId = null }) {
   const { user, profile, isAuthenticated, accessToken, logout } = useAuth();
   const {
     friends: socialFriends = [],
@@ -507,17 +508,18 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
   const [activeView, setActiveView] = useState(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
-      const g = MASTER_GAMES.find((m) => m.id === p.get('game'));
+      const g = MASTER_GAMES.find((m) => m.id === (initialGameId || p.get('game')));
       // Deep links to placeholder/unknown games land on the catalog,
       // not a broken room (or silently a different game).
       if (isPlayableGame(g)) return 'play';
+      if (initialRoomId) return 'play';
     }
     return 'home';
   });
   const [selectedGameId, setSelectedGameId] = useState(() => {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
-      const g = p.get('game');
+      const g = initialGameId || p.get('game');
       if (g) return g;
     }
     return '2048';
@@ -888,14 +890,14 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
   }, [activeView, trendingList.length]);
 
   // ── 5. ARENA PLAY STATE (FOR ACTIVE PLAY VIEW) ──
-  const [arenaMode, setArenaMode] = useState(1); // 1 = Solo, 2 = Duo, 3 = Trio
-  const [arenaMicOn, setArenaMicOn] = useState(true);
+  const [arenaMode, setArenaMode] = useState(initialRoomId ? 2 : 1); // 1 = Solo, 2 = Duo, 3 = Trio
+  const [arenaMicOn, setArenaMicOn] = useState(false); // mic OFF by default until explicitly enabled
   const [arenaCamOpen, setArenaCamOpen] = useState(false);
   const [arenaCamMode, setArenaCamMode] = useState('group'); // 'group' | 'separate' | 'merge'
   const [arenaCamSize, setArenaCamSize] = useState(1); // 0 = S, 1 = M, 2 = L
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
-  const arenaRoomCode = useMemo(() => 'duel-' + Math.floor(1000 + Math.random() * 8999), []);
+  const arenaRoomCode = useMemo(() => initialRoomId || generateRoomCode(), [initialRoomId]);
 
   const sendChatMessage = () => {
     const txt = chatInput.trim();
@@ -1480,7 +1482,10 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
                 </div>
               )}
               {SECTIONS.map(([sId, title, desc]) => {
-                const list = filteredCatalog.filter((g) => g.s === sId);
+                // Playable games first; placeholders stay visible but
+                // clearly gated as Coming soon (never a gray-box room).
+                const list = filteredCatalog.filter((g) => g.s === sId)
+                  .sort((a, b) => Number(isPlayableGame(b)) - Number(isPlayableGame(a)));
                 if (!list.length) return null;
                 return (
                   <div key={sId} id={`section-${sId}`} className="coplay-row-group">
@@ -1529,10 +1534,17 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService }) {
         {activeView === 'play' && activeGame && (
           <GamePlayer
             game={activeGame}
-            onClose={() => setActiveView('home')}
+            onClose={() => {
+              setActiveView('home');
+              // Leaving the room: drop the /room/<code> URL so refresh
+              // does not silently rejoin.
+              if (window.location.pathname.startsWith('/room/')) {
+                window.history.replaceState({}, document.title, '/coplay');
+              }
+            }}
             initialMode={arenaMode > 1 ? 'CHALLENGE' : 'SINGLE_PLAYER'}
             initialRoomId={arenaRoomCode}
-            currentUsername={playerState.name}
+            currentUsername={initialUsername && initialUsername !== 'Member' ? initialUsername : playerState.name}
             onSelectService={onSelectService}
             onBackToHome={onBackToHome}
           />
