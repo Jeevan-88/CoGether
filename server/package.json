@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.967.0",
-    "argon2": "^0.45.1",
+    "argon2": "^0.45.3",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "ioredis": "^6.0.0",
