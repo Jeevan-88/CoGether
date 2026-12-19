@@ -82,14 +82,14 @@ global.document = { createElement: () => fakeCanvas(0, 0) };
   const entries = [...hub.matchAll(/\{\s*\n\s*id: '([^']+)',([\s\S]*?)\n\s*\}/g)]
     .map((m) => ({ id: m[1], body: m[2] }))
     .filter((e) => e.body.includes("n: '"));
-  check('catalog parsed (20 games)', entries.length === 20);
+  check('catalog parsed (25 games)', entries.length === 25);
   const playable = entries.filter((e) => /\bok: 1/.test(e.body));
-  check('13 playable games', playable.length === 13);
+  check('18 playable games', playable.length === 18);
   for (const g of playable) {
     const url = g.body.match(/launchUrl: '([^']+)'/)?.[1];
     if (!url) {
       // Built-in in-room games: must be in the shared registry with a
-      // lazy-loaded component (ttt + the 5 original built-ins).
+      // lazy-loaded component (ttt + the 10 original built-ins).
       const registry = fs.readFileSync(
         path.join(root, 'client/src/modules/coplay/games/builtinGames.js'), 'utf8');
       const lazyRegistry = fs.readFileSync(

@@ -11,6 +11,11 @@ export const BUILTIN_GAME_IDS = new Set([
   'prism-pop',         // match-3 puzzle
   'last-lighthouse',   // choice-based story
   'quad-line',         // connect four
+  'echo-tiles',        // memory sequence
+  'comet-catch',       // reaction tapper
+  'mosaic-slide',      // sliding puzzle
+  'tide-claim',        // disc-flipping strategy
+  'vault-cipher',      // code deduction
 ]);
 
 export function isBuiltinGame(id) {

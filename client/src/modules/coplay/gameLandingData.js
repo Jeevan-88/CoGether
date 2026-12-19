@@ -503,6 +503,71 @@ GAME_LANDING_DATA['quad-line'] = builtinLanding(
    ['Instant Rematch', 'Short rounds, long rivalries.']]
 );
 
+GAME_LANDING_DATA['echo-tiles'] = builtinLanding(
+  'echo-tiles', 'Echo Tiles',
+  'Watch. Remember. Echo it back.',
+  ['#241145', '#5B21B6', '#9D174D', '#1E3A5F'], '🔔',
+  'A memory game of glowing tiles. The board plays a sequence, you echo it back tile for tile. Every round adds one more tile and the playback quickens — clear all ten rounds for a perfect echo, but three mistakes end the run.',
+  [['Watch', 'Tiles light up one by one. Memorise the order and the colours.'],
+   ['Echo', 'Tap the tiles back in the same order. Each correct tile scores.'],
+   ['Survive', 'Sequences grow to twelve tiles. The pattern is seeded hourly, so room partners echo the identical sequence.']],
+  [['Ten Rounds', 'From a gentle three tiles to a twelve-tile finale.'],
+   ['Three Lives', 'A mistake replays the sequence — if you have lives to spare.'],
+   ['Fair Duels', 'Identical hourly sequence for every player in the room.']]
+);
+
+GAME_LANDING_DATA['comet-catch'] = builtinLanding(
+  'comet-catch', 'Comet Catch',
+  'Forty-five seconds. A sky full of comets.',
+  ['#0D2149', '#1E3A5F', '#7C2D12', '#0B1026'], '☄️',
+  'A reaction game under a night sky. Comets flare up and burn out in about a second — tap them before they fade. The faster the catch and the longer your combo, the bigger the score. Miss one and the combo resets.',
+  [['Spot the Flare', 'Comets appear all over the sky, faster as the clock runs down.'],
+   ['Tap Fast', 'Quick catches earn speed points on top of the base score.'],
+   ['Chain Combos', 'Consecutive catches stack bonus points. 2,500 wins the room duel.']],
+  [['45-Second Rounds', 'Short, frantic, instantly replayable.'],
+   ['Combo Scoring', 'Streaks are worth real points — protect them.'],
+   ['Shared Sky', 'The comet shower is seeded hourly for fair duels.']]
+);
+
+GAME_LANDING_DATA['mosaic-slide'] = builtinLanding(
+  'mosaic-slide', 'Mosaic Slide',
+  'Eight tiles. One blank. Perfect order.',
+  ['#123524', '#14532D', '#713F12', '#1B2450'], '🧩',
+  'The classic sliding puzzle as a glowing mosaic. Slide tiles into the blank until they read 1 to 8 in order with the blank last. Every scramble is guaranteed solvable — the only question is how few moves you need.',
+  [['Slide', 'Tap any tile next to the blank, or use the arrow keys.'],
+   ['Plan Ahead', 'Tiles with a green border are home. Sometimes one must leave so another can enter.'],
+   ['Beat the Clock', 'Moves and seconds both eat into your score. The scramble is seeded hourly for the whole room.']],
+  [['Always Solvable', 'Scrambles are built from legal slides, never impossible.'],
+   ['Move + Time Score', 'Efficient and fast beats just fast.'],
+   ['Keyboard Friendly', 'Arrows and WASD slide tiles without touching the mouse.']]
+);
+
+GAME_LANDING_DATA['tide-claim'] = builtinLanding(
+  'tide-claim', 'Tide Claim',
+  'Flip the tide, disc by disc.',
+  ['#0B3B3A', '#0F766E', '#7F1D1D', '#713F12'], '🌊',
+  'A strategy board game on a 6×6 sea. Place a golden disc so it sandwiches rival discs in a straight line and everything between flips to your colour. When neither side can move, whoever holds more discs claims the tide.',
+  [['Find the Sandwich', 'Legal moves glow. Your disc must trap rival discs against another of yours.'],
+   ['Flip the Line', 'Every trapped disc turns gold — rows, columns and diagonals all count.'],
+   ['Claim Corners', 'Corners can never be flipped. The computer hunts them; do not hand them over.']],
+  [['Corner-Hunting AI', 'It weighs position, not just flips.'],
+   ['Passing Turns', 'No legal move? The turn passes — the tide can turn fast.'],
+   ['Room Score Sync', 'Discs and wins tally into your duel score live.']]
+);
+
+GAME_LANDING_DATA['vault-cipher'] = builtinLanding(
+  'vault-cipher', 'Vault Cipher',
+  'Eight tries. One code. No second chances.',
+  ['#2B2110', '#713F12', '#7F1D1D', '#1D1D1F'], '🔐',
+  'A deduction game against a very stubborn vault. Guess the 4-digit code (digits 1–6, repeats allowed) and the pegs report back: gold for a digit in exactly the right place, white for a right digit in the wrong place. Crack it within eight tries.',
+  [['Guess', 'Tap four digits and try the code.'],
+   ['Read the Pegs', 'Gold = right digit, right place. White = right digit, wrong place.'],
+   ['Deduce', 'Each guess rules out possibilities. Fewer tries means a bigger score — and the code is seeded hourly for the room.']],
+  [['Pure Deduction', 'No luck needed once the pegs start talking.'],
+   ['Repeat Digits', 'The code can reuse digits, so count carefully.'],
+   ['Shared Vault', 'Everyone in the room cracks the identical hourly code.']]
+);
+
 export const getGameLandingData = (gameId, game = null) => {
   if (GAME_LANDING_DATA[gameId]) {
     return GAME_LANDING_DATA[gameId];

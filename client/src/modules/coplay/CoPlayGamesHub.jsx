@@ -232,6 +232,61 @@ const MASTER_GAMES = [
     ok: 1
   },
   {
+    id: 'echo-tiles',
+    n: 'Echo Tiles',
+    s: 'custom',
+    c: ['puzzle', 'popular'],
+    p: 1,
+    h: ['#C084FC', '#241145'],
+    sh: 'sq',
+    d: 'Memory game: watch the tiles light up, then echo the sequence back. Each round grows longer — three mistakes end the run.',
+    ok: 1
+  },
+  {
+    id: 'comet-catch',
+    n: 'Comet Catch',
+    s: 'custom',
+    c: ['action', 'popular'],
+    p: 1,
+    h: ['#FFD60A', '#0D2149'],
+    sh: 'ci',
+    d: 'Reaction game: comets flare up and burn out fast. Tap them before they fade — speed and combos multiply your score in 45 seconds.',
+    ok: 1
+  },
+  {
+    id: 'mosaic-slide',
+    n: 'Mosaic Slide',
+    s: 'custom',
+    c: ['puzzle'],
+    p: 1,
+    h: ['#34D399', '#123524'],
+    sh: 'sq',
+    d: 'Sliding puzzle: slide the numbered mosaic tiles into order 1–8 with the blank last. Fewer moves and a faster solve score more.',
+    ok: 1
+  },
+  {
+    id: 'tide-claim',
+    n: 'Tide Claim',
+    s: 'custom',
+    c: ['puzzle', '2p'],
+    p: 1,
+    h: ['#2DD4BF', '#0B3B3A'],
+    sh: 'hex',
+    d: 'Strategy board game: sandwich rival discs in a line to flip them to your colour. Most discs when the board locks up wins — mind the corners.',
+    ok: 1
+  },
+  {
+    id: 'vault-cipher',
+    n: 'Vault Cipher',
+    s: 'custom',
+    c: ['puzzle', 'popular'],
+    p: 1,
+    h: ['#FBBF24', '#2B2110'],
+    sh: 'sq',
+    d: 'Deduction game: crack the vault 4-digit code in 8 tries. Pegs tell you how many digits are exact and how many are misplaced.',
+    ok: 1
+  },
+  {
     id: 'drift',
     n: 'Neon Drift',
     s: 'commercial',

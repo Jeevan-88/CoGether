@@ -11,6 +11,11 @@ const LAZY_GAMES = {
   'prism-pop': lazy(() => import('./PrismPop.jsx')),
   'last-lighthouse': lazy(() => import('./LastLighthouse.jsx')),
   'quad-line': lazy(() => import('./QuadLine.jsx')),
+  'echo-tiles': lazy(() => import('./EchoTiles.jsx')),
+  'comet-catch': lazy(() => import('./CometCatch.jsx')),
+  'mosaic-slide': lazy(() => import('./MosaicSlide.jsx')),
+  'tide-claim': lazy(() => import('./TideClaim.jsx')),
+  'vault-cipher': lazy(() => import('./VaultCipher.jsx')),
 };
 
 export default function BuiltinGame({ gameId, currentUsername = 'You' }) {
