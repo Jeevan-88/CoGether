@@ -86,7 +86,10 @@ export default function DraggableCameraOverlay({
   cameraEnabled = true,
   onToggleMic,
   onToggleCamera,
-  onClose
+  onClose,
+  mediaError = null,
+  mediaState = 'idle',
+  onRequestCamera
 }) {
   // Layout mode: 'GROUPED' | 'SEPARATE' | 'MERGED'
   const [layoutMode, setLayoutMode] = useState('MERGED');
@@ -452,10 +455,23 @@ export default function DraggableCameraOverlay({
                 onToggleMergeOptOut={toggleMergeOptOut}
                 optedOutPeers={optedOutPeers}
                 onFallbackToNormal={() => setLayoutMode('GROUPED')}
+                mediaError={mediaError}
+                mediaState={mediaState}
+                onRequestCamera={onRequestCamera}
               />
             </div>
           ) : (
             <div className={`camera-overlay-body ${totalTiles > 1 ? 'has-multiple' : ''} total-${totalTiles}`}>
+              {!localStream && (
+                <div className="overlay-camera-off-banner" role={mediaError ? 'alert' : 'status'}>
+                  <span>{mediaError || (mediaState === 'starting' ? 'Starting camera…' : 'Camera is off')}</span>
+                  {onRequestCamera && (
+                    <button type="button" className="btn-turn-on-camera" onClick={onRequestCamera} disabled={mediaState === 'starting'}>
+                      {mediaState === 'starting' ? 'Starting…' : mediaError ? 'Try camera again' : 'Turn on camera'}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="overlay-tile-slot">
                 <VideoTile
                   stream={localStream}

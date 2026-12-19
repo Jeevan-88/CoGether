@@ -6,10 +6,13 @@ export default function VideoTile({ stream, label, isLocal, micEnabled = true, c
   const tileRef = useRef(null);
 
   useEffect(() => {
-    if (videoRef.current && stream) {
-      videoRef.current.srcObject = stream;
+    // cameraEnabled in deps: the <video> only mounts when enabled, so
+    // toggling back on must re-attach srcObject or the tile stays black.
+    if (videoRef.current && stream && cameraEnabled) {
+      if (videoRef.current.srcObject !== stream) videoRef.current.srcObject = stream;
+      videoRef.current.play?.().catch(() => {});
     }
-  }, [stream]);
+  }, [stream, cameraEnabled]);
 
   const toggleFullscreen = () => {
     if (tileRef.current) {

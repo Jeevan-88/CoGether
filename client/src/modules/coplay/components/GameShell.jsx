@@ -48,17 +48,18 @@ export default function GameShell({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [videoLayoutMode, setVideoLayoutMode] = useState('COMBINED'); // 'COMBINED' | 'SEPARATE'
-  const [isMicActive, setIsMicActive] = useState(true);
-  const [isCamActive, setIsCamActive] = useState(true);
+  // Camera/mic UI state mirrors useWebRTC (single source of truth).
+  // Solo mode does not auto-start media: the overlay shows a
+  // "Turn on camera" affordance and one click acquires the stream.
+  const [isMicActive, setIsMicActive] = useState(false);
+  const [isCamActive, setIsCamActive] = useState(false);
+  const [isCameraOverlayVisible, setIsCameraOverlayVisible] = useState(true);
 
-  const handleToggleMic = () => {
-    setIsMicActive(prev => !prev);
-    if (webrtc.toggleMic) webrtc.toggleMic();
-  };
+  const handleToggleMic = () => { webrtc.toggleMic?.(); };
 
   const handleToggleCamera = () => {
-    setIsCamActive(prev => !prev);
-    if (webrtc.toggleCamera) webrtc.toggleCamera();
+    setIsCameraOverlayVisible(true);
+    webrtc.toggleCamera?.();
   };
   const [showChallengeModal, setShowChallengeModal] = useState(false);
   const [showPlayWithFriendModal, setShowPlayWithFriendModal] = useState(false);
@@ -104,6 +105,11 @@ export default function GameShell({
   // WebRTC Connection for real-time duel, cameras, and data sync
   const isChallenge = activeMode === 'CHALLENGE';
   const webrtc = useWebRTC(roomId, currentUsername, SIGNALING_URL, { autoStartMedia: isChallenge });
+
+  useEffect(() => { setIsCamActive(Boolean(webrtc.cameraEnabled && webrtc.localStream)); },
+    [webrtc.cameraEnabled, webrtc.localStream]);
+  useEffect(() => { setIsMicActive(Boolean(webrtc.micEnabled && webrtc.localStream)); },
+    [webrtc.micEnabled, webrtc.localStream]);
 
   // STRICT REQUIREMENT: Prevent game controls (Arrows, Space, WASD) from scrolling the webpage
   useEffect(() => {
@@ -429,20 +435,21 @@ export default function GameShell({
       </div>
 
       {/* ── Floating Camera Overlay (Supports Merge, Custom Move, and Curved Dock) ── */}
-      {(isCamActive || webrtc.cameraEnabled) && (
+      {isCameraOverlayVisible && (
         <DraggableCameraOverlay
           localStream={webrtc.localStream}
           remoteStreams={webrtc.remoteStreams}
           currentUsername={currentUsername}
           micEnabled={isMicActive}
           cameraEnabled={isCamActive}
+          mediaError={webrtc.mediaError}
+          mediaState={webrtc.mediaState}
+          onRequestCamera={handleToggleCamera}
           onToggleMic={handleToggleMic}
           onToggleCamera={handleToggleCamera}
           onClose={() => {
-            setIsCamActive(false);
-            if (webrtc.cameraEnabled && webrtc.toggleCamera) {
-              webrtc.toggleCamera();
-            }
+            setIsCameraOverlayVisible(false);
+            if (webrtc.cameraEnabled) webrtc.toggleCamera?.();
           }}
         />
       )}

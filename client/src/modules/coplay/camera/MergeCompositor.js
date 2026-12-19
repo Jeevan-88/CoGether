@@ -142,7 +142,9 @@ export class MergeCompositor {
       this.participants.set(id, p);
     } else {
       p.video = video;
-      p.maskCanvas = maskCanvas;
+      // Omitted maskCanvas = keep the last good mask (raw-tile
+      // registration / a dropped segmentation frame must not blank us).
+      if (maskCanvas !== undefined) p.maskCanvas = maskCanvas;
       p.name = name;
       p.isLocal = isLocal;
       p.bounds = bounds || p.bounds;
@@ -304,8 +306,9 @@ export class MergeCompositor {
       const v = p.video;
       const mask = p.maskCanvas;
 
-      // PiP tier needs no segmentation mask; every other tier does.
-      if (!v || v.readyState < 2 || (!mask && quality.renderer !== 'pip')) return;
+      // No mask (segmentation loading/failed/opted out) must never hide
+      // the person: fall through to the raw mirrored tile below.
+      if (!v || v.readyState < 2) return;
 
       const vidW = v.videoWidth || 640;
       const vidH = v.videoHeight || 480;
@@ -428,9 +431,10 @@ export class MergeCompositor {
         ctx.shadowBlur = 8;
       }
 
-      if (quality.renderer === 'pip') {
+      if (quality.renderer === 'pip' || !cutoutReady) {
         // Graceful degradation: plain mirrored video tile in the canonical
-        // seat (same placement rect), no segmentation composite.
+        // seat (same placement rect), no segmentation composite. Also the
+        // per-participant fallback while segmentation loads or if it fails.
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(drawX, drawY, targetRenderWidth, targetRenderHeight, 16);

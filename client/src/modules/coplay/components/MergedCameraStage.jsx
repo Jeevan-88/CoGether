@@ -16,7 +16,10 @@ export default function MergedCameraStage({
   cameraEnabled = true,
   onToggleMergeOptOut,
   optedOutPeers = {},
-  onFallbackToNormal
+  onFallbackToNormal,
+  mediaError = null,
+  mediaState = 'idle',
+  onRequestCamera
 }) {
   const [selectedBgId, setSelectedBgId] = useState('cogether-stage');
   const [customBgUrl, setCustomBgUrl] = useState(null);
@@ -164,6 +167,33 @@ export default function MergedCameraStage({
     return maskProcessorsRef.current.get(id);
   };
 
+  // 6b. Register raw participants IMMEDIATELY (no mask yet): the
+  // compositor draws a plain mirrored tile until segmentation delivers
+  // a mask, and keeps that tile if segmentation fails. Video display
+  // must never wait on MediaPipe.
+  useEffect(() => {
+    const compositor = compositorRef.current;
+    if (!compositor) return;
+    if (localStream && cameraEnabled && !optedOutPeers['local']) {
+      compositor.updateParticipant('local', {
+        video: localVideoRef.current, isLocal: true,
+        name: currentUsername, seatKey: currentUsername, cameraEnabled: true,
+      });
+    } else {
+      compositor.removeParticipant('local');
+    }
+    Object.entries(remoteStreams).forEach(([id, peer]) => {
+      if (peer.stream && peer.cameraEnabled !== false && !optedOutPeers[id] && remoteVideoRefs.current[id]) {
+        compositor.updateParticipant(id, {
+          video: remoteVideoRefs.current[id], isLocal: false,
+          name: peer.username || 'Friend', seatKey: peer.username || id, cameraEnabled: true,
+        });
+      } else {
+        compositor.removeParticipant(id);
+      }
+    });
+  }, [localStream, remoteStreams, cameraEnabled, optedOutPeers, currentUsername]);
+
   // 7. Segmentation Processing Loop (~18 FPS inference loop)
   useEffect(() => {
     if (status !== 'ready') return;
@@ -187,8 +217,12 @@ export default function MergedCameraStage({
           try {
             const rawResult = await segmenter.segment(localVid);
             if (rawResult && rawResult.maskCanvas) {
+              // No person detected (dark room, fake/test camera, covered
+              // lens): an empty mask would make the cutout invisible, so
+              // clear it and let the compositor show the raw tile.
+              const detected = rawResult.bounds?.detected !== false;
               const processor = getMaskProcessor('local');
-              const smoothedMask = processor.process(rawResult.maskCanvas);
+              const smoothedMask = detected ? processor.process(rawResult.maskCanvas) : null;
 
               compositor.updateParticipant('local', {
                 video: localVid,
@@ -218,8 +252,9 @@ export default function MergedCameraStage({
             try {
               const rawResult = await segmenter.segment(remoteVid);
               if (rawResult && rawResult.maskCanvas) {
+                const detected = rawResult.bounds?.detected !== false;
                 const processor = getMaskProcessor(id);
-                const smoothedMask = processor.process(rawResult.maskCanvas);
+                const smoothedMask = detected ? processor.process(rawResult.maskCanvas) : null;
 
                 compositor.updateParticipant(id, {
                   video: remoteVid,
@@ -352,38 +387,52 @@ export default function MergedCameraStage({
         className="merged-composite-canvas"
       />
 
-      {/* Loading Overlay */}
-      {status === 'loading' && (
-        <div className="merged-stage-loading-overlay">
+      {/* Segmentation status: small non-blocking badge. Raw video tiles
+          are already visible underneath while the model loads, and stay
+          visible if it fails. */}
+      {status === 'loading' && (localStream || Object.keys(remoteStreams).length > 0) && (
+        <div className="merged-stage-status-badge" role="status">
           <div className="merge-spinner" />
-          <span className="merge-loading-text">PREPARING MERGE STAGE...</span>
-          <span className="merge-loading-subtext">Loading local AI human segmentation</span>
+          <span>Preparing merge effect…</span>
         </div>
       )}
-
-      {/* Error Fallback Banner */}
       {status === 'error' && (
-        <div className="merged-stage-error-overlay">
-          <AlertTriangle size={24} className="error-icon" />
-          <p className="error-text">{errorMessage}</p>
-          <button
-            type="button"
-            className="btn-merge-fallback"
-            onClick={onFallbackToNormal}
-          >
-            USE NORMAL CAMERAS
-          </button>
+        <div className="merged-stage-status-badge is-error" role="status">
+          <AlertTriangle size={13} />
+          <span>{errorMessage || 'Merge effect unavailable — showing normal camera.'}</span>
+          {onFallbackToNormal && (
+            <button type="button" className="btn-merge-fallback" onClick={onFallbackToNormal}>
+              USE NORMAL CAMERAS
+            </button>
+          )}
         </div>
       )}
 
-      {/* Fallback avatar preview when camera is pending or off */}
-      {(!localStream || !cameraEnabled) && status === 'ready' && (
+      {/* Camera off / not started yet: clear turn-on affordance +
+          permission error surfacing (solo preview included). */}
+      {(!localStream || !cameraEnabled) && Object.keys(remoteStreams).length === 0 && (
         <div className="merged-stage-placeholder-overlay">
           <div className="merged-user-avatar-disc">
             {(currentUsername || 'G')[0].toUpperCase()}
           </div>
           <span className="merged-placeholder-title">{currentUsername}</span>
-          <span className="merged-placeholder-hint">Shared Virtual Room Preview</span>
+          {mediaError ? (
+            <span className="merged-placeholder-hint merged-media-error" role="alert">{mediaError}</span>
+          ) : (
+            <span className="merged-placeholder-hint">
+              {mediaState === 'starting' ? 'Starting camera…' : 'Camera is off'}
+            </span>
+          )}
+          {onRequestCamera && (
+            <button
+              type="button"
+              className="btn-turn-on-camera"
+              onClick={onRequestCamera}
+              disabled={mediaState === 'starting'}
+            >
+              {mediaState === 'starting' ? 'Starting…' : mediaError ? 'Try camera again' : 'Turn on camera'}
+            </button>
+          )}
         </div>
       )}
 

@@ -26,7 +26,9 @@
     "test:e2e:smoke": "playwright test e2e/smoke.spec.js",
     "test:token-store": "node test/e2e/token_store.test.js",
     "test:overlay-quality": "node test/together_overlay_quality.test.js",
-    "test:keypass": "node test/keypass_billing.test.js"
+    "test:keypass": "node test/keypass_billing.test.js",
+    "test:camera": "node test/camera_pipeline.test.js",
+    "test:e2e:camera": "playwright test e2e/camera-fake-media.spec.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",

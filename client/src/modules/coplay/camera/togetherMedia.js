@@ -149,3 +149,82 @@ export function createSpatialAudio(stream, seat, AudioContextClass) {
     return null;
   }
 }
+
+/**
+ * Human, actionable message for a getUserMedia failure. Pure.
+ * The UI must surface this — a silent black tile reads as "camera broken".
+ */
+export function describeMediaError(err, { video = true, audio = true } = {}) {
+  const name = err?.name || '';
+  const what = video && audio ? 'Camera and microphone' : video ? 'Camera' : 'Microphone';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return `${what} permission was blocked. Allow camera/microphone access for this site in your browser settings, then tap Turn on camera again.`;
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return `No ${video ? 'camera' : 'microphone'} was found on this device.`;
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return `${what} ${video && audio ? 'are' : 'is'} busy in another app or tab. Close it there, then try again.`;
+  }
+  if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+    return `This device's ${video ? 'camera' : 'microphone'} does not support the requested settings.`;
+  }
+  if (name === 'AbortError') return `${what} start was interrupted. Please try again.`;
+  return `${what} could not start${err?.message ? `: ${err.message}` : ''}. Please try again.`;
+}
+
+/**
+ * Acquire local media with graceful degradation. Injectable getUserMedia
+ * for tests. Fallback chain when both kinds requested:
+ *   video+audio -> video-only -> audio-only
+ * so a denied/busy mic never blocks the camera (and vice versa).
+ * Overconstrained video retries once with plain { video: true }.
+ * Returns { stream, video, audio, error } — stream null only if all fail;
+ * error is a describeMediaError string for the FIRST (most relevant) failure.
+ */
+export async function acquireMedia(getUserMedia, { video = true, audio = true } = {}) {
+  if (typeof getUserMedia !== 'function') {
+    return {
+      stream: null, video: false, audio: false,
+      error: 'Camera is not available in this browser or page context. Open CoGether over HTTPS in a modern browser.',
+    };
+  }
+  const attempts = [];
+  if (video && audio) attempts.push({ video: true, audio: true }, { video: true, audio: false }, { video: false, audio: true });
+  else if (video) attempts.push({ video: true, audio: false });
+  else if (audio) attempts.push({ video: false, audio: true });
+
+  let firstError = null;
+  for (const want of attempts) {
+    try {
+      const stream = await getUserMedia(mediaConstraints(want));
+      return {
+        stream,
+        video: stream.getVideoTracks().length > 0,
+        audio: stream.getAudioTracks().length > 0,
+        error: null,
+      };
+    } catch (err) {
+      if (!firstError) firstError = { err, want };
+      if (want.video && (err?.name === 'OverconstrainedError' || err?.name === 'ConstraintNotSatisfiedError')) {
+        try {
+          const stream = await getUserMedia({ video: true, audio: want.audio });
+          return {
+            stream,
+            video: stream.getVideoTracks().length > 0,
+            audio: stream.getAudioTracks().length > 0,
+            error: null,
+          };
+        } catch (retryErr) {
+          if (!firstError) firstError = { err: retryErr, want };
+        }
+      }
+      // Permission denial will repeat for every attempt; still try the
+      // single-kind fallbacks (user may allow camera but not mic).
+    }
+  }
+  return {
+    stream: null, video: false, audio: false,
+    error: describeMediaError(firstError?.err, firstError?.want || { video, audio }),
+  };
+}

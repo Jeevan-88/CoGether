@@ -351,3 +351,21 @@
   padding: 2px 8px;
   border-radius: 9999px;
 }
+
+/* Non-blocking segmentation status + camera turn-on (P0 camera fix) */
+.merged-stage-status-badge {
+  position: absolute; left: 10px; bottom: 10px; z-index: 6;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(14, 14, 19, 0.85); color: #fff;
+  border: 1px solid rgba(255, 229, 0, 0.35); border-radius: 999px;
+  padding: 6px 12px; font-size: 12px; max-width: calc(100% - 20px);
+}
+.merged-stage-status-badge .merge-spinner { width: 14px; height: 14px; flex-shrink: 0; }
+.merged-stage-status-badge.is-error { border-color: rgba(248, 113, 113, 0.55); }
+.merged-media-error { color: #fca5a5; max-width: 420px; text-align: center; line-height: 1.45; }
+.btn-turn-on-camera {
+  margin-top: 10px; background: #ffe500; color: #14141e; border: none;
+  border-radius: 999px; padding: 9px 20px; font-weight: 700; font-size: 13px;
+  cursor: pointer;
+}
+.btn-turn-on-camera:disabled { opacity: 0.6; cursor: wait; }

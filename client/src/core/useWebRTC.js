@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { getAccessToken, getLegacyGuestToken, setLegacyGuestToken, clearLegacyGuestToken } from './tokenStore.js';
-import { mediaConstraints, applyBitrateCap, createSpatialAudio } from '../modules/coplay/camera/togetherMedia.js';
+import { acquireMedia, applyBitrateCap, createSpatialAudio } from '../modules/coplay/camera/togetherMedia.js';
 import { assignSeats } from '../modules/coplay/camera/togetherLayout.js';
 
 const DEFAULT_ICE_SERVERS = {
@@ -28,6 +28,8 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
   const [connected, setConnected] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
   const [mediaError, setMediaError] = useState(null);
+  // 'idle' (not requested yet, e.g. solo) | 'starting' | 'live' | 'error'
+  const [mediaState, setMediaState] = useState(autoStart ? 'starting' : 'idle');
   const [peerReady, setPeerReady] = useState(false);
   const [challengeCountdown, setChallengeCountdown] = useState(null);
   const [peerScore, setPeerScore] = useState(null);
@@ -174,21 +176,20 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
       // 2. Initialize Local Camera / Microphone
       let stream = null;
       if (autoStart) {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(mediaConstraints());
-        } catch (err) {
-          console.warn('Could not get video+audio, trying audio only...', err);
-          sendTelemetry('camera_permission_denied', { error: err.message });
-          try {
-            stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ video: false }));
-            setCameraEnabled(false);
-          } catch (audioErr) {
-            console.warn('Could not get any media stream', audioErr);
-            sendTelemetry('mic_permission_denied', { error: audioErr.message });
-            setMediaError('Camera and microphone access denied or unavailable. Avatar fallback mode active.');
-            setCameraEnabled(false);
-            setMicEnabled(false);
-          }
+        const got = await acquireMedia(
+          navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices),
+          { video: true, audio: true }
+        );
+        stream = got.stream;
+        setCameraEnabled(got.video);
+        setMicEnabled(got.audio);
+        if (stream) {
+          setMediaState('live');
+          setMediaError(null);
+        } else {
+          setMediaState('error');
+          setMediaError(got.error);
+          sendTelemetry('camera_permission_denied', { error: got.error });
         }
       }
 
@@ -466,80 +467,88 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     };
   }, [roomId, username, signalingUrl, autoStart, createPeerConnection, sendTelemetry]);
 
+  // Acquire (or top up) local media on explicit user action — this is
+  // what makes the camera work in solo mode, where autoStart is off.
+  // Returns true when a stream with the requested kind is live.
+  const startMedia = useCallback(async ({ video = true, audio = true } = {}) => {
+    const existing = localStreamRef.current;
+    const haveVideo = existing?.getVideoTracks().length > 0;
+    const haveAudio = existing?.getAudioTracks().length > 0;
+    if (existing && (!video || haveVideo) && (!audio || haveAudio)) {
+      if (video) { existing.getVideoTracks().forEach((t) => { t.enabled = true; }); setCameraEnabled(true); }
+      if (audio) { existing.getAudioTracks().forEach((t) => { t.enabled = true; }); setMicEnabled(true); }
+      setMediaState('live');
+      return true;
+    }
+    setMediaState('starting');
+    const got = await acquireMedia(
+      navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices),
+      { video: video && !haveVideo, audio: audio && !haveAudio }
+    );
+    if (!got.stream) {
+      setMediaState('error');
+      setMediaError(got.error);
+      sendTelemetry('camera_permission_denied', { error: got.error });
+      return false;
+    }
+    // Merge into one stream so preview + peers see a single localStream.
+    const merged = existing || new MediaStream();
+    got.stream.getTracks().forEach((t) => merged.addTrack(t));
+    localStreamRef.current = merged;
+    setLocalStream(merged);
+    if (got.video) setCameraEnabled(true);
+    if (got.audio) setMicEnabled(true);
+    setMediaState('live');
+    setMediaError(null);
+
+    // Attach new tracks to existing peers + renegotiate once per peer.
+    for (const [remoteId, pc] of Object.entries(peersRef.current)) {
+      let added = false;
+      got.stream.getTracks().forEach((track) => {
+        const sender = pc.addTrack(track, merged);
+        applyBitrateCap(sender, track.kind);
+        sendersRef.current[remoteId] = sendersRef.current[remoteId] || {};
+        if (track.kind === 'video') sendersRef.current[remoteId].videoSender = sender;
+        if (track.kind === 'audio') sendersRef.current[remoteId].audioSender = sender;
+        added = true;
+      });
+      if (added) {
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socketRef.current?.emit('offer', { to: remoteId, offer });
+        } catch (e) { console.warn('Renegotiation after media start failed:', e); }
+      }
+    }
+    socketRef.current?.emit('toggle-media', {
+      micEnabled: merged.getAudioTracks().some((t) => t.enabled),
+      cameraEnabled: merged.getVideoTracks().some((t) => t.enabled),
+    });
+    return true;
+  }, [sendTelemetry]);
+
   // Toggle Microphone
   const toggleMic = async () => {
     if (!localStreamRef.current || localStreamRef.current.getAudioTracks().length === 0) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ video: cameraEnabled }));
-        localStreamRef.current = stream;
-        setLocalStream(stream);
-        setMicEnabled(true);
-
-        // Add tracks and renegotiate
-        const audioTrack = stream.getAudioTracks()[0];
-        if (audioTrack) {
-          for (const [remoteId, pc] of Object.entries(peersRef.current)) {
-            const sender = pc.addTrack(audioTrack, stream);
-            applyBitrateCap(sender, 'audio');
-            sendersRef.current[remoteId] = sendersRef.current[remoteId] || {};
-            sendersRef.current[remoteId].audioSender = sender;
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socketRef.current?.emit('offer', { to: remoteId, offer });
-          }
-        }
-        socketRef.current?.emit('toggle-media', { micEnabled: true, cameraEnabled });
-        return;
-      } catch (err) {
-        console.warn('Could not activate microphone on demand:', err);
-        return;
-      }
+      return startMedia({ video: cameraEnabled, audio: true });
     }
-
     const nextMic = !micEnabled;
-    localStreamRef.current.getAudioTracks().forEach((track) => {
-      track.enabled = nextMic;
-    });
+    localStreamRef.current.getAudioTracks().forEach((track) => { track.enabled = nextMic; });
     setMicEnabled(nextMic);
     socketRef.current?.emit('toggle-media', { micEnabled: nextMic, cameraEnabled });
+    return true;
   };
 
   // Toggle Camera
   const toggleCamera = async () => {
     if (!localStreamRef.current || localStreamRef.current.getVideoTracks().length === 0) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia(mediaConstraints({ audio: micEnabled }));
-        localStreamRef.current = stream;
-        setLocalStream(stream);
-        setCameraEnabled(true);
-
-        // Add tracks and renegotiate
-        const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-          for (const [remoteId, pc] of Object.entries(peersRef.current)) {
-            const sender = pc.addTrack(videoTrack, stream);
-            applyBitrateCap(sender, 'video');
-            sendersRef.current[remoteId] = sendersRef.current[remoteId] || {};
-            sendersRef.current[remoteId].videoSender = sender;
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socketRef.current?.emit('offer', { to: remoteId, offer });
-          }
-        }
-        socketRef.current?.emit('toggle-media', { micEnabled, cameraEnabled: true });
-        return;
-      } catch (err) {
-        console.warn('Could not activate camera on demand:', err);
-        return;
-      }
+      return startMedia({ video: true, audio: micEnabled });
     }
-
     const nextCam = !cameraEnabled;
-    localStreamRef.current.getVideoTracks().forEach((track) => {
-      track.enabled = nextCam;
-    });
+    localStreamRef.current.getVideoTracks().forEach((track) => { track.enabled = nextCam; });
     setCameraEnabled(nextCam);
     socketRef.current?.emit('toggle-media', { micEnabled, cameraEnabled: nextCam });
+    return true;
   };
 
   // Toggle Screen Sharing
@@ -658,6 +667,8 @@ export function useWebRTC(roomId, username, signalingUrl, options = { autoStartM
     peerConnectionStates,
     chatMessages,
     mediaError,
+    mediaState,
+    startMedia,
     peerReady,
     challengeCountdown,
     peerScore,
