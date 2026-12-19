@@ -24,7 +24,9 @@
     "verify:staging-config": "node scripts/verify-staging-config.js",
     "test:staging-config": "node test/staging_config_verification.test.js",
     "test:e2e:smoke": "playwright test e2e/smoke.spec.js",
-    "test:token-store": "node test/e2e/token_store.test.js"
+    "test:token-store": "node test/e2e/token_store.test.js",
+    "test:overlay-quality": "node test/together_overlay_quality.test.js",
+    "test:keypass": "node test/keypass_billing.test.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",

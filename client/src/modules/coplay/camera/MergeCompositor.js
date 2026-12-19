@@ -12,6 +12,8 @@
  */
 
 import { assignSeats, orientationFor, computePlacement } from './togetherLayout.js';
+import { selectTier, resolveRenderer, nextTierOnFrameStats, collectHints, isGpuTier } from './overlayQuality.js';
+import { GlFeatherCompositor } from './glFeatherCompositor.js';
 
 export class MergeCompositor {
   constructor(canvas, options = {}) {
@@ -35,6 +37,61 @@ export class MergeCompositor {
 
     // Default target baseline (approx. 78% down the scene height)
     this.baselineYRatio = 0.82;
+
+    // Performance tier (overlayQuality.js): gpu-high/gpu-low use the
+    // WebGL2 feathered cutout, canvas2d the Wave 1 destination-in path,
+    // pip plain mirrored tiles. Layout/mirror rules are tier-invariant.
+    // options.qualityTier forces a tier (tests/debug); options.onTierChange
+    // is notified on watchdog downgrades and GL failure fallback.
+    this.onTierChange = options.onTierChange || null;
+    this.glFeather = null;
+    this.glFailed = false;
+    this._frameEmaMs = 0;
+    this._frameSamples = 0;
+
+    if (options.qualityTier) {
+      this.tier = options.qualityTier;
+    } else {
+      // Probe WebGL2 cheaply; the real compositor is created lazily and
+      // any failure there still falls back to canvas2d.
+      let webgl2 = false;
+      try {
+        webgl2 = Boolean(document.createElement('canvas').getContext('webgl2'));
+      } catch { webgl2 = false; }
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      this.tier = selectTier(collectHints(nav, {
+        webgl2,
+        stagePixels: (canvas.width || 1280) * (canvas.height || 720),
+      }));
+    }
+    if (isGpuTier(this.tier)) this._ensureGl();
+  }
+
+  _ensureGl() {
+    if (this.glFeather || this.glFailed) return;
+    this.glFeather = new GlFeatherCompositor({
+      onFailure: () => {
+        this.glFailed = true;
+        this._setTier(resolveRenderer(this.tier, { glFailed: true }).tier);
+      },
+    });
+    if (!this.glFeather.available) {
+      this.glFailed = true;
+      this.tier = resolveRenderer(this.tier, { glFailed: true }).tier;
+    }
+  }
+
+  _setTier(tier) {
+    if (tier === this.tier) return;
+    this.tier = tier;
+    this._frameSamples = 0;
+    this._frameEmaMs = 0;
+    if (this.onTierChange) this.onTierChange(tier);
+  }
+
+  /** Current effective renderer descriptor (tier, feather params, …). */
+  getQuality() {
+    return resolveRenderer(this.tier, { glFailed: this.glFailed });
   }
 
   /**
@@ -103,6 +160,7 @@ export class MergeCompositor {
     if (!p) return;
 
     if (immediate) {
+      if (this.glFeather) this.glFeather.removeParticipant(id);
       this.participants.delete(id);
     } else {
       p.targetOpacity = 0.0;
@@ -132,9 +190,28 @@ export class MergeCompositor {
    * Main render method called per animation frame
    */
   render() {
+    // Frame-time watchdog: sustained slow composite execution steps the
+    // tier down (gpu-high → gpu-low → canvas2d → pip), never up.
+    const start = typeof performance !== 'undefined' ? performance.now() : 0;
+    try {
+      this._renderScene();
+    } finally {
+      if (start) {
+        const dt = performance.now() - start;
+        if (dt < 250) { // ignore tab-switch / stall outliers
+          this._frameEmaMs = this._frameSamples === 0 ? dt : this._frameEmaMs * 0.95 + dt * 0.05;
+          this._frameSamples++;
+          this._setTier(nextTierOnFrameStats(this.tier, this._frameEmaMs, this._frameSamples));
+        }
+      }
+    }
+  }
+
+  _renderScene() {
     const w = this.canvas.width;
     const h = this.canvas.height;
     const ctx = this.ctx;
+    const quality = this.getQuality();
 
     // 1. Draw Shared Background (Cover aspect ratio)
     if (this.bgImage.complete && this.bgImage.naturalWidth > 0) {
@@ -204,7 +281,7 @@ export class MergeCompositor {
     });
 
     // 4. Render Contact Shadows beneath each participant
-    if (this.options.enableShadows) {
+    if (this.options.enableShadows && quality.shadows) {
       activeList.forEach((p) => {
         const cx = p.currentDest ? p.currentDest.x + p.currentDest.width / 2 : p.currentX * w;
         const shadowY = h * 0.88;
@@ -227,7 +304,8 @@ export class MergeCompositor {
       const v = p.video;
       const mask = p.maskCanvas;
 
-      if (!v || v.readyState < 2 || !mask) return;
+      // PiP tier needs no segmentation mask; every other tier does.
+      if (!v || v.readyState < 2 || (!mask && quality.renderer !== 'pip')) return;
 
       const vidW = v.videoWidth || 640;
       const vidH = v.videoHeight || 480;
@@ -238,31 +316,53 @@ export class MergeCompositor {
         p.cutoutCanvas.height = vidH;
       }
 
-      const cCtx = p.cutoutCtx;
-      cCtx.clearRect(0, 0, vidW, vidH);
-
       // Mirror BOTH feeds (not just local): with canonical seats this is
       // what makes leaning/kissing toward the partner land on both screens.
       const mirrorX = orientationFor(p.seat).mirrorX;
 
-      // Step A: Draw video frame into cutout buffer (mirrored)
-      cCtx.save();
-      if (mirrorX) {
-        cCtx.translate(vidW, 0);
-        cCtx.scale(-1, 1);
+      // Steps A+B: build the cutout buffer.
+      // gpu tiers: WebGL2 feathered mask + temporal smoothing.
+      // canvas2d (or any GL failure): Wave 1 destination-in clip.
+      // pip: no cutout; the mirrored video tile is drawn directly below.
+      let cutoutReady = false;
+      if (quality.renderer === 'webgl2' && mask) {
+        this._ensureGl();
+        cutoutReady = Boolean(this.glFeather && this.glFeather.renderCutout(p.id, v, mask, p.cutoutCanvas, {
+          mirrorX,
+          featherPx: quality.featherPx,
+          temporalAlpha: quality.temporalAlpha,
+          thresholdLow: quality.thresholdLow,
+          thresholdHigh: quality.thresholdHigh,
+        }));
+        if (!cutoutReady && this.glFailed) {
+          // Context lost / GL error mid-session: permanent canvas2d.
+          this._setTier(resolveRenderer(this.tier, { glFailed: true }).tier);
+        }
       }
-      cCtx.drawImage(v, 0, 0, vidW, vidH);
-      cCtx.restore();
+      if (!cutoutReady && quality.renderer !== 'pip' && mask) {
+        const cCtx = p.cutoutCtx;
+        cCtx.clearRect(0, 0, vidW, vidH);
 
-      // Step B: Clip with refined alpha mask (same mirroring)
-      cCtx.save();
-      cCtx.globalCompositeOperation = 'destination-in';
-      if (mirrorX) {
-        cCtx.translate(vidW, 0);
-        cCtx.scale(-1, 1);
+        // Step A: Draw video frame into cutout buffer (mirrored)
+        cCtx.save();
+        if (mirrorX) {
+          cCtx.translate(vidW, 0);
+          cCtx.scale(-1, 1);
+        }
+        cCtx.drawImage(v, 0, 0, vidW, vidH);
+        cCtx.restore();
+
+        // Step B: Clip with refined alpha mask (same mirroring)
+        cCtx.save();
+        cCtx.globalCompositeOperation = 'destination-in';
+        if (mirrorX) {
+          cCtx.translate(vidW, 0);
+          cCtx.scale(-1, 1);
+        }
+        cCtx.drawImage(mask, 0, 0, vidW, vidH);
+        cCtx.restore();
+        cutoutReady = true;
       }
-      cCtx.drawImage(mask, 0, 0, vidW, vidH);
-      cCtx.restore();
 
       // Step C: Place the cutout.
       // Preferred: bounds-based crop + person-height normalisation +
@@ -271,7 +371,7 @@ export class MergeCompositor {
       // match the mirrored cutout buffer above.
       let placement = null;
       const b = p.bounds;
-      if (b && b.detected && mask.width > 0 && mask.height > 0) {
+      if (b && b.detected && mask && mask.width > 0 && mask.height > 0) {
         const sx = vidW / mask.width;
         const sy = vidH / mask.height;
         const bw = (b.maxX - b.minX) * sx;
@@ -323,12 +423,27 @@ export class MergeCompositor {
       ctx.globalAlpha = Math.min(1.0, Math.max(0.0, p.opacity));
 
       // Optional subtle rim glow / separation from dark background
-      if (this.options.enableRimGlow) {
+      if (this.options.enableRimGlow && quality.rimGlow) {
         ctx.shadowColor = 'rgba(255, 229, 0, 0.25)';
         ctx.shadowBlur = 8;
       }
 
-      if (placement) {
+      if (quality.renderer === 'pip') {
+        // Graceful degradation: plain mirrored video tile in the canonical
+        // seat (same placement rect), no segmentation composite.
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(drawX, drawY, targetRenderWidth, targetRenderHeight, 16);
+        ctx.clip();
+        if (mirrorX) {
+          ctx.translate(drawX + targetRenderWidth, drawY);
+          ctx.scale(-1, 1);
+          ctx.drawImage(v, 0, 0, targetRenderWidth, targetRenderHeight);
+        } else {
+          ctx.drawImage(v, drawX, drawY, targetRenderWidth, targetRenderHeight);
+        }
+        ctx.restore();
+      } else if (placement) {
         const c = placement.crop;
         ctx.drawImage(p.cutoutCanvas, c.x, c.y, c.width, c.height, drawX, drawY, targetRenderWidth, targetRenderHeight);
       } else {
@@ -372,6 +487,7 @@ export class MergeCompositor {
    * Release all canvases, textures, and references
    */
   dispose() {
+    if (this.glFeather) this.glFeather.dispose();
     this.participants.clear();
     this.currentBgUrl = null;
   }

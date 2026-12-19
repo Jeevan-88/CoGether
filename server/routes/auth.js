@@ -28,6 +28,7 @@ const {
 } = require('../../services/identity/transactionalEmail');
 
 const { isCookieCsrfSafe } = require('./csrfGuard');
+const { isKeypassEntitlement } = require('./billingCore');
 
 const router = express.Router();
 
@@ -224,7 +225,7 @@ async function ensureAndLoadFullContext(userRow, preferredName = null) {
     if (entRes.rows.length > 0) {
       const e = entRes.rows[0];
       const activeNotExpired = !e.expires_at || new Date(e.expires_at) > new Date();
-      const isPro = (e.tier === 'KEYPASS_PRO' || e.plan_code === 'keypass_monthly') && e.status === 'active' && activeNotExpired;
+      const isPro = isKeypassEntitlement(e) && activeNotExpired;
       entitlement = {
         tier: e.tier || 'FREE',
         planCode: e.plan_code || 'free',

@@ -126,7 +126,16 @@ function getRefreshCookieOptions() {
   };
 }
 
-app.use(express.json({ limit: '10mb' }));
+// Capture raw body bytes only for the Razorpay webhook: its HMAC
+// signature is computed over the exact bytes Razorpay sent.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.split('?')[0] === '/api/v1/billing/keypass/webhook') {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use('/uploads', express.static(path.join(__dirname, '../client/public/uploads')));
 
 // Lightweight cookie parsing middleware
