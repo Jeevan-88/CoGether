@@ -119,8 +119,7 @@ export default function ProductDetailModal({
               <span className="info-brand-tag">{brand}</span>
               <div className="info-rating-row">
                 <Star size={13} fill="#FFE500" color="#FFE500" />
-                <span className="rating-val">{rating.toFixed(1)}</span>
-                <span className="reviews-val">({reviewCount} verified reviews)</span>
+                <span className="reviews-val">No ratings shown — check the retailer listing</span>
               </div>
             </div>
 
@@ -180,7 +179,7 @@ export default function ProductDetailModal({
                         <span className="retailer-name-label">{offer.retailerName}</span>
                         <div className="offer-badges-cluster">
                           {isLowest && (
-                            <span className="badge-lowest-price">LOWEST PRICE FOUND</span>
+                            <span className="badge-lowest-price">MERCHANT OFFER</span>
                           )}
                           {isFastest && offers.length > 1 && (
                             <span className="badge-fastest-delivery">FASTEST DELIVERY</span>

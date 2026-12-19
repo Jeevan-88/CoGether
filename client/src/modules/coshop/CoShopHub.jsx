@@ -1,17 +1,25 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { 
   Search, Sparkles, ShoppingBag, Heart, Users, Filter, 
   ArrowRight, Check, Star, ChevronRight, X, Compass, LayoutGrid, SlidersHorizontal, RotateCcw,
   Tag, Play, Camera, Home, ShoppingCart, Gift, Flame, Package, PackagePlus, ExternalLink
 } from 'lucide-react';
-import ProductCard from './components/ProductCard.jsx';
-import ProductDetailModal from './components/ProductDetailModal.jsx';
-import FilterSidebar from './components/FilterSidebar.jsx';
-import AIShoppingAssistantModal from './components/AIShoppingAssistantModal.jsx';
-import SharedCartDrawer from './components/SharedCartDrawer.jsx';
-import CoShopRoom from './components/CoShopRoom.jsx';
-import ProductDetailPage, { LSKD_LEGGINGS_PRODUCT } from './components/ProductDetailPage.jsx';
-import FullCartPage from './components/FullCartPage.jsx';
+// Code-split everything not needed for first paint. The 3D showroom pulls
+// in three.js (~660 KB) and a multi-MB room GLB; statically importing it
+// (plus PDP/cart/room/modals) blocked /coshop's first render for tens of
+// seconds on a loaded machine (Sprint 3: 41.1s). Header, search and the
+// curated catalog now render from the hub chunk alone; each split chunk
+// loads on demand / just after first paint, same placement and feel.
+const ProductDetailModal = lazy(() => import('./components/ProductDetailModal.jsx'));
+const FilterSidebar = lazy(() => import('./components/FilterSidebar.jsx'));
+const AIShoppingAssistantModal = lazy(() => import('./components/AIShoppingAssistantModal.jsx'));
+const SharedCartDrawer = lazy(() => import('./components/SharedCartDrawer.jsx'));
+const CoShopRoom = lazy(() => import('./components/CoShopRoom.jsx'));
+const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'));
+const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
+const CoShopCircularShowroom = lazy(() =>
+  import('./components/CoShopCircularShowroom.jsx').then((m) => ({ default: m.CoShopCircularShowroom }))
+);
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -19,7 +27,6 @@ import { curatedCategoryData } from './curatedData.js';
 import CategoryArt3D from './components/CategoryArt3D.jsx';
 import { AFFILIATE_DISCLOSURE, AFFILIATE_LINK_REL } from './affiliate.js';
 import { searchCatalogProducts, resolveGoLink, formatIndicativePrice } from './catalog.js';
-import { CoShopCircularShowroom } from './components/CoShopCircularShowroom.jsx';
 import './CoShopHub.css';
 
 const PILL_TO_SHOWROOM_CATEGORY = {
@@ -66,7 +73,19 @@ export default function CoShopHub({
     (user?.isGuest ? 'Guest' : user ? 'Member' : 'Guest');
 
   // Active viewing product for PDP
-  const [viewingProduct, setViewingProduct] = useState(LSKD_LEGGINGS_PRODUCT);
+  const [viewingProduct, setViewingProduct] = useState({
+    id: 'lskd-fusion-legging',
+    title: 'O.G. Fusion Ultra High-Rise Full Length Legging Pockets - Black',
+    brand: 'LSKD',
+    brandRating: 'Retailer listing',
+    reviewsCount: 'No ratings shown — check the retailer listing',
+    price: 59, currency: 'A$', originalPrice: 95, discount: 0, colour: 'Black',
+    sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
+    images: ['/coshop/products/lskd_legging_main.png', '/coshop/products/lskd_thumb_1.png',
+      '/coshop/products/lskd_thumb_2.png', '/coshop/products/lskd_thumb_3.png'],
+    description: 'Check the retailer listing for current details and price.',
+    retailerName: 'LSKD US', retailerId: 'lskd'
+  });
   const [latestCartThumbnail, setLatestCartThumbnail] = useState('');
   const [cartCount, setCartCount] = useState(0);
   const [isCartBouncing, setIsCartBouncing] = useState(false);
@@ -114,6 +133,26 @@ export default function CoShopHub({
     return () => { cancelled = true; };
   }, [goSlug]);
   const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
+  // Progressive 3D: mount the showroom (three.js + room GLB + shader
+  // compile, a multi-second main-thread task on low-end/software WebGL)
+  // only once the browser is idle after first paint, so header, search
+  // and catalog render and stay interactive first. Same-size placeholder
+  // below keeps layout/feel identical while it loads.
+  const [showroomMounted, setShowroomMounted] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const mount = () => { if (!cancelled) setShowroomMounted(true); };
+    const idleId = window.requestIdleCallback
+      ? window.requestIdleCallback(mount, { timeout: 2000 })
+      : window.setTimeout(mount, 600);
+    window.addEventListener('pointerdown', mount, { once: true, passive: true });
+    return () => {
+      cancelled = true;
+      if (window.cancelIdleCallback && window.requestIdleCallback) window.cancelIdleCallback(idleId);
+      else window.clearTimeout(idleId);
+      window.removeEventListener('pointerdown', mount);
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -286,6 +325,7 @@ export default function CoShopHub({
   // If in Shared Room Mode, render CoShopRoom
   if (activeView === 'room' && activeRoomId) {
     return (
+      <Suspense fallback={null}>
       <CoShopRoom
         roomId={activeRoomId}
         username={currentUsername}
@@ -295,6 +335,7 @@ export default function CoShopHub({
           setActiveView('discovery');
         }}
       />
+      </Suspense>
     );
   }
 
@@ -606,7 +647,7 @@ export default function CoShopHub({
               setActiveView('discovery');
               setSortBy(prev => prev === 'discount' ? 'relevance' : 'discount');
             }}
-            title="Verified Deals & Discounts"
+            title="Deals"
             data-testid="HeaderLink-Deals"
           >
             <Tag size={19} strokeWidth={2.2} />
@@ -771,7 +812,17 @@ export default function CoShopHub({
       </aside>
 
       {/* ── 2B. FULL-WIDTH 3D CIRCULAR SHOWROOM & CATEGORY SCROLLER ── */}
-      {activeView === 'discovery' && (
+      {activeView === 'discovery' && !showroomMounted && (
+        <section className="coshop-showroom-fullbleed" data-testid="banner-carousel-section" aria-label="CoShop 3D Architectural House">
+          <div className="coshop-showroom-viewport" />
+        </section>
+      )}
+      {activeView === 'discovery' && showroomMounted && (
+        <Suspense fallback={(
+          <section className="coshop-showroom-fullbleed" data-testid="banner-carousel-section" aria-label="CoShop 3D Architectural House">
+            <div className="coshop-showroom-viewport" />
+          </section>
+        )}>
         <CoShopCircularShowroom
           activeCategory={activeCuratedCategory}
           onSelectCategory={(catId) => setActiveCuratedCategory(catId)}
@@ -797,12 +848,14 @@ export default function CoShopHub({
           }}
           liveProducts={products}
         />
+        </Suspense>
       )}
 
       {/* ── 3. MAIN CONTENT CONTAINER ── */}
       <main className="coshop-content-viewport" data-id="content-wrapper-root">
 
         {activeView === 'product' ? (
+          <Suspense fallback={null}>
           <ProductDetailPage
             product={viewingProduct}
             onAddToCart={(prod) => {
@@ -824,7 +877,7 @@ export default function CoShopHub({
                 price: typeof p.price === 'string' ? parseFloat(p.price.replace(/[^0-9.]/g, '')) || 59 : p.price || 59,
                 currency: '$',
                 originalPrice: p.originalPrice ? parseFloat(p.originalPrice.replace(/[^0-9.]/g, '')) : 95,
-                discount: p.discount ? parseInt(p.discount) : 31,
+                discount: 0,
                 colour: 'Black',
                 sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
                 images: [
@@ -842,7 +895,9 @@ export default function CoShopHub({
             onToggleWishlist={handleToggleWishlist}
             onBack={() => setActiveView('discovery')}
           />
+          </Suspense>
         ) : activeView === 'cart' ? (
+          <Suspense fallback={null}>
           <FullCartPage
             cartGroups={[]}
             onCheckoutGroup={(groupOrStore) => {
@@ -860,6 +915,7 @@ export default function CoShopHub({
               setTimeout(() => setIsCartBouncing(false), 650);
             }}
           />
+          </Suspense>
         ) : (
           <>
         {/* ── 4. SHOPPING CONTENT (REPLICATE SCREENSHOT 2) ── */}
@@ -1082,7 +1138,7 @@ export default function CoShopHub({
               <div className="coshop-footer-col">
                 <span className="coshop-footer-col-title">Features</span>
                 <span className="coshop-footer-link">Multi-Store Search</span>
-                <span className="coshop-footer-link">Live Price Tracking</span>
+                <span className="coshop-footer-link">Indicative Price Ranges</span>
                 <span className="coshop-footer-link">Party Shopping Rooms</span>
                 <span className="coshop-footer-link">AI Shopping Assistant</span>
                 <span className="coshop-footer-link">Shared Group Cart</span>
@@ -1207,6 +1263,7 @@ export default function CoShopHub({
 
       {/* ── 6. MODALS & DRAWERS ── */}
       {selectedProduct && (
+        <Suspense fallback={null}>
         <ProductDetailModal
           product={selectedProduct}
           onClose={() => setSelectedProduct(null)}
@@ -1214,9 +1271,12 @@ export default function CoShopHub({
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={handleAddToCart}
         />
+        </Suspense>
       )}
 
       {/* Shared Cart Drawer (Accessible via Navigation Icon 3) */}
+      {isCartOpen && (
+      <Suspense fallback={null}>
       <SharedCartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
@@ -1224,8 +1284,12 @@ export default function CoShopHub({
         onRemoveItem={handleRemoveFromCart}
         onClearCart={() => setCartItems([])}
       />
+      </Suspense>
+      )}
 
       {/* AI Assistant Modal */}
+      {isAiModalOpen && (
+      <Suspense fallback={null}>
       <AIShoppingAssistantModal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
@@ -1234,8 +1298,12 @@ export default function CoShopHub({
           setSelectedProduct(p);
         }}
       />
+      </Suspense>
+      )}
 
       {/* Filter Sidebar Drawer */}
+      {isFilterDrawerOpen && (
+      <Suspense fallback={null}>
       <FilterSidebar
         isOpenMobile={isFilterDrawerOpen}
         onCloseMobile={() => setIsFilterDrawerOpen(false)}
@@ -1250,6 +1318,8 @@ export default function CoShopHub({
         onChangeRating={setMinRating}
         onResetFilters={handleResetFilters}
       />
+      </Suspense>
+      )}
 
       {/* Shopping Bag / Orders Drawer (Accessible via Navigation Icon 5) */}
       {isBagModalOpen && (

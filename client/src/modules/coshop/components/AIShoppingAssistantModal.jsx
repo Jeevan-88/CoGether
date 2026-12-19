@@ -13,7 +13,7 @@ export default function AIShoppingAssistantModal({
     {
       id: 'welcome',
       sender: 'ai',
-      text: "👋 Hi! I'm your CoGether AI Shopping Assistant. Ask me anything like 'black running shoes under ₹3000' or 'coding laptop under ₹80k', and I will find verified deals across Amazon, Myntra, Flipkart, and AJIO!",
+      text: "👋 Hi! I'm your CoGether AI Shopping Assistant. Ask me anything like 'black running shoes under ₹3000' or 'coding laptop under ₹80k', and I will search the CoShop catalog and merchant listings across Amazon, Myntra, Flipkart, and AJIO!",
       products: []
     }
   ]);

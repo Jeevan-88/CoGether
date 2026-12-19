@@ -12,8 +12,7 @@ import {
   Eye,
   RotateCcw,
   ShoppingBag,
-  Sparkles,
-  Star
+  Sparkles
 } from 'lucide-react';
 import { SHOWROOM_CATEGORIES, SHOWROOM_BY_ID } from '../coshopRoomCatalog';
 import { API_URL } from '../../../config/api.js';
@@ -166,7 +165,7 @@ export function CoShopCircularShowroom({
       powerPreference: 'high-performance'
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -270,6 +269,7 @@ export function CoShopCircularShowroom({
                   const mats = Array.isArray(child.material) ? child.material : [child.material];
                   mats.forEach((m) => {
                     if (m.map) m.map.anisotropy = 4;
+                    if ('transmission' in m && m.transmission > 0) m.transmission = 0;
                     if ('envMapIntensity' in m) {
                       m.envMapIntensity = m.metalness > 0.45 ? 1.45 : 1.05;
                     }
@@ -394,6 +394,20 @@ export function CoShopCircularShowroom({
         roomContainer.scale.setScalar(1.0);
         animState.roomScale = 1.0;
         renderer.shadowMap.needsUpdate = true;
+        // Compile shaders off the critical path: a synchronous first
+        // render of ~94 physical materials blocked the main thread for
+        // ~15s on software/low-end WebGL. compileAsync uses
+        // KHR_parallel_shader_compile where available; rendering is
+        // paused (placeholder/previous frame stays) until it resolves.
+        if (renderer.compileAsync) {
+          animState.compilePending = true;
+          renderer.compileAsync(scene, camera)
+            .catch(() => {})
+            .finally(() => {
+              animState.compilePending = false;
+              wakeRender(2200);
+            });
+        }
       }
 
       if (isCrossWing && room.doorEntry) {
@@ -416,6 +430,10 @@ export function CoShopCircularShowroom({
 
     threeStateRef.current.switchRoom = (nextId, prevId) => {
       mountFullRoom(nextId, prevId);
+    };
+    threeStateRef.current.prefetchRoom = (roomId) => {
+      const room = SHOWROOM_BY_ID[roomId];
+      if (room) loadRoomAsset(room.roomUrl);
     };
 
     threeStateRef.current.focusCompartment = (comp) => {
@@ -445,23 +463,13 @@ export function CoShopCircularShowroom({
       wakeRender(1500);
     };
 
-    mountFullRoom(initialRoom.id).then(() => {
-      if (disposed) return;
-      const uniqueUrls = [...new Set(SHOWROOM_CATEGORIES.map((r) => r.roomUrl))];
-      let uIdx = 0;
-      const prefetchNext = () => {
-        if (disposed || uIdx >= uniqueUrls.length) return;
-        const url = uniqueUrls[uIdx++];
-        if (!threeStateRef.current.roomCache.has(url) && !threeStateRef.current.pendingLoads.has(url)) {
-          loadRoomAsset(url).finally(() => {
-            if (!disposed) window.setTimeout(prefetchNext, 3200);
-          });
-        } else {
-          window.setTimeout(prefetchNext, 250);
-        }
-      };
-      window.setTimeout(prefetchNext, 3400);
-    });
+    mountFullRoom(initialRoom.id);
+    // No idle prefetch of the other rooms: it downloaded ~12 MB and
+    // GLB-parsed every room on the main thread after first paint,
+    // keeping /coshop busy for tens of seconds (Sprint 3: 41.1s) and
+    // burning bandwidth for rooms most visitors never open. Rooms now
+    // prefetch only on hover/focus intent (see category buttons) and
+    // otherwise load on selection, exactly as before.
 
     // Raycaster + Unlimited 360° Horizontal Drag Orbit
     const raycaster = new THREE.Raycaster();
@@ -594,9 +602,17 @@ export function CoShopCircularShowroom({
     const orbitVec = new THREE.Vector3();
     const desiredCamVec = new THREE.Vector3();
 
+    let hostVisible = true;
+    const visObs = new IntersectionObserver(
+      (entries) => { hostVisible = entries[0]?.isIntersecting !== false; if (hostVisible) wakeRender(900); },
+      { threshold: 0.02 }
+    );
+    visObs.observe(host);
+
     const renderLoop = () => {
       if (disposed) return;
       rafId = requestAnimationFrame(renderLoop);
+      if (!hostVisible || document.hidden || animState.compilePending) return;
 
       const dt = Math.min(clock.getDelta(), 0.05);
       const now = performance.now();
@@ -658,6 +674,7 @@ export function CoShopCircularShowroom({
       disposed = true;
       cancelAnimationFrame(rafId);
       resizeObs.disconnect();
+      visObs.disconnect();
       domElem.removeEventListener('pointerdown', onPointerDown);
       domElem.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
@@ -797,6 +814,8 @@ export function CoShopCircularShowroom({
                   data-showroom-cat={room.id}
                   className={`coshop-showroom-word-btn ${isActive ? 'active' : ''}`}
                   style={isActive ? { '--room-accent': room.ambientTint } : undefined}
+                  onPointerEnter={() => threeStateRef.current.prefetchRoom?.(room.id)}
+                  onFocus={() => threeStateRef.current.prefetchRoom?.(room.id)}
                   onClick={() => {
                     if (scrollerDragRef.current.moved) return;
                     onSelectCategory(room.id);
@@ -865,23 +884,12 @@ export function CoShopCircularShowroom({
                   alt={activeCompartment.product.title}
                   className="coshop-hero-affiliate-thumb"
                 />
-                {activeCompartment.product.discount > 0 && (
-                  <span className="coshop-hero-discount-pill">
-                    -{activeCompartment.product.discount}%
-                  </span>
-                )}
               </div>
 
               <div className="coshop-hero-affiliate-body">
                 <div className="coshop-hero-meta-top">
                   <span className="coshop-hero-compartment-tag">{activeCompartment.label}</span>
                   <span className="coshop-hero-brand">{activeCompartment.product.brand}</span>
-                  {activeCompartment.product.rating && (
-                    <span className="coshop-hero-rating">
-                      <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                      {activeCompartment.product.rating}
-                    </span>
-                  )}
                 </div>
 
                 <h3 className="coshop-hero-product-title">{activeCompartment.product.title}</h3>

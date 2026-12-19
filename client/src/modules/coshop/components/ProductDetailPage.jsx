@@ -14,7 +14,7 @@ export const LSKD_LEGGINGS_PRODUCT = {
   price: 59,
   currency: 'A$',
   originalPrice: 95,
-  discount: 38,
+  discount: 0,
   colour: 'Black',
   sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
   images: [
@@ -418,7 +418,6 @@ export default function ProductDetailPage({
                 <div className="coshop-pdp-card-info">
                   <span className="coshop-pdp-card-brand">{item.brand}</span>
                   <h4 className="coshop-pdp-card-title">{item.title}</h4>
-                  <div className="coshop-pdp-card-stars">{item.rating}</div>
                   <div className="coshop-pdp-card-price-row">
                     <span className="coshop-pdp-card-price">{item.price}</span>
                     {item.originalPrice && (

@@ -150,23 +150,6 @@ export default function FilterSidebar({
           </div>
         )}
 
-        {/* 4. Customer Rating */}
-        <div className="filter-group-block">
-          <span className="filter-group-title">MINIMUM RATING</span>
-          <div className="rating-filter-options">
-            {[4, 3].map((stars) => (
-              <button
-                key={stars}
-                type="button"
-                className={`btn-rating-filter ${minRating === stars ? 'active' : ''}`}
-                onClick={() => onChangeRating(minRating === stars ? 0 : stars)}
-              >
-                <Star size={12} fill="#FFE500" color="#FFE500" />
-                <span>{stars}★ & above</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </aside>
   );

@@ -109,11 +109,6 @@ export default function ProductCard({
         {/* Brand & Star Rating Row */}
         <div className="shop-card-meta-row">
           <span className="shop-brand-name">{brand}</span>
-          <div className="shop-rating-row">
-            <Star size={10} fill="#000000" color="#000000" />
-            <span className="shop-rating-val">{safeRating != null ? safeRating.toFixed(1) : '—'}</span>
-            {reviewCount > 0 && <span className="shop-review-count">({reviewCount})</span>}
-          </div>
         </div>
 
         {/* Title */}
