@@ -5,7 +5,7 @@ import {
   Share2, Heart, ExternalLink, X, Copy, Check, Sparkles,
   ShoppingBag, Star, Flame, ThumbsUp, ThumbsDown
 } from 'lucide-react';
-import CoWatchCameraTile from '../../cowatch/components/CoWatchCameraTile.jsx';
+import DraggableCameraOverlay from '../../coplay/components/DraggableCameraOverlay.jsx';
 import ProductCard from './ProductCard.jsx';
 import ProductDetailModal from './ProductDetailModal.jsx';
 import SharedCartDrawer from './SharedCartDrawer.jsx';
@@ -346,53 +346,19 @@ export default function CoShopRoom({
 
         {/* RIGHT: WEBRTC CAMERAS & LIVE DISCUSSION RAIL */}
         <aside className="coshop-room-social-rail">
-          {/* Zoom-Style Rectangular Camera Feeds */}
-          <div className="room-cameras-strip">
-            <div className="camera-tile-wrapper">
-              <CoWatchCameraTile
-                stream={localStream}
-                label={`${username} (You)`}
-                isLocal={true}
-                micEnabled={micEnabled}
-                cameraEnabled={cameraEnabled}
-              />
-            </div>
-
-            {remoteEntries.map(([peerId, peer]) => (
-              <div key={peerId} className="camera-tile-wrapper">
-                <CoWatchCameraTile
-                  stream={peer.stream}
-                  label={peer.username || 'Friend'}
-                  isLocal={false}
-                  micEnabled={peer.micEnabled}
-                  cameraEnabled={peer.cameraEnabled}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* Audio / Video Controls Deck */}
-          <div className="room-media-controls-deck">
-            <button
-              type="button"
-              className={`media-ctrl-btn ${micEnabled ? 'mic-active' : 'mic-muted'}`}
-              onClick={toggleMic}
-              title={micEnabled ? 'Mute Mic' : 'Unmute Mic'}
-            >
-              {micEnabled ? <Mic size={14} /> : <MicOff size={14} />}
-              <span>{micEnabled ? 'MIC ON' : 'MUTED'}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`media-ctrl-btn ${cameraEnabled ? 'cam-active' : 'cam-off'}`}
-              onClick={toggleCamera}
-              title={cameraEnabled ? 'Turn Off Camera' : 'Turn On Camera'}
-            >
-              {cameraEnabled ? <Video size={14} /> : <VideoOff size={14} />}
-              <span>{cameraEnabled ? 'CAM ON' : 'CAM OFF'}</span>
-            </button>
-          </div>
+          {/* Shared camera (Dock / Move / Merge / Studio) floats over the room;
+              options hide behind its small arrow. */}
+          <DraggableCameraOverlay
+            localStream={localStream}
+            remoteStreams={remoteStreams}
+            currentUsername={username}
+            micEnabled={micEnabled}
+            cameraEnabled={cameraEnabled}
+            onToggleMic={toggleMic}
+            onToggleCamera={toggleCamera}
+            onRequestCamera={toggleCamera}
+            socket={socketRef?.current || null}
+          />
 
           {/* Live Chat Discussion */}
           <div className="room-chat-box">

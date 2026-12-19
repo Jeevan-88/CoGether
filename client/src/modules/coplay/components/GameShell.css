@@ -92,3 +92,19 @@
     height: auto;
   }
 }
+
+/* Solo mode bar */
+.solo-mode-bar {
+  flex-shrink: 0; margin: 0 24px; padding: 8px 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: #fff; border: 1px solid #ececec; border-radius: 16px;
+  box-shadow: 0 4px 18px rgba(29,29,31,0.06); font-size: 12px; font-weight: 700;
+}
+.solo-progress { color: #515154; }
+.solo-bar-btn {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  background: #ffe500; border: none; border-radius: 999px;
+  padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.game-shell-root.play-solo .game-shell-body { padding-top: 8px; }
+@media (max-width: 768px) { .solo-mode-bar { margin: 0 8px; } }

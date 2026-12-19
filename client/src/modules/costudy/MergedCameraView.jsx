@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { FaceDetection } from '@mediapipe/face_detection';
 import { SelfieSegmentation } from '@mediapipe/selfie_segmentation';
+import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import './MergedCameraView.css';
 
 import { getSignalingUrl } from '../../core/signalingConfig.js';
@@ -75,7 +76,8 @@ export default function MergedCameraView({ roomId, username, onLeave }) {
     toggleMic,
     toggleCamera,
     toggleScreenShare,
-    sendChatMessage
+    sendChatMessage,
+    socketRef
   } = useWebRTC(roomId, username, SIGNALING_URL);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -463,6 +465,20 @@ export default function MergedCameraView({ roomId, username, onLeave }) {
 
   return (
     <div className="seamless-merged-universe fade-in" ref={stageContainerRef}>
+      {/* Shared camera (Dock / Move / Merge / Studio), options behind its arrow */}
+      <DraggableCameraOverlay
+        initialMode="merge"
+        localStream={localStream}
+        remoteStreams={remoteStreams}
+        currentUsername={username}
+        micEnabled={micEnabled}
+        cameraEnabled={cameraEnabled}
+        mediaError={mediaError}
+        onToggleMic={toggleMic}
+        onToggleCamera={toggleCamera}
+        onRequestCamera={toggleCamera}
+        socket={socketRef?.current || null}
+      />
       {/* Hidden Source Video Elements for AI Canvas Compositing */}
       <video ref={localVideoRef} autoPlay playsInline muted style={{ display: 'none' }} />
       <video ref={remoteVideoRef} autoPlay playsInline style={{ display: 'none' }} />

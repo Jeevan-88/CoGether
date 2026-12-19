@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link2, Check, Mic, MicOff, Video, VideoOff, MonitorUp, AlertTriangle, RotateCw } from 'lucide-react';
+import { Link2, Check, Mic, MicOff, Video, VideoOff, MonitorUp, AlertTriangle, RotateCw, RefreshCw, UserPlus, Users } from 'lucide-react';
 import './RoomBar.css';
 
 /**
@@ -27,8 +27,14 @@ export default function RoomBar({
   onToggleMic,
   onToggleCamera,
   onToggleScreenShare,
-  onRetryMedia
+  onRetryMedia,
+  playMode = 'together',
+  onPlayModeChange,
+  onRotateInvite,
+  rotatingInvite = false,
+  friendsPanel = null
 }) {
+  const [showFriends, setShowFriends] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [connectGraceOver, setConnectGraceOver] = useState(false);
@@ -43,22 +49,22 @@ export default function RoomBar({
   let voiceStatus;
   let voiceTone;
   if (!connected && connectGraceOver) {
-    voiceStatus = 'Room server unreachable — solo mode. Chat & voice unavailable until the server is back.';
+    voiceStatus = 'Room server unreachable — chat & voice unavailable';
     voiceTone = 'is-down';
   } else if (!connected) {
     voiceStatus = 'Connecting to room…';
     voiceTone = 'is-connecting';
   } else if (peerCount === 0) {
-    voiceStatus = 'In room — copy the invite link to bring a friend in';
+    voiceStatus = 'Waiting for a friend';
     voiceTone = 'is-waiting';
   } else if (connectionState === 'CONNECTED') {
-    voiceStatus = micEnabled ? 'Voice connected' : 'Voice connected — you are muted';
+    voiceStatus = micEnabled ? 'Voice connected' : 'Connected — muted';
     voiceTone = 'is-live';
   } else if (connectionState === 'FAILED') {
-    voiceStatus = 'Voice connection failed — check your network and toggle mic to retry';
+    voiceStatus = 'Voice failed — toggle mic to retry';
     voiceTone = 'is-down';
   } else {
-    voiceStatus = 'Voice connecting…';
+    voiceStatus = 'Connecting…';
     voiceTone = 'is-connecting';
   }
 
@@ -102,7 +108,7 @@ export default function RoomBar({
             title={`Copy invite link: ${inviteLink || ''}`}
           >
             {copied ? <Check size={13} /> : <Link2 size={13} />}
-            <span>{copied ? 'Invite link copied' : 'Copy invite link'}</span>
+            <span>{copied ? 'Copied' : 'Invite'}</span>
           </button>
           {copyFailed && (
             <input
@@ -115,6 +121,32 @@ export default function RoomBar({
             />
           )}
         </div>
+
+        {onPlayModeChange && (
+          <div className="room-bar-modes" data-testid="play-mode-switch" role="group" aria-label="Play mode">
+            {['solo', 'together', 'multiplayer'].map((m) => (
+              <button key={m} type="button" data-testid={`play-mode-${m}`}
+                className={`room-bar-mode-btn ${playMode === m ? 'is-active' : ''}`}
+                aria-pressed={playMode === m} onClick={() => onPlayModeChange(m)}>
+                {m === 'multiplayer' ? 'Multi' : m[0].toUpperCase() + m.slice(1)}
+              </button>
+            ))}
+          </div>
+        )}
+        {playMode === 'multiplayer' && onRotateInvite && (
+          <button type="button" className="room-bar-toggle" data-testid="rotate-invite"
+            onClick={onRotateInvite} disabled={rotatingInvite}
+            title="New invite link — the old one stops working">
+            <RefreshCw size={13} /><span>{rotatingInvite ? 'Rotating…' : 'New link'}</span>
+          </button>
+        )}
+        {playMode === 'multiplayer' && friendsPanel && (
+          <button type="button" className={`room-bar-toggle ${showFriends ? 'is-on' : ''}`}
+            data-testid="toggle-friends-panel" aria-pressed={showFriends}
+            onClick={() => setShowFriends((v) => !v)}>
+            <Users size={13} /><span>Friends</span>
+          </button>
+        )}
 
         <div className="room-bar-participants" data-testid="participants" aria-label="Participants">
           {participants.map((p) => (
@@ -141,7 +173,7 @@ export default function RoomBar({
             title={micEnabled ? 'Mute microphone' : 'Enable microphone'}
           >
             {micEnabled ? <Mic size={13} /> : <MicOff size={13} />}
-            <span>{micEnabled ? 'Mic on' : 'Enable mic'}</span>
+            <span>{micEnabled ? 'Mic on' : 'Mic'}</span>
           </button>
           <button
             type="button"
@@ -152,7 +184,7 @@ export default function RoomBar({
             title={cameraEnabled ? 'Turn camera off' : 'Enable camera'}
           >
             {cameraEnabled ? <Video size={13} /> : <VideoOff size={13} />}
-            <span>{cameraEnabled ? 'Cam on' : 'Enable cam'}</span>
+            <span>{cameraEnabled ? 'Cam on' : 'Cam'}</span>
           </button>
           {onToggleScreenShare && (
             <button
@@ -175,6 +207,10 @@ export default function RoomBar({
         <span>{voiceStatus}</span>
         {mediaState === 'starting' && <span className="room-bar-status-extra">Starting camera/mic…</span>}
       </div>
+
+      {playMode === 'multiplayer' && showFriends && friendsPanel && (
+        <FriendsPanel {...friendsPanel} />
+      )}
 
       {mediaError && (
         <div className="room-bar-media-error" data-testid="media-error" role="alert">
@@ -208,4 +244,73 @@ function RemoteAudio({ stream }) {
     }
   }, [stream]);
   return <audio ref={ref} autoPlay playsInline data-testid="remote-audio" />;
+}
+
+function FriendsPanel({
+  canUseFriends = false, friends = [], incoming = [], outgoing = [],
+  onSearch, onSendRequest, onRespond, onRemove, onCancel
+}) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [notice, setNotice] = useState('');
+  if (!canUseFriends) {
+    return <div className="room-friends-panel" data-testid="friends-panel">Sign in to add friends.</div>;
+  }
+  const act = async (fn, okMsg) => {
+    try { await fn(); setNotice(okMsg); } catch (e) { setNotice(e?.message || 'Failed'); }
+  };
+  const search = async () => {
+    if (!onSearch || query.trim().length < 2) return;
+    try { setResults(await onSearch(query.trim()) || []); } catch (e) { setNotice(e?.message || 'Search failed'); }
+  };
+  const name = (u) => u?.displayName || u?.display_name || u?.username || 'Player';
+  const uid = (u) => u?.id || u?.userId || u?.requesterId || u?.friendId;
+  return (
+    <div className="room-friends-panel" data-testid="friends-panel">
+      <div className="room-friends-search">
+        <input value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') search(); }}
+          placeholder="Search @username" aria-label="Search users" data-testid="friend-search-input" />
+        <button type="button" onClick={search} data-testid="friend-search-btn">Search</button>
+      </div>
+      {notice && <div className="room-friends-notice" role="status">{notice}</div>}
+      {results.map((u) => (
+        <div key={uid(u)} className="room-friends-row">
+          <span>{name(u)}</span>
+          <button type="button" data-testid="friend-send-request"
+            onClick={() => act(() => onSendRequest(uid(u) || u.username), 'Request sent')}>
+            <UserPlus size={12} /> Add
+          </button>
+        </div>
+      ))}
+      {incoming.map((r) => (
+        <div key={uid(r)} className="room-friends-row">
+          <span>{name(r.requester || r)}</span>
+          <span className="room-friends-actions">
+            <button type="button" data-testid="friend-accept"
+              onClick={() => act(() => onRespond(uid(r.requester || r), 'accept'), 'Accepted')}>Accept</button>
+            <button type="button" data-testid="friend-reject"
+              onClick={() => act(() => onRespond(uid(r.requester || r), 'reject'), 'Rejected')}>Reject</button>
+          </span>
+        </div>
+      ))}
+      {outgoing.map((r) => (
+        <div key={uid(r)} className="room-friends-row">
+          <span>{name(r.recipient || r)} · pending</span>
+          <button type="button" data-testid="friend-cancel"
+            onClick={() => act(() => onCancel(uid(r.recipient || r)), 'Cancelled')}>Cancel</button>
+        </div>
+      ))}
+      {friends.map((f) => (
+        <div key={uid(f)} className="room-friends-row">
+          <span>{name(f)}{f.online ? ' · online' : ''}</span>
+          <button type="button" data-testid="friend-remove"
+            onClick={() => act(() => onRemove(uid(f)), 'Removed')}>Remove</button>
+        </div>
+      ))}
+      {friends.length === 0 && incoming.length === 0 && results.length === 0 && (
+        <div className="room-friends-empty">No friends yet — search above.</div>
+      )}
+    </div>
+  );
 }

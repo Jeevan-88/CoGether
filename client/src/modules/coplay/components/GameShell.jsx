@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Trophy } from 'lucide-react';
 import { getGameProviderAdapter, GameLaunchError } from '../services/GameProviderAdapter.js';
 import { GameMode } from '../gameSchema.js';
 import { useWebRTC } from '../../../core/useWebRTC.js';
@@ -9,7 +9,7 @@ import GameViewport from './GameViewport.jsx';
 import GameSocialRail from './GameSocialRail.jsx';
 import RoomBar from './RoomBar.jsx';
 import { useSpeaking } from './useSpeaking.js';
-import { buildInviteLink } from '../roomInvite.js';
+import { buildInviteLink, parsePlayMode, seedFromRoom, rotateRoomCode, loadSoloProgress, saveSoloProgress, PLAY_MODES } from '../roomInvite.js';
 import ChallengeModal from './ChallengeModal.jsx';
 import LeaderboardModal from './LeaderboardModal.jsx';
 import DraggableCameraOverlay from './DraggableCameraOverlay.jsx';
@@ -39,12 +39,36 @@ export default function GameShell({
   game,
   onClose,
   initialMode = 'SINGLE_PLAYER', // 'SINGLE_PLAYER' | 'CHALLENGE'
+  initialPlayMode = null, // 'solo' | 'together' | 'multiplayer' (URL ?play= wins)
   initialRoomId = null,
   currentUsername = 'Player',
   onSelectService,
   onBackToHome
 }) {
   const [activeMode, setActiveMode] = useState(initialMode);
+  // Room mode: URL ?play= > hub-provided initialPlayMode > together
+  // (invite links and legacy opens keep room/chat/invite working).
+  const [playMode, setPlayMode] = useState(() => {
+    const urlPlay = typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('play') : null;
+    if (PLAY_MODES.includes(urlPlay)) return urlPlay;
+    if (PLAY_MODES.includes(initialPlayMode)) return initialPlayMode;
+    return parsePlayMode(typeof window !== 'undefined' ? window.location.search : '',
+      { hasInvite: Boolean(initialRoomId) });
+  });
+  const isSolo = playMode === 'solo';
+  // Same seed both sides: from the invite link when present, else
+  // derived from the room code. Fixed for the session so rotating
+  // the invite link does not restart the game.
+  const [seed] = useState(() => {
+    const fromUrl = typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('seed') : null;
+    return fromUrl || seedFromRoom(initialRoomId || rotateRoomCode());
+  });
+  const [soloProgress, setSoloProgress] = useState(() => loadSoloProgress(
+    typeof window !== 'undefined' ? window.localStorage : null, game?.id));
+  const [rotatingInvite, setRotatingInvite] = useState(false);
+  const privateRoomRequestedRef = useRef(false);
   const [roomId, setRoomId] = useState(() => initialRoomId || 'duel-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')); // 40-bit, was 4-digit guessable
   const [loading, setLoading] = useState(true);
   const [launchError, setLaunchError] = useState(null);
@@ -68,8 +92,12 @@ export default function GameShell({
   const [showPlayWithFriendModal, setShowPlayWithFriendModal] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const { user, profile } = useAuth();
-  const { isSocialModalOpen, setIsSocialModalOpen, unreadSummary } = useSocial();
+  const { user, profile, accessToken } = useAuth();
+  const {
+    isSocialModalOpen, setIsSocialModalOpen, unreadSummary,
+    friends, pendingRequests, searchUsers, sendFriendRequest,
+    respondFriendRequest, removeFriend, cancelFriendRequest, createPrivateRoom
+  } = useSocial();
 
   // Challenge Sync & Arena State
   const [isLocalReady, setIsLocalReady] = useState(false);
@@ -92,6 +120,9 @@ export default function GameShell({
     if (game.id === 'afterhours' && !url.includes('autoplay=true')) {
       url += (url.includes('?') ? '&' : '?') + 'autoplay=true';
     }
+    if (!isBuiltin && url && playMode !== 'solo' && !url.includes('seed=')) {
+      url += (url.includes('?') ? '&' : '?') + `seed=${encodeURIComponent(seed)}`;
+    }
     return {
       ...game,
       title: game.title || game.n || 'Arcade Game',
@@ -103,7 +134,7 @@ export default function GameShell({
       distributionStatus: game.distributionStatus || (game.ok && (game.launchUrl || game.url || isBuiltin) ? 'AVAILABLE' : 'UNAVAILABLE'),
       licenseStatus: game.licenseStatus || (isBuiltin ? 'ORIGINAL_BUILTIN' : game.ok && (game.launchUrl || game.url) ? 'VERIFIED_OPEN_SOURCE' : 'PENDING_REVIEW')
     };
-  }, [game?.id, game?.launchUrl, game?.title, game?.thumb, game?.thumbnail]);
+  }, [game?.id, game?.launchUrl, game?.title, game?.thumb, game?.thumbnail, playMode, seed]);
 
   // WebRTC Connection for real-time duel, cameras, and data sync
   const webrtc = useWebRTC(roomId, currentUsername, SIGNALING_URL, { autoStartMedia: false });
@@ -284,49 +315,68 @@ export default function GameShell({
 
       if (typeof payload.score === 'number') {
         setLocalScore(payload.score);
-        webrtc.sendScore?.(payload.score);
-      }
-
-      if (payload.board) {
-        webrtc.sendBoardUpdate?.(payload.board);
+        if (!isSolo) {
+          webrtc.sendChallengeScore?.(payload.score, Boolean(payload.over || payload.won));
+          // Board-sync relays unconditionally (challenge-score only
+          // relays inside a running session), so it carries the live
+          // score/board/seed the partner pane renders.
+          webrtc.sendChallengeBoardSync?.({
+            board: payload.board || null,
+            score: payload.score,
+            gameId: normalizedGame?.id,
+            state: { seed, over: Boolean(payload.over), won: Boolean(payload.won) }
+          });
+        }
+      } else if (payload.board && !isSolo) {
+        webrtc.sendChallengeBoardSync?.({
+          board: payload.board, score: localScore,
+          gameId: normalizedGame?.id, state: { seed }
+        });
       }
 
       if (payload.over) {
         setLocalOver(true);
-        webrtc.sendEliminated?.();
+        if (!isSolo) webrtc.sendPlayerEliminated?.(payload.score ?? localScore);
       }
 
       if (payload.won) {
         setLocalWon(true);
-        webrtc.sendVictory?.();
+        if (!isSolo) webrtc.sendPlayerWon?.(payload.score ?? localScore);
+      }
+
+      if (isSolo && typeof payload.score === 'number') {
+        setSoloProgress(saveSoloProgress(window.localStorage, normalizedGame?.id, {
+          score: payload.score, finished: Boolean(payload.over || payload.won)
+        }));
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [webrtc]);
+  }, [webrtc, isSolo, seed, normalizedGame?.id, localScore]);
 
   // Construct structured opponents array for Split-Screen Arena
-  const opponents = Object.entries(webrtc.remoteStreams).map(([peerId, streamData]) => {
-    const peerScore = webrtc.peerScores?.[peerId] ?? 0;
-    const peerBoard = webrtc.peerBoards?.[peerId] ?? null;
-    const isEliminated = Boolean(webrtc.peerEliminated?.[peerId]);
-    const isWinner = webrtc.peerWon === peerId;
-
+  const opponents = Object.entries(webrtc.remoteStreams).map(([peerId, streamData], idx) => {
+    const boardSync = webrtc.peerBoards?.[peerId] || null;
+    // peerScore is the latest session score (no peer id kept by the
+    // hook); use it only as a fallback for the first opponent.
+    const score = boardSync?.score ?? (idx === 0 ? webrtc.peerScore?.score : undefined) ?? 0;
     return {
       id: peerId,
-      username: streamData.username || 'Opponent',
+      username: streamData.username || boardSync?.username || 'Opponent',
       stream: streamData.stream,
-      score: peerScore,
-      board: peerBoard,
-      isEliminated,
-      isWinner,
+      score,
+      board: boardSync?.board || null,
+      over: Boolean(webrtc.peerEliminated?.[peerId] || boardSync?.state?.over),
+      won: Boolean(boardSync?.state?.won
+        || (webrtc.peerWon && (webrtc.peerWon.peerId === peerId || Object.keys(webrtc.remoteStreams).length === 1))),
       micEnabled: streamData.micEnabled,
       cameraEnabled: streamData.cameraEnabled
     };
   });
 
   const handleEnterDuelArena = () => {
+    if (isSolo) setPlayMode('together');
     setShowChallengeModal(false);
     setActiveMode('CHALLENGE');
     setIsLocalReady(false);
@@ -363,17 +413,17 @@ export default function GameShell({
 
   // Discord-style invite: /room/<code>?mode=coplay&game=<id> lands a
   // friend (guest included) straight in this room, same game.
-  const inviteLink = buildInviteLink({ roomId, gameId: normalizedGame?.id });
+  const inviteLink = buildInviteLink({ roomId, gameId: normalizedGame?.id, play: isSolo ? 'together' : playMode, seed });
 
   // Keep the address bar on the shareable room URL so copy/refresh
   // rejoins this room instead of the catalog.
   useEffect(() => {
     if (!roomId || !normalizedGame?.id) return;
-    const target = `/room/${encodeURIComponent(roomId)}?mode=coplay&game=${encodeURIComponent(normalizedGame.id)}`;
+    const target = `/room/${encodeURIComponent(roomId)}?mode=coplay&game=${encodeURIComponent(normalizedGame.id)}&play=${playMode}&seed=${encodeURIComponent(seed)}`;
     if (window.location.pathname + window.location.search !== target) {
       window.history.replaceState(window.history.state, document.title, target);
     }
-  }, [roomId, normalizedGame?.id]);
+  }, [roomId, normalizedGame?.id, playMode, seed]);
 
   const speakingStreams = React.useMemo(() => {
     const map = { local: webrtc.localStream };
@@ -401,27 +451,123 @@ export default function GameShell({
     }))
   ];
 
+  const handlePlayModeChange = (next) => {
+    if (!PLAY_MODES.includes(next) || next === playMode) return;
+    setPlayMode(next);
+    if (next === 'solo') {
+      setChallengeStarted(false);
+      if (webrtc.cameraEnabled) webrtc.toggleCamera?.();
+      if (webrtc.micEnabled) webrtc.toggleMic?.();
+    }
+  };
+
+  // Multiplayer host (signed in, not arriving via invite): a private
+  // room unique to this account; guests/invitees keep the link's room.
+  useEffect(() => {
+    if (playMode !== 'multiplayer' || initialRoomId || privateRoomRequestedRef.current) return;
+    if (!user?.id || user.isGuest || !normalizedGame?.id || !createPrivateRoom) return;
+    privateRoomRequestedRef.current = true;
+    createPrivateRoom(normalizedGame.id, { maxCapacity: 4 })
+      .then((room) => {
+        const code = room?.room_code || room?.roomCode;
+        if (code) setRoomId(code);
+      })
+      .catch(() => { /* client room code keeps working */ });
+  }, [playMode, initialRoomId, user?.id, user?.isGuest, normalizedGame?.id, createPrivateRoom]);
+
+  // Rotate invite: server rotates the private-room code (old link +
+  // pending invites die) when possible; otherwise a fresh client
+  // room code moves the host, so the old link no longer reaches them.
+  const handleRotateInvite = async () => {
+    if (rotatingInvite) return;
+    setRotatingInvite(true);
+    try {
+      let nextCode = null;
+      if (accessToken && user?.id && !user.isGuest) {
+        const res = await fetch(
+          `${SIGNALING_URL}/api/v1/coplay/rooms/${encodeURIComponent(roomId)}/rotate`,
+          { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } }
+        ).catch(() => null);
+        if (res?.ok) {
+          const data = await res.json().catch(() => ({}));
+          nextCode = data.room?.room_code || data.room?.roomCode || data.roomCode || null;
+        }
+      }
+      setRoomId(nextCode || rotateRoomCode());
+      setChallengeStarted(false);
+      setIsLocalReady(false);
+      setLocalOver(false);
+      setLocalWon(false);
+    } finally {
+      setRotatingInvite(false);
+    }
+  };
+
+  // Split pane mounts/unmounts the iframe slot on mode switch: relaunch.
+  const firstModeRef = useRef(true);
+  useEffect(() => {
+    if (firstModeRef.current) { firstModeRef.current = false; return undefined; }
+    const t = setTimeout(() => launchGame(), 80);
+    return () => clearTimeout(t);
+  }, [playMode, launchGame]);
+
+  const friendsPanel = {
+    canUseFriends: Boolean(user?.id && !user.isGuest),
+    friends: friends || [],
+    incoming: pendingRequests?.incoming || [],
+    outgoing: pendingRequests?.outgoing || [],
+    onSearch: searchUsers,
+    onSendRequest: sendFriendRequest,
+    onRespond: respondFriendRequest,
+    onRemove: removeFriend,
+    onCancel: cancelFriendRequest
+  };
+
   return (
-    <div className={`game-shell-root fade-in ${isFullscreen ? 'is-fullscreen' : ''}`} ref={containerRef}>
+    <div className={`game-shell-root fade-in ${isFullscreen ? 'is-fullscreen' : ''} play-${playMode}`} ref={containerRef} data-play-mode={playMode}>
       {/* ── Top Game Header Bar (Matches Reference Design: Back to Overview | Afterhours | Solo | Invite friend) ── */}
       <GameHeader
         game={normalizedGame}
-        mode={activeMode}
+        mode={isSolo ? 'SINGLE_PLAYER' : activeMode}
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
         onClose={onClose}
         roomId={roomId}
-        onOpenChallenge={() => setShowPlayWithFriendModal(true)}
-        hasActiveSession={activeMode === 'CHALLENGE'}
+        onOpenChallenge={() => { if (isSolo) handlePlayModeChange('together'); setShowPlayWithFriendModal(true); }}
+        hasActiveSession={!isSolo && activeMode === 'CHALLENGE'}
         isCamActive={isCamActive}
         isMicActive={isMicActive}
-        onToggleCamera={handleToggleCamera}
-        onToggleMic={handleToggleMic}
+        onToggleCamera={isSolo ? undefined : handleToggleCamera}
+        onToggleMic={isSolo ? undefined : handleToggleMic}
       />
 
       {/* ── Persistent room bar: invite link, participants, cam/mic/
           screen, voice status — always visible, never behind a tab ── */}
+      {isSolo ? (
+        <div className="solo-mode-bar" data-testid="solo-bar">
+          <span className="solo-progress">
+            Best {Math.max(soloProgress.best, localScore).toLocaleString()}
+            {soloProgress.plays > 0 ? ` · ${soloProgress.plays} plays` : ''}
+          </span>
+          <button type="button" className="solo-bar-btn" data-testid="solo-leaderboard"
+            onClick={() => setShowLeaderboardModal(true)}>
+            <Trophy size={13} /> Leaderboard
+          </button>
+          <span className="room-bar-modes" role="group" aria-label="Play mode">
+            <button type="button" className="room-bar-mode-btn is-active" aria-pressed="true">Solo</button>
+            <button type="button" className="room-bar-mode-btn" data-testid="play-mode-together"
+              onClick={() => handlePlayModeChange('together')}>Together</button>
+            <button type="button" className="room-bar-mode-btn" data-testid="play-mode-multiplayer"
+              onClick={() => handlePlayModeChange('multiplayer')}>Multi</button>
+          </span>
+        </div>
+      ) : (
       <RoomBar
+        playMode={playMode}
+        onPlayModeChange={handlePlayModeChange}
+        onRotateInvite={handleRotateInvite}
+        rotatingInvite={rotatingInvite}
+        friendsPanel={friendsPanel}
         roomId={roomId}
         inviteLink={inviteLink}
         participants={participants}
@@ -439,6 +585,7 @@ export default function GameShell({
         onToggleScreenShare={webrtc.toggleScreenShare}
         onRetryMedia={() => webrtc.startMedia?.({ video: true, audio: true })}
       />
+      )}
 
       {/* ── Main Gameplay Body (Universal Monitor Stage + Collapsible Right Social Rail) ── */}
       <div className="game-shell-body">
@@ -455,7 +602,7 @@ export default function GameShell({
             onToggleFullscreen={handleToggleFullscreen}
             onOpenChallenge={() => setShowPlayWithFriendModal(true)}
             onOpenLeaderboard={() => setShowLeaderboardModal(true)}
-            isSplitArena={activeMode === 'CHALLENGE' && challengeStarted}
+            isSplitArena={!isSolo}
             currentUsername={currentUsername}
             localScore={localScore}
             localOver={localOver}
@@ -468,7 +615,7 @@ export default function GameShell({
         
 
         {/* ── Right-Side Social Rail (Collapsible, Preserving Connection State) ── */}
-        {!isFullscreen && (
+        {!isFullscreen && !isSolo && (
           <div className="game-social-rail-container">
             <GameSocialRail
               roomId={roomId}
@@ -501,11 +648,14 @@ export default function GameShell({
       </div>
 
       {/* ── Floating Camera Overlay (Supports Merge, Custom Move, and Curved Dock) ── */}
-      {isCameraOverlayVisible && (
+      {isCameraOverlayVisible && !isSolo && (
         <DraggableCameraOverlay
+          mode={playMode}
+          hidden={isSolo}
           localStream={webrtc.localStream}
           remoteStreams={webrtc.remoteStreams}
           currentUsername={currentUsername}
+          socket={webrtc.socketRef?.current || null}
           micEnabled={isMicActive}
           cameraEnabled={isCamActive}
           mediaError={webrtc.mediaError}
@@ -537,6 +687,7 @@ export default function GameShell({
           game={normalizedGame}
           onClose={() => setShowPlayWithFriendModal(false)}
           onJoinRoom={(newRoomCode) => {
+            if (isSolo) setPlayMode('together');
             setShowPlayWithFriendModal(false);
             setRoomId(newRoomCode);
             setActiveMode('CHALLENGE');

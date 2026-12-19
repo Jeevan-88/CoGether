@@ -21,11 +21,106 @@ export function generateRoomCode(prefix = 'duel') {
   return `${prefix}-${Array.from(bytes, (b) => CODE_ALPHABET[b % 32]).join('')}`;
 }
 
-export function buildInviteLink({ origin, roomId, gameId } = {}) {
+export const PLAY_MODES = ['solo', 'together', 'multiplayer'];
+
+/**
+ * Room mode from the URL: ?play=solo|together|multiplayer.
+ * Invite links (and any link without an explicit mode) default to
+ * 'together' so existing room/chat/invite behaviour is preserved;
+ * solo is only entered when explicitly requested.
+ */
+export function parsePlayMode(search = '', { hasInvite = false } = {}) {
+  let play = null;
+  try {
+    const qs = typeof search === 'string' && search.includes('://')
+      ? new URL(search).search
+      : search;
+    play = new URLSearchParams(qs || '').get('play');
+  } catch { play = null; }
+  if (PLAY_MODES.includes(play)) return play;
+  return 'together'; // invite default (hasInvite) and legacy default alike
+}
+
+/** Deterministic per-room seed: both players derive the same value
+ *  from the room code, so each plays their own copy of the same game. */
+export function seedFromRoom(roomId) {
+  const text = String(roomId || 'cogether');
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/** Fresh code for link rotation; the old link no longer reaches the host. */
+export function rotateRoomCode() {
+  return generateRoomCode();
+}
+
+export function buildInviteLink({ origin, roomId, gameId, play = null, seed } = {}) {
   const base = (origin || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
   const params = new URLSearchParams({ mode: 'coplay' });
   if (gameId) params.set('game', gameId);
+  if (PLAY_MODES.includes(play) && play !== 'solo') params.set('play', play);
+  if (seed) params.set('seed', seed);
   return `${base}/room/${encodeURIComponent(roomId)}?${params.toString()}`;
+}
+
+/** Full invite parse (room + game + mode + seed); parseRoomCodeInput
+ *  keeps its original { roomId, gameId } shape for existing callers. */
+export function parseInviteLink(input) {
+  const base = parseRoomCodeInput(input);
+  if (!base) return null;
+  let play = 'together';
+  let seed = null;
+  try {
+    const url = new URL(String(input), 'http://placeholder.invalid');
+    play = parsePlayMode(url.search, { hasInvite: true });
+    seed = url.searchParams.get('seed');
+  } catch { /* bare code */ }
+  return { ...base, play, seed: seed || seedFromRoom(base.roomId) };
+}
+
+/** Who is ahead right now: 'ahead' | 'behind' | 'tied' | null (no peer yet). */
+export function compareScores(localScore, remoteScore) {
+  if (typeof remoteScore !== 'number' || Number.isNaN(remoteScore)) return null;
+  const local = typeof localScore === 'number' ? localScore : 0;
+  if (local > remoteScore) return 'ahead';
+  if (local < remoteScore) return 'behind';
+  return 'tied';
+}
+
+const soloKey = (gameId) => `cogether:solo:${gameId || 'unknown'}`;
+
+/** Solo progress in localStorage (no REST progress API exists yet;
+ *  leaderboard reads are server-side, score writes go via socket). */
+export function loadSoloProgress(storage, gameId) {
+  try {
+    const raw = storage?.getItem(soloKey(gameId));
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      return {
+        best: Number(parsed.best) || 0,
+        last: Number(parsed.last) || 0,
+        plays: Number(parsed.plays) || 0,
+        updatedAt: parsed.updatedAt || null
+      };
+    }
+  } catch { /* corrupted/blocked storage */ }
+  return { best: 0, last: 0, plays: 0, updatedAt: null };
+}
+
+export function saveSoloProgress(storage, gameId, { score = 0, finished = false } = {}) {
+  const prev = loadSoloProgress(storage, gameId);
+  const next = {
+    best: Math.max(prev.best, Number(score) || 0),
+    last: Number(score) || 0,
+    plays: prev.plays + (finished ? 1 : 0),
+    updatedAt: new Date().toISOString()
+  };
+  try { storage?.setItem(soloKey(gameId), JSON.stringify(next)); } catch { /* quota/private mode */ }
+  return next;
 }
 
 /**

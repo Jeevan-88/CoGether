@@ -1,213 +1,136 @@
 /**
- * BackgroundLibrary.js
- * High-performance, offline-capable background library for CoGether Live Camera Merge.
- * Uses high-resolution procedural SVGs for crisp, zero-latency rendering with no external CORS dependencies.
+ * BackgroundLibrary.js — shared scenes for Merge mode.
+ * Calm, realistic room scenes (wall, window light, sofa, floor) drawn as
+ * procedural SVG: offline, no CORS, no text, no neon/yellow lines.
+ * People are composited in front of the sofa so it reads as one room.
  */
 
-// Procedural SVG Background Definitions
-const SVG_COGETHER_STAGE = `
+function roomScene({ id, wallTop, wallBottom, floor, floorLine, sofa, sofaDark, cushion, skyTop, skyBottom, frame, plant }) {
+  return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
   <defs>
-    <radialGradient id="stageGlow" cx="50%" cy="65%" r="60%">
-      <stop offset="0%" stop-color="#1f1f2e" stop-opacity="1"/>
-      <stop offset="60%" stop-color="#0e0e14" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#070709" stop-opacity="1"/>
-    </radialGradient>
-    <linearGradient id="neonFloor" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFE500" stop-opacity="0.35"/>
-      <stop offset="30%" stop-color="#FFE500" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#FFE500" stop-opacity="0"/>
+    <linearGradient id="wall-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${wallTop}"/>
+      <stop offset="100%" stop-color="${wallBottom}"/>
     </linearGradient>
-    <linearGradient id="yellowBeam" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFE500" stop-opacity="0.2"/>
-      <stop offset="100%" stop-color="#FFE500" stop-opacity="0"/>
+    <linearGradient id="floor-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${floor}"/>
+      <stop offset="100%" stop-color="${floorLine}"/>
     </linearGradient>
-    <pattern id="hexGrid" width="40" height="69.282" patternUnits="userSpaceOnUse" patternTransform="scale(1)">
-      <path d="M 40 0 L 20 11.547 L 0 0 L 0 23.094 L 20 34.641 L 40 23.094 Z M 0 34.641 L 20 46.188 L 0 57.735 L 0 69.282 L 20 80.829 L 40 69.282 L 40 46.188 L 20 34.641 Z" fill="none" stroke="#FFE500" stroke-width="0.75" stroke-opacity="0.06"/>
-    </pattern>
-  </defs>
-  <!-- Background Base -->
-  <rect width="1280" height="720" fill="url(#stageGlow)"/>
-  <!-- Hexagonal Matrix Grid -->
-  <rect width="1280" height="720" fill="url(#hexGrid)"/>
-  <!-- Ambient Stage Spotlights -->
-  <circle cx="640" cy="480" r="380" fill="url(#neonFloor)" filter="blur(30px)"/>
-  <ellipse cx="280" cy="500" rx="200" ry="60" fill="url(#neonFloor)" filter="blur(20px)"/>
-  <ellipse cx="1000" cy="500" rx="200" ry="60" fill="url(#neonFloor)" filter="blur(20px)"/>
-  <!-- Floor Horizon Line with Glow -->
-  <line x1="0" y1="520" x2="1280" y2="520" stroke="#FFE500" stroke-width="1.5" stroke-opacity="0.4"/>
-  <line x1="100" y1="520" x2="1180" y2="520" stroke="#FFE500" stroke-width="3" stroke-opacity="0.6" filter="blur(2px)"/>
-  <!-- Perspective Floor Grid Lines -->
-  <line x1="640" y1="520" x2="640" y2="720" stroke="#FFE500" stroke-width="1" stroke-opacity="0.12"/>
-  <line x1="500" y1="520" x2="320" y2="720" stroke="#FFE500" stroke-width="1" stroke-opacity="0.12"/>
-  <line x1="780" y1="520" x2="960" y2="720" stroke="#FFE500" stroke-width="1" stroke-opacity="0.12"/>
-  <line x1="360" y1="520" x2="0" y2="720" stroke="#FFE500" stroke-width="1" stroke-opacity="0.1"/>
-  <line x1="920" y1="520" x2="1280" y2="720" stroke="#FFE500" stroke-width="1" stroke-opacity="0.1"/>
-  <!-- CoGether Gaming Stage Badge Text -->
-  <text x="640" y="110" font-family="'Barlow', sans-serif" font-size="28" font-weight="200" letter-spacing="12" fill="#FFE500" fill-opacity="0.3" text-anchor="middle">COGETHER GAMING STAGE</text>
-  <rect x="520" y="130" width="240" height="1" fill="#FFE500" fill-opacity="0.2"/>
-</svg>
-`;
-
-const SVG_CYBER_ARCADE = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <defs>
-    <radialGradient id="cyberGlow" cx="50%" cy="50%" r="70%">
-      <stop offset="0%" stop-color="#180b2a" stop-opacity="1"/>
-      <stop offset="60%" stop-color="#0c0716" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#040208" stop-opacity="1"/>
-    </radialGradient>
-    <linearGradient id="cyanNeon" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#ff007f" stop-opacity="0.1"/>
+    <linearGradient id="sky-${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${skyTop}"/>
+      <stop offset="100%" stop-color="${skyBottom}"/>
     </linearGradient>
-  </defs>
-  <rect width="1280" height="720" fill="url(#cyberGlow)"/>
-  <!-- Arcade Cabinet Silhouettes in distance -->
-  <rect x="80" y="300" width="140" height="240" rx="10" fill="#130b20" stroke="#00f0ff" stroke-width="2" stroke-opacity="0.3"/>
-  <rect x="95" y="330" width="110" height="80" rx="4" fill="#00f0ff" fill-opacity="0.15"/>
-  <rect x="1060" y="300" width="140" height="240" rx="10" fill="#130b20" stroke="#ff007f" stroke-width="2" stroke-opacity="0.3"/>
-  <rect x="1075" y="330" width="110" height="80" rx="4" fill="#ff007f" fill-opacity="0.15"/>
-  <!-- Neon Floor Perspective Grid -->
-  <line x1="0" y1="530" x2="1280" y2="530" stroke="#ff007f" stroke-width="2" stroke-opacity="0.5"/>
-  <line x1="640" y1="530" x2="640" y2="720" stroke="#00f0ff" stroke-width="1.5" stroke-opacity="0.3"/>
-  <line x1="480" y1="530" x2="280" y2="720" stroke="#00f0ff" stroke-width="1.5" stroke-opacity="0.25"/>
-  <line x1="800" y1="530" x2="1000" y2="720" stroke="#00f0ff" stroke-width="1.5" stroke-opacity="0.25"/>
-  <text x="640" y="100" font-family="'Barlow', sans-serif" font-size="32" font-weight="200" letter-spacing="10" fill="#00f0ff" fill-opacity="0.35" text-anchor="middle">CYBER ARCADE</text>
-</svg>
-`;
-
-const SVG_NEON_ARENA = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <defs>
-    <radialGradient id="arenaBg" cx="50%" cy="40%" r="80%">
-      <stop offset="0%" stop-color="#14192b" stop-opacity="1"/>
-      <stop offset="65%" stop-color="#0a0c16" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#05060b" stop-opacity="1"/>
-    </radialGradient>
-    <linearGradient id="stadiumBeam" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <rect width="1280" height="720" fill="url(#arenaBg)"/>
-  <polygon points="200,0 280,0 450,540 100,540" fill="url(#stadiumBeam)"/>
-  <polygon points="1080,0 1000,0 830,540 1180,540" fill="url(#stadiumBeam)"/>
-  <ellipse cx="640" cy="540" rx="550" ry="120" fill="#0e1322" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.4"/>
-  <ellipse cx="640" cy="540" rx="360" ry="70" fill="#141d33" stroke="#FFE500" stroke-width="1.5" stroke-opacity="0.45"/>
-  <text x="640" y="120" font-family="'Barlow', sans-serif" font-size="30" font-weight="200" letter-spacing="12" fill="#38bdf8" fill-opacity="0.4" text-anchor="middle">NEON ARENA</text>
-</svg>
-`;
-
-const SVG_DARK_ROOM = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <defs>
-    <radialGradient id="darkRoomBg" cx="50%" cy="50%" r="70%">
-      <stop offset="0%" stop-color="#1c1c24" stop-opacity="1"/>
-      <stop offset="60%" stop-color="#121217" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#09090b" stop-opacity="1"/>
-    </radialGradient>
-    <linearGradient id="ambientLight" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#ff7b00" stop-opacity="0.2"/>
-      <stop offset="50%" stop-color="#ffe600" stop-opacity="0.1"/>
-      <stop offset="100%" stop-color="#9d4edd" stop-opacity="0.2"/>
-    </linearGradient>
-  </defs>
-  <rect width="1280" height="720" fill="url(#darkRoomBg)"/>
-  <line x1="320" y1="0" x2="320" y2="520" stroke="#262630" stroke-width="2"/>
-  <line x1="960" y1="0" x2="960" y2="520" stroke="#262630" stroke-width="2"/>
-  <rect x="0" y="520" width="1280" height="200" fill="#0d0d12"/>
-  <line x1="0" y1="520" x2="1280" y2="520" stroke="#333342" stroke-width="2"/>
-  <rect x="0" y="515" width="1280" height="8" fill="url(#ambientLight)" filter="blur(6px)"/>
-  <text x="640" y="100" font-family="'Barlow', sans-serif" font-size="26" font-weight="200" letter-spacing="8" fill="#e2e8f0" fill-opacity="0.25" text-anchor="middle">DARK GAMING ROOM</text>
-</svg>
-`;
-
-const SVG_YELLOW_STAGE = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <defs>
-    <radialGradient id="yellowStageBg" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#242211" stop-opacity="1"/>
-      <stop offset="65%" stop-color="#14130a" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#090804" stop-opacity="1"/>
+    <radialGradient id="light-${id}" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect width="1280" height="720" fill="url(#yellowStageBg)"/>
-  <ellipse cx="640" cy="540" rx="480" ry="110" fill="#1c1a0c" stroke="#FFE500" stroke-width="3" stroke-opacity="0.75"/>
-  <ellipse cx="640" cy="540" rx="280" ry="60" fill="#2b2812" stroke="#FFE500" stroke-width="2" stroke-opacity="0.9"/>
-  <line x1="160" y1="100" x2="160" y2="520" stroke="#FFE500" stroke-width="1.5" stroke-opacity="0.3"/>
-  <line x1="1120" y1="100" x2="1120" y2="520" stroke="#FFE500" stroke-width="1.5" stroke-opacity="0.3"/>
-  <text x="640" y="110" font-family="'Barlow', sans-serif" font-size="30" font-weight="200" letter-spacing="14" fill="#FFE500" fill-opacity="0.5" text-anchor="middle">YELLOW PODIUM</text>
-</svg>
-`;
 
-const SVG_MINIMAL_GREY = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <defs>
-    <radialGradient id="greyBg" cx="50%" cy="45%" r="65%">
-      <stop offset="0%" stop-color="#333338" stop-opacity="1"/>
-      <stop offset="60%" stop-color="#1f1f22" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#141416" stop-opacity="1"/>
-    </radialGradient>
-  </defs>
-  <rect width="1280" height="720" fill="url(#greyBg)"/>
-  <line x1="0" y1="540" x2="1280" y2="540" stroke="#4b4b52" stroke-width="1.5" stroke-opacity="0.4"/>
-  <text x="640" y="100" font-family="'Barlow', sans-serif" font-size="26" font-weight="200" letter-spacing="8" fill="#ffffff" fill-opacity="0.2" text-anchor="middle">MINIMAL STUDIO</text>
-</svg>
-`;
+  <!-- wall + floor -->
+  <rect width="1280" height="520" fill="url(#wall-${id})"/>
+  <rect y="520" width="1280" height="200" fill="url(#floor-${id})"/>
+  <rect y="512" width="1280" height="10" fill="#000000" fill-opacity="0.18"/>
+  ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<line x1="${90 + i * 160}" y1="522" x2="${-60 + i * 200}" y2="720" stroke="#000000" stroke-opacity="0.10" stroke-width="3"/>`).join('')}
+  <line x1="0" y1="585" x2="1280" y2="585" stroke="#000000" stroke-opacity="0.08" stroke-width="3"/>
+  <line x1="0" y1="655" x2="1280" y2="655" stroke="#000000" stroke-opacity="0.08" stroke-width="3"/>
+
+  <!-- window with daylight, left -->
+  <rect x="86" y="70" width="252" height="352" rx="8" fill="url(#sky-${id})"/>
+  <rect x="86" y="70" width="252" height="352" rx="8" fill="none" stroke="#000000" stroke-opacity="0.35" stroke-width="10"/>
+  <line x1="212" y1="70" x2="212" y2="422" stroke="#000000" stroke-opacity="0.35" stroke-width="8"/>
+  <line x1="86" y1="246" x2="338" y2="246" stroke="#000000" stroke-opacity="0.35" stroke-width="8"/>
+  <polygon points="110,422 338,422 560,720 240,720" fill="#ffffff" fill-opacity="0.07"/>
+
+  <!-- picture frames, right -->
+  <rect x="952" y="96" width="150" height="190" rx="6" fill="${frame}" fill-opacity="0.55"/>
+  <rect x="952" y="96" width="150" height="190" rx="6" fill="none" stroke="#000000" stroke-opacity="0.4" stroke-width="8"/>
+  <rect x="1130" y="140" width="96" height="128" rx="6" fill="${frame}" fill-opacity="0.35"/>
+  <rect x="1130" y="140" width="96" height="128" rx="6" fill="none" stroke="#000000" stroke-opacity="0.4" stroke-width="8"/>
+
+  <!-- plant, right corner -->
+  <g fill="${plant}">
+    <ellipse cx="1188" cy="392" rx="16" ry="64" transform="rotate(-18 1188 392)"/>
+    <ellipse cx="1218" cy="402" rx="14" ry="54" transform="rotate(14 1218 402)"/>
+    <ellipse cx="1202" cy="376" rx="13" ry="58"/>
+  </g>
+  <polygon points="1172,462 1234,462 1222,540 1184,540" fill="#3a2f28"/>
+
+  <!-- rug -->
+  <polygon points="330,720 950,720 862,566 418,566" fill="#000000" fill-opacity="0.16"/>
+  <polygon points="366,720 914,720 838,586 442,586" fill="#ffffff" fill-opacity="0.05"/>
+
+  <!-- sofa people sit in front of -->
+  <rect x="300" y="428" width="680" height="128" rx="34" fill="${sofaDark}"/>
+  <rect x="322" y="402" width="636" height="104" rx="30" fill="${sofa}"/>
+  <rect x="344" y="420" width="196" height="82" rx="22" fill="${cushion}"/>
+  <rect x="742" y="420" width="196" height="82" rx="22" fill="${cushion}"/>
+  <rect x="282" y="452" width="66" height="112" rx="26" fill="${sofaDark}"/>
+  <rect x="932" y="452" width="66" height="112" rx="26" fill="${sofaDark}"/>
+  <rect x="322" y="528" width="636" height="34" rx="16" fill="${sofaDark}"/>
+
+  <rect width="1280" height="720" fill="url(#light-${id})"/>
+</svg>`;
+}
+
+const SCENES = [
+  {
+    id: 'living-room', name: 'Living Room', isDefault: true,
+    svg: roomScene({
+      id: 'living', wallTop: '#cfc4b4', wallBottom: '#a99a86', floor: '#8a6a4e', floorLine: '#6b4f37',
+      sofa: '#5d6d63', sofaDark: '#46534b', cushion: '#6d7f73',
+      skyTop: '#bcd6e8', skyBottom: '#e9e2cf', frame: '#7d8b96', plant: '#4a6b4f',
+    }),
+  },
+  {
+    id: 'evening-room', name: 'Evening Room',
+    svg: roomScene({
+      id: 'evening', wallTop: '#4c4653', wallBottom: '#37323e', floor: '#5c4633', floorLine: '#43301f',
+      sofa: '#54455a', sofaDark: '#403544', cushion: '#63536b',
+      skyTop: '#5a6d94', skyBottom: '#c98d5f', frame: '#8a7d8f', plant: '#39513f',
+    }),
+  },
+  {
+    id: 'bright-room', name: 'Bright Room',
+    svg: roomScene({
+      id: 'bright', wallTop: '#ece7dd', wallBottom: '#d8d0bf', floor: '#b08c66', floorLine: '#8f6f4d',
+      sofa: '#8b9a9e', sofaDark: '#6f7f84', cushion: '#9fb0b3',
+      skyTop: '#a9cde8', skyBottom: '#f2ecd8', frame: '#a3b3ad', plant: '#5d8262',
+    }),
+  },
+  {
+    id: 'terrace', name: 'Terrace',
+    svg: roomScene({
+      id: 'terrace', wallTop: '#9db3a4', wallBottom: '#7c9484', floor: '#97795a', floorLine: '#75593d',
+      sofa: '#7a6a58', sofaDark: '#5f5243', cushion: '#8d7c66',
+      skyTop: '#8fc3e8', skyBottom: '#e6e8c8', frame: '#6f8a7a', plant: '#3f6b47',
+    }),
+  },
+];
 
 function svgToDataUrl(svgString) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString.trim());
 }
 
-export const BUILTIN_BACKGROUNDS = [
-  {
-    id: 'cogether-stage',
-    name: 'CoGether Stage',
-    isDefault: true,
-    dataUrl: svgToDataUrl(SVG_COGETHER_STAGE),
-    accentColor: '#FFE500'
-  },
-  {
-    id: 'cyber-arcade',
-    name: 'Cyber Arcade',
-    dataUrl: svgToDataUrl(SVG_CYBER_ARCADE),
-    accentColor: '#00f0ff'
-  },
-  {
-    id: 'neon-arena',
-    name: 'Neon Arena',
-    dataUrl: svgToDataUrl(SVG_NEON_ARENA),
-    accentColor: '#38bdf8'
-  },
-  {
-    id: 'dark-room',
-    name: 'Dark Gaming Room',
-    dataUrl: svgToDataUrl(SVG_DARK_ROOM),
-    accentColor: '#f59e0b'
-  },
-  {
-    id: 'yellow-stage',
-    name: 'Yellow Stage',
-    dataUrl: svgToDataUrl(SVG_YELLOW_STAGE),
-    accentColor: '#FFE500'
-  },
-  {
-    id: 'minimal-grey',
-    name: 'Minimal Studio',
-    dataUrl: svgToDataUrl(SVG_MINIMAL_GREY),
-    accentColor: '#94a3b8'
-  }
-];
+export const BUILTIN_BACKGROUNDS = SCENES.map(({ svg, ...rest }) => ({
+  ...rest,
+  dataUrl: svgToDataUrl(svg),
+}));
+
+// Old scene ids (neon/yellow era) map onto the calm rooms.
+const LEGACY_IDS = {
+  'cogether-stage': 'living-room',
+  'cyber-arcade': 'evening-room',
+  'neon-arena': 'evening-room',
+  'dark-room': 'evening-room',
+  'yellow-stage': 'bright-room',
+  'minimal-grey': 'bright-room',
+};
 
 export function getBackgroundById(id, customUrl = null) {
   if (id === 'custom' && customUrl) {
-    return {
-      id: 'custom',
-      name: 'Custom Image',
-      dataUrl: customUrl,
-      accentColor: '#FFE500'
-    };
+    return { id: 'custom', name: 'Custom', dataUrl: customUrl };
   }
-  return BUILTIN_BACKGROUNDS.find((b) => b.id === id) || BUILTIN_BACKGROUNDS[0];
+  const wanted = LEGACY_IDS[id] || id;
+  return BUILTIN_BACKGROUNDS.find((b) => b.id === wanted) || BUILTIN_BACKGROUNDS[0];
 }

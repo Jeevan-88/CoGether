@@ -15,6 +15,7 @@ import CoPlayGooglyTitle from './components/CoPlayGooglyTitle.jsx';
 import GamePlayer from './components/GamePlayer.jsx';
 import { BUILTIN_GAME_IDS } from './games/builtinGames.js';
 import { generateRoomCode } from './roomInvite.js';
+import { PlayMode, GAME_PLAY_MODES, normalizePlayMode, buildCoPlayRoomUrl } from './gameSchema.js';
 import './CoPlayGamesHub.css';
 
 // Palette Tokens for SVG Geometric Art
@@ -473,6 +474,8 @@ const CATS = [
 // Every other catalog game stays in code, hidden until it earns its place.
 const FEATURED_GAME_IDS = ['metro-rush','pen-fight-3d','penguin-knockout','seven-stones','lantern-dash','monsoon-circuit','kindred-elements'];
 const FEATURED_GAMES = FEATURED_GAME_IDS.map((id) => MASTER_GAMES.find((g) => g.id === id)).filter(Boolean);
+// Stamp mode capability (gameType + playModes) onto the 7 quality games.
+for (const game of FEATURED_GAMES) Object.assign(game, GAME_PLAY_MODES[game.id]);
 
 const SECTIONS = [
   ['custom', 'Our custom games', 'Built in house'],
@@ -911,7 +914,15 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
   }, [activeView, trendingList.length]);
 
   // ── 5. ARENA PLAY STATE (FOR ACTIVE PLAY VIEW) ──
-  const [arenaMode, setArenaMode] = useState(initialRoomId ? 2 : 1); // 1 = Solo, 2 = Duo, 3 = Trio
+  // Play mode: 'solo' | 'together' | 'multiplayer'. An invite/deep link
+  // may carry it as ?play=...; a bare room invite defaults to together.
+  const [arenaPlayMode, setArenaPlayMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const play = new URLSearchParams(window.location.search).get('play');
+      if (play) return normalizePlayMode(play, PlayMode.TOGETHER);
+    }
+    return initialRoomId ? PlayMode.TOGETHER : PlayMode.SOLO;
+  });
   const [arenaMicOn, setArenaMicOn] = useState(false); // mic OFF by default until explicitly enabled
   const [arenaCamOpen, setArenaCamOpen] = useState(false);
   const [arenaCamMode, setArenaCamMode] = useState('group'); // 'group' | 'separate' | 'merge'
@@ -978,7 +989,8 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const launchGamePlay = (gameId, mode = 1) => {
+  // mode: 'solo' | 'together' | 'multiplayer' (legacy 1|2|3 also accepted).
+  const launchGamePlay = (gameId, mode = PlayMode.SOLO) => {
     const game = MASTER_GAMES.find((g) => g.id === gameId);
     if (!isPlayableGame(game)) {
       // Placeholder / not-yet-available game: show details instead of
@@ -986,9 +998,17 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
       openGameDetail(gameId);
       return;
     }
+    const playMode = normalizePlayMode(mode);
     setSelectedGameId(gameId);
-    setArenaMode(mode);
+    setArenaPlayMode(playMode);
     setActiveView('play');
+    // Carry the mode into the room route, keeping the existing room code
+    // (an invite room stays the same room): /room/<code>?mode=coplay&game=<id>&play=<mode>
+    window.history.replaceState(
+      window.history.state,
+      document.title,
+      buildCoPlayRoomUrl(arenaRoomCode, gameId, playMode),
+    );
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1065,32 +1085,26 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           </div>
         </div>
 
-        {/* Bottom User Card */}
+        {/* Bottom profile house — click opens member card */}
         <div
-          className="coplay-sidebar-user"
+          className="coplay-sidebar-user coplay-profile-house"
+          role="button" tabIndex={0} aria-label="Open your member card"
           onClick={() => {
-            if (isAuthenticated && !user?.isGuest) {
-              setShowProfileModal(true);
-            } else {
-              setShowAuthModal(true);
-            }
+            if (isAuthenticated && !user?.isGuest) setShowProfileModal(true);
+            else setShowAuthModal(true);
           }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.click(); }}
         >
-          <div className="coplay-user-av">
-            {(playerState.name || 'G')[0].toUpperCase()}
-          </div>
-          <div className="coplay-user-info">
+          <img src="/coplay/profile-house.webp" alt="" className="coplay-profile-house-img" />
+          <div className="coplay-profile-signboard">
             <span className="coplay-user-name">{isAuthenticated && !user?.isGuest ? playerState.name : 'Guest'}</span>
             <span className="coplay-user-sub">
-              {isAuthenticated && !user?.isGuest
-                ? `@${profile?.username || 'member'} · Profile`
-                : 'Guest Preview · Sign Up'}
+              {isAuthenticated && !user?.isGuest ? `@${profile?.username || 'member'}` : 'Tap to sign up'}
             </span>
           </div>
-          {isAuthenticated && !user?.isGuest ? (
+          {isAuthenticated && !user?.isGuest && (
             <button
-              type="button"
-              title="Sign Out"
+              type="button" title="Sign Out" className="coplay-profile-signout"
               onClick={async (e) => {
                 e.stopPropagation();
                 if (logout) await logout();
@@ -1098,42 +1112,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
                 localStorage.removeItem('cogether_refresh_token');
                 window.location.href = '/login';
               }}
-              style={{
-                marginLeft: 'auto',
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: '#f87171',
-                borderRadius: '8px',
-                padding: '5px 8px',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              Sign Out
-            </button>
-          ) : (
-            <button
-              type="button"
-              title="Sign In"
-              onClick={(e) => {
-                e.stopPropagation();
-                window.location.href = '/login';
-              }}
-              style={{
-                marginLeft: 'auto',
-                background: '#10b981',
-                border: 'none',
-                color: '#ffffff',
-                borderRadius: '8px',
-                padding: '5px 10px',
-                fontSize: '11px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              Sign In
-            </button>
+            >Sign Out</button>
           )}
         </div>
         </aside>
@@ -1252,8 +1231,7 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
           <AppleGameDetail
             game={activeGame}
             onBackToCatalog={handleBackToCatalog}
-            onLaunchPlay={(g, mode) => launchGamePlay(g ? g.id : activeGame.id, mode || 1)}
-            onOpenInviteModal={() => launchGamePlay(activeGame.id, 2)}
+            onLaunchPlay={(g, playMode) => launchGamePlay(g ? g.id : activeGame.id, playMode || PlayMode.SOLO)}
           />
         )}
 
@@ -1271,7 +1249,8 @@ export default function CoPlayGamesHub({ onBackToHome, onSelectService, initialR
                 window.history.replaceState({}, document.title, '/coplay');
               }
             }}
-            initialMode={arenaMode > 1 ? 'CHALLENGE' : 'SINGLE_PLAYER'}
+            initialMode={arenaPlayMode === PlayMode.SOLO ? 'SINGLE_PLAYER' : 'CHALLENGE'}
+            initialPlayMode={arenaPlayMode}
             initialRoomId={arenaRoomCode}
             currentUsername={initialUsername && initialUsername !== 'Member' ? initialUsername : playerState.name}
             onSelectService={onSelectService}

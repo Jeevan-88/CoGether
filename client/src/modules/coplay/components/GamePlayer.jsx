@@ -11,6 +11,7 @@ export default function GamePlayer({
   onClose,
   onLaunchSquadRoom,
   initialMode = 'SINGLE_PLAYER',
+  initialPlayMode = null,
   initialRoomId = null,
   currentUsername = null,
   onSelectService,
@@ -24,6 +25,7 @@ export default function GamePlayer({
       game={game}
       onClose={onClose}
       initialMode={initialMode}
+      initialPlayMode={initialPlayMode}
       initialRoomId={initialRoomId}
       currentUsername={username}
       onSelectService={onSelectService}

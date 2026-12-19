@@ -170,3 +170,16 @@
   .coplay-room-bar { margin: 0 8px; }
   .room-bar-controls { margin-left: 0; }
 }
+
+/* Room modes */
+.room-bar-modes { display: inline-flex; background: #f5f5f7; border-radius: 999px; padding: 2px; }
+.room-bar-mode-btn { border: none; background: transparent; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #515154; cursor: pointer; }
+.room-bar-mode-btn.is-active { background: #ffe500; color: #1d1d1f; }
+.room-friends-panel { border-top: 1px solid #ececec; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; max-height: 220px; overflow-y: auto; }
+.room-friends-search { display: flex; gap: 6px; }
+.room-friends-search input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #d2d2d7; border-radius: 999px; font-size: 12px; }
+.room-friends-panel button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #d2d2d7; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.room-friends-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.room-friends-actions { display: inline-flex; gap: 6px; }
+.room-friends-notice { color: #515154; }
+.room-friends-empty { color: #86868b; }

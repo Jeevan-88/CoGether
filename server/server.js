@@ -2191,6 +2191,35 @@ app.post('/api/v1/coplay/rooms/private', authenticateToken, async (req, res) => 
   }
 });
 
+// Rotate a private room's invite code (host only): the old link stops
+// working and pending invitations for the room are cancelled.
+app.post('/api/v1/coplay/rooms/:code/rotate', authenticateToken, async (req, res) => {
+  const userId = req.user?.id || req.user?.sub;
+  if (!userId) return res.status(401).json({ error: 'UNAUTHORIZED' });
+  const newCode = `DUEL-${require('crypto').randomBytes(5).toString('hex').toUpperCase()}`;
+  try {
+    const updated = await db.query(
+      `UPDATE coplay.private_rooms
+       SET room_code = $1, expires_at = NOW() + INTERVAL '4 hours'
+       WHERE room_code = $2 AND host_user_id = $3 AND status <> 'closed'
+       RETURNING id, room_code, game_id, host_user_id, status, max_capacity, expires_at`,
+      [newCode, req.params.code, userId]
+    );
+    if (updated.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'ROOM_NOT_FOUND', message: 'Room not found or not yours.' });
+    }
+    await db.query(
+      `UPDATE coplay.game_invitations SET status = 'canceled'
+       WHERE room_id = $1 AND status = 'pending'`,
+      [updated.rows[0].id]
+    ).catch(() => {});
+    res.json({ success: true, room: updated.rows[0], roomCode: updated.rows[0].room_code });
+  } catch (err) {
+    logger.error('Failed to rotate room invite', { error: err.message });
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Get room by code or UUID
 app.get('/api/v1/coplay/rooms/:codeOrId', async (req, res) => {
   try {
@@ -3058,6 +3087,11 @@ io.on('connection', (socket) => {
       userId: socket.userId || socket.id,
       username: socket.username
     });
+  });
+
+  socket.on('camera-studio-positions', (payload) => {
+    if (!socket.roomId || !payload || typeof payload !== 'object') return;
+    socket.to(socket.roomId).emit('camera-studio-positions', { ...payload, username: socket.username });
   });
 
   socket.on('challenge-player-eliminated', async ({ score }) => {

@@ -18,13 +18,19 @@ import { GlFeatherCompositor } from './glFeatherCompositor.js';
 export class MergeCompositor {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d', { alpha: true, desynchronized: true }) || canvas.getContext('2d');
 
     this.options = {
-      enableShadows: options.enableShadows !== undefined ? options.enableShadows : true,
-      enableRimGlow: options.enableRimGlow !== undefined ? options.enableRimGlow : true,
+      enableShadows: false,
+      enableRimGlow: false,
+      // merge: oval-clipped cutouts in a scene. studio: transparent,
+      // cutouts only, no box/background. Names are never drawn.
+      transparent: Boolean(options.transparent),
+      ovalClip: options.ovalClip !== undefined ? options.ovalClip : !options.transparent,
       ...options
     };
+    // seatKey -> {x, y, scale} normalized centres (Studio drag / sync)
+    this.customPositions = options.customPositions || {};
 
     // Cached background image element
     this.bgImage = new window.Image();
@@ -101,6 +107,28 @@ export class MergeCompositor {
     if (this.currentBgUrl === url) return;
     this.currentBgUrl = url;
     this.bgImage.src = url;
+  }
+
+  setTransparent(transparent) {
+    this.options.transparent = Boolean(transparent);
+    this.options.ovalClip = !transparent;
+  }
+
+  setCustomPositions(positions) {
+    this.customPositions = positions || {};
+  }
+
+  /** Normalized centres of drawn participants (Studio drag hit-test). */
+  getParticipantCenters() {
+    const w = this.canvas.width || 1;
+    const h = this.canvas.height || 1;
+    return [...this.participants.values()]
+      .filter((p) => p.opacity > 0.01 && p.lastDest)
+      .map((p) => ({
+        id: p.id, seatKey: p.seatKey,
+        x: (p.lastDest.x + p.lastDest.width / 2) / w,
+        y: (p.lastDest.y + p.lastDest.height / 2) / h,
+      }));
   }
 
   /**
@@ -215,8 +243,12 @@ export class MergeCompositor {
     const ctx = this.ctx;
     const quality = this.getQuality();
 
-    // 1. Draw Shared Background (Cover aspect ratio)
-    if (this.bgImage.complete && this.bgImage.naturalWidth > 0) {
+    // 1. Studio: fully transparent — cutouts float over the page.
+    //    Merge: draw the shared room scene (cover).
+    ctx.clearRect?.(0, 0, w, h);
+    if (this.options.transparent) {
+      // no background, no vignette
+    } else if (this.bgImage.complete && this.bgImage.naturalWidth > 0) {
       const imgW = this.bgImage.naturalWidth;
       const imgH = this.bgImage.naturalHeight;
       const scale = Math.max(w / imgW, h / imgH);
@@ -281,25 +313,6 @@ export class MergeCompositor {
       p.currentX += (p.targetX - p.currentX) * 0.12;
       p.currentScale += (p.targetScale - p.currentScale) * 0.08;
     });
-
-    // 4. Render Contact Shadows beneath each participant
-    if (this.options.enableShadows && quality.shadows) {
-      activeList.forEach((p) => {
-        const cx = p.currentDest ? p.currentDest.x + p.currentDest.width / 2 : p.currentX * w;
-        const shadowY = h * 0.88;
-        const shadowRx = (w / (count + 1)) * 0.45 * p.currentScale;
-        const shadowRy = shadowRx * 0.22;
-
-        ctx.save();
-        ctx.globalAlpha = p.opacity * 0.45;
-        ctx.beginPath();
-        ctx.ellipse(cx, shadowY, shadowRx, shadowRy, 0, 0, Math.PI * 2);
-        ctx.fillStyle = '#000000';
-        ctx.filter = 'blur(10px)';
-        ctx.fill();
-        ctx.restore();
-      });
-    }
 
     // 5. Render Individual Human Cutouts onto the Scene
     activeList.forEach((p) => {
@@ -422,13 +435,25 @@ export class MergeCompositor {
         drawY = h * this.baselineYRatio - targetRenderHeight * 0.88;
       }
 
+      // Studio drag / synced position overrides the auto seat.
+      const custom = this.customPositions[p.seatKey] || this.customPositions[p.id];
+      if (custom && Number.isFinite(custom.x) && Number.isFinite(custom.y)) {
+        const scale = Math.min(2.5, Math.max(0.4, custom.scale || 1));
+        targetRenderWidth *= scale;
+        targetRenderHeight *= scale;
+        drawX = custom.x * w - targetRenderWidth / 2;
+        drawY = custom.y * h - targetRenderHeight / 2;
+      }
+      p.lastDest = { x: drawX, y: drawY, width: targetRenderWidth, height: targetRenderHeight };
+
       ctx.save();
       ctx.globalAlpha = Math.min(1.0, Math.max(0.0, p.opacity));
-
-      // Optional subtle rim glow / separation from dark background
-      if (this.options.enableRimGlow && quality.rimGlow) {
-        ctx.shadowColor = 'rgba(255, 229, 0, 0.25)';
-        ctx.shadowBlur = 8;
+      // Merge: oval cutout so both people read as one shared frame.
+      if (this.options.ovalClip && ctx.ellipse && ctx.clip) {
+        ctx.beginPath();
+        ctx.ellipse(drawX + targetRenderWidth / 2, drawY + targetRenderHeight / 2,
+          targetRenderWidth / 2, targetRenderHeight / 2, 0, 0, Math.PI * 2);
+        ctx.clip();
       }
 
       if (quality.renderer === 'pip' || !cutoutReady) {
@@ -436,9 +461,11 @@ export class MergeCompositor {
         // seat (same placement rect), no segmentation composite. Also the
         // per-participant fallback while segmentation loads or if it fails.
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(drawX, drawY, targetRenderWidth, targetRenderHeight, 16);
-        ctx.clip();
+        if (!this.options.ovalClip) {
+          ctx.beginPath();
+          ctx.roundRect(drawX, drawY, targetRenderWidth, targetRenderHeight, 16);
+          ctx.clip();
+        }
         if (mirrorX) {
           ctx.translate(drawX + targetRenderWidth, drawY);
           ctx.scale(-1, 1);
@@ -454,29 +481,22 @@ export class MergeCompositor {
         ctx.drawImage(p.cutoutCanvas, drawX, drawY, targetRenderWidth, targetRenderHeight);
       }
       ctx.restore();
-
-      // Step D: Subtle Player Name Tag (Unobtrusive Barlow Typography)
-      ctx.save();
-      ctx.globalAlpha = p.opacity;
-      const tagX = p.currentDest ? p.currentDest.x + p.currentDest.width / 2 : p.currentX * w;
-      const tagY = h * 0.93;
-
-      ctx.fillStyle = 'rgba(14, 14, 19, 0.85)';
-      ctx.roundRect(tagX - 55, tagY - 10, 110, 20, 10);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 229, 0, 0.4)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.font = '500 11px Barlow, sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(p.name, tagX, tagY);
-      ctx.restore();
+      if (this.options.ovalClip && ctx.ellipse) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1.0, Math.max(0.0, p.opacity));
+        ctx.beginPath();
+        ctx.ellipse(drawX + targetRenderWidth / 2, drawY + targetRenderHeight / 2,
+          targetRenderWidth / 2 - 1, targetRenderHeight / 2 - 1, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // No name tags, no circles under people — clean cutouts only.
     });
 
-    // 6. Subtle Scene Ambient Vignette
+    // 6. Subtle scene vignette (merge only, never in studio)
+    if (this.options.transparent) return;
     ctx.save();
     const vig = ctx.createLinearGradient(0, 0, 0, h);
     vig.addColorStop(0, 'rgba(0,0,0,0.15)');
