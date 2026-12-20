@@ -58,6 +58,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [shorts, setShorts] = useState(false);
   const [tmdb, setTmdb] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [myList, setMyList] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-mylist') || '[]'); } catch { return []; } });
+  const [continueWatching, setContinueWatching] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-continue') || '[]'); } catch { return []; } });
+  useEffect(() => { const on = () => setScrolled(window.scrollY > 24); on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on); }, []);
+  const toggleList = (id) => setMyList((l) => { const n = l.includes(id) ? l.filter((x) => x !== id) : [id, ...l]; localStorage.setItem('cw-mylist', JSON.stringify(n)); return n; });
   const [chatInput, setChatInput] = useState('');
   const videoRef = useRef(null);
   const ytRef = useRef(null);
@@ -99,6 +104,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   useEffect(() => { setTmdb(null); if (detail) tmdbPoster(detail.title, detail.year).then(setTmdb); }, [detail]);
   const openRoom = (movie, solo) => {
+    setContinueWatching((l) => { const n = [movie.id, ...l.filter((x) => x !== movie.id)].slice(0, 12); localStorage.setItem('cw-continue', JSON.stringify(n)); return n; });
     const code = Math.random().toString(36).slice(2, 8);
     setDetail(null);
     setRoom({ movie, code, solo });
@@ -283,11 +289,22 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   const count = (fn) => ALL.filter(fn).length;
   const card = (m) => (
-    <button key={m.id} className="cw2-card" onClick={() => setDetail(m)}>
+    <article key={m.id} className="cw2-card" onClick={() => setDetail(m)}>
       <img src={m.poster} alt={m.title} loading="lazy" onError={ytPosterFallback} />
-      <div><b>{m.title}</b><span>{m.year} · {m.types[0]} · {m.lang}</span><span className="cw2-chip">FREE</span></div>
-    </button>
+      <div className="cw2-card-meta"><b>{m.title}</b><span>{m.year} · {m.types[0]} · {m.lang}</span><span className="cw2-chip">FREE</span></div>
+      <div className="cw2-card-preview">
+        <b>{m.title}</b><span>{m.year} · {m.lang} · {m.genres.join(' · ')}</span>
+        <div className="cw2-card-actions">
+          <button aria-label={`Watch ${m.title} with friend`} onClick={(e) => { e.stopPropagation(); openRoom(m, false); }}>▶</button>
+          <button aria-label={`${myList.includes(m.id) ? 'Remove' : 'Add'} ${m.title} ${myList.includes(m.id) ? 'from' : 'to'} My List`} onClick={(e) => { e.stopPropagation(); toggleList(m.id); }}>{myList.includes(m.id) ? '✓' : '+'}</button>
+          <button aria-label={`More info ${m.title}`} onClick={(e) => { e.stopPropagation(); setDetail(m); }}>⌄</button>
+        </div>
+      </div>
+    </article>
   );
+  const top10 = TRENDING.concat(ALL.filter((m) => !TRENDING.includes(m))).slice(0, 10);
+  const continueList = continueWatching.map((id) => ALL.find((m) => m.id === id)).filter(Boolean);
+  const myListMovies = myList.map((id) => ALL.find((m) => m.id === id)).filter(Boolean);
   const heroMovie = TRENDING[hero % TRENDING.length];
   return (
     <div className="cw2">
@@ -309,7 +326,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         <button className="cw2-cat" onClick={onBackToHome}>← Home</button>
       </aside>
       <main className="cw2-main">
-        <div className="cw2-top">
+        <div className={`cw2-top cw2-nav ${scrolled ? "scrolled" : ""}`}>
+          <span className="cw2-nav-logo">Co<b>Watch</b></span>
           <input className="cw2-search" placeholder="Search movies, anime, series…" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="cw2-live-btn" onClick={() => openLive(LIVE_CHANNELS[0], false)}>🔴 LIVE TV · CH LIST</button>
           <button className="cw2-btn ghost" onClick={() => openLive(LIVE_CHANNELS[0], true)}>Retro TV Solo</button>
@@ -320,13 +338,14 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             <img key={heroMovie.id} src={heroMovie.poster} alt={heroMovie.title} onError={ytPosterFallback} />
             <div className="cw2-hero-shade" />
             <div className="cw2-hero-copy">
-              <span className="cw2-hero-tag">🔥 TRENDING #{hero + 1}</span>
+              <span className="cw2-hero-tag">🔥 #{hero + 1} in Trending Today</span>
               <h1>{heroMovie.title}</h1>
               <p>{heroMovie.year} · {heroMovie.types.join(' / ')} · {heroMovie.lang} · {heroMovie.genres.join(', ')}</p>
               <div className="cw2-hero-btns">
                 <button className="cw2-btn red" onClick={() => openRoom(heroMovie, false)}>▶ Watch with friend</button>
                 <button className="cw2-btn ghost" onClick={() => openRoom(heroMovie, true)}>Solo</button>
-                <button className="cw2-btn ghost" onClick={() => setDetail(heroMovie)}>More info</button>
+                <button className="cw2-btn ghost" onClick={() => setDetail(heroMovie)}>ⓘ More info</button>
+                <button className="cw2-btn ghost" onClick={() => toggleList(heroMovie.id)}>{myList.includes(heroMovie.id) ? '✓ My List' : '+ My List'}</button>
               </div>
             </div>
             <button className="cw2-hero-arrow left" aria-label="Previous trending" onClick={() => setHero((hero - 1 + TRENDING.length) % TRENDING.length)}>‹</button>
@@ -339,12 +358,17 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             <h2 className="cw2-rowtitle">{items.length} result{items.length === 1 ? '' : 's'}{type !== 'All' ? ` · ${type}` : ''}{lang !== 'All' ? ` · ${lang}` : ''}{genre !== 'All' ? ` · ${genre}` : ''}</h2>
             <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
           </>
-        ) : ROWS.map(([title, list]) => (
+        ) : <>
+          {continueList.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">Continue Watching</h2><div className="cw2-rowscroll">{continueList.map(card)}</div></section>}
+          {myListMovies.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">My List</h2><div className="cw2-rowscroll">{myListMovies.map(card)}</div></section>}
+          <section className="cw2-row cw2-top10"><h2 className="cw2-rowtitle">Top 10 Today</h2><div className="cw2-rowscroll">{top10.map((m, i) => <div key={m.id} className="cw2-top10-item"><span className="cw2-top10-num">{i + 1}</span>{card(m)}</div>)}</div></section>
+          {ROWS.map(([title, list]) => (
           <section key={title} className="cw2-row">
             <h2 className="cw2-rowtitle">{title}</h2>
             <div className="cw2-rowscroll">{list.map(card)}</div>
           </section>
-        ))}
+          ))}
+        </>}
         <div className="cw2-ext">
           <b>Watch your own streaming together</b>
           <p>Use the CoGether extension on your own account — it only syncs play / pause / seek. No DRM bypass.</p>
