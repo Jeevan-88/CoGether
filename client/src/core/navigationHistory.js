@@ -153,7 +153,12 @@ export function parseCurrentRoute() {
   // Legacy invite links used ?service=games&room=<code> (no mode) and
   // landed in the video room; treat service= as the mode alias it meant.
   const serviceParam = params.get('service');
-  const roomMode = params.get('roomMode') || params.get('mode') || serviceParam || (room ? 'video' : null);
+  // Division names in invite URLs (?mode=cowatch&room=…&movie=…) must
+  // normalize to the room modes App routes on — otherwise reload falls
+  // through to the legacy StreamPulse VideoRoom and hides the movie.
+  const ROOM_MODE_ALIAS = { cowatch: 'watch', cinema: 'watch', coplay: 'games', shop: 'coshop', study: 'costudy' };
+  const rawRoomMode = (params.get('roomMode') || params.get('mode') || serviceParam || (room ? 'video' : null) || '').toLowerCase() || null;
+  const roomMode = rawRoomMode ? (ROOM_MODE_ALIAS[rawRoomMode] || rawRoomMode) : null;
   const game = params.get('game') || null;
   const watchRoom = params.get('watchRoom') === 'true' || Boolean(room && tab === 'cinemaHub');
 

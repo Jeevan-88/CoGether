@@ -318,7 +318,7 @@ function MainApp() {
         );
       }
 
-      if (activeRoom.mode === 'watch' || activeRoom.mode === 'cinema') {
+      if (activeRoom.mode === 'watch' || activeRoom.mode === 'cinema' || activeRoom.mode === 'cowatch') {
         return (
           <CoWatchCinemaHub
             onBackToHome={handleLeaveRoom}
