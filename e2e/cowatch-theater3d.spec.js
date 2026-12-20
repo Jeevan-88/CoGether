@@ -5,7 +5,7 @@ test.use({ trace: 'off' });
 // seat to sit, lights dim) + chat as small overlay button that never
 // changes the stage dimension.
 test('cowatch walkable 3D theater + chat overlay', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(420000);
   await page.setViewportSize({ width: 1100, height: 700 });
   // No external net in test browser: block font/YouTube loads that hang screenshots.
   await page.route(/fonts\.(googleapis|gstatic)\.com|youtube-nocookie\.com|i\.ytimg\.com/, (r) => r.abort());
@@ -33,8 +33,23 @@ test('cowatch walkable 3D theater + chat overlay', async ({ page }) => {
   await page.mouse.move(550, 350);
   await page.getByTestId('cowatch-view-theater').click();
   await expect(page.getByTestId('cowatch-theater-canvas')).toBeVisible();
+  // PVR lobby first: Screen 1 ticket + snack counter, then enter.
+  await expect(page.getByTestId('cowatch-theater-lobby')).toContainText('SCREEN 1');
+  await page.getByTestId('cowatch-theater-counter').click();
+  await expect(page.getByTestId('cowatch-snack-counter')).toContainText('Kachori');
+  await page.getByTestId('cowatch-snack-popcorn').click();
+  await page.getByTestId('cowatch-snack-cookie').click();
+  await expect(page.getByTestId('cowatch-snack-counter')).toContainText('Tray total ₹208');
+  await expect(page.getByTestId('cowatch-snack-counter')).toContainText('no charge yet');
+  await page.waitForTimeout(900);
+  await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-lobby.png' });
+  await page.getByTestId('cowatch-theater-enter').click();
+  await expect(page.getByTestId('cowatch-theater-lobby')).toHaveCount(0);
   await expect(page.locator('.cw2-theater-hud')).toContainText('click any seat to sit');
-  await page.waitForTimeout(1400);
+  // VLC-like enhance presets.
+  await page.getByTestId('cowatch-enhance-cinema').click();
+  await expect(page.getByTestId('cowatch-theater-player')).toHaveCSS('filter', /contrast/);
+  await page.waitForTimeout(600);
   await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-door.png' });
 
   // Click a seat in the room to sit in it.

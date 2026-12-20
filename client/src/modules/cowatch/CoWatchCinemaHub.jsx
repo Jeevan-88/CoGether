@@ -224,7 +224,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>
     );
     if (viewMode === 'theater') return (
-      <TheaterStage seat={seat} lightsDim={lightsDim} onSeatPick={(tier) => { if (tier !== seat) chooseSeat(tier); }}>{content}</TheaterStage>
+      <TheaterStage seat={seat} lightsDim={lightsDim} title={room ? fullDisplayTitle(room.movie) : live ? live.channel.name : 'Now Showing'}
+        socket={activeCode ? rtc.socket : null} selfName={name}
+        avatarConfig={profile?.avatarConfig || profile?.avatar_config || null}
+        onSeatPick={(tier) => { if (tier !== seat) chooseSeat(tier); }}>{content}</TheaterStage>
     );
     return content;
   };

@@ -3089,6 +3089,26 @@ io.on('connection', (socket) => {
     });
   });
 
+  // Theater presence: seat + profile avatar, relayed only inside the room.
+  socket.on('theater-presence', (payload) => {
+    if (!socket.roomId || !payload || typeof payload !== 'object') return;
+    const seatIndex = Number.isInteger(payload.seatIndex) ? Math.max(-1, Math.min(200, payload.seatIndex)) : -1;
+    const cfg = payload.avatarConfig && typeof payload.avatarConfig === 'object' ? payload.avatarConfig : null;
+    const cleanCfg = cfg ? Object.fromEntries(Object.entries(cfg)
+      .filter(([k, v]) => /^[a-zA-Z]{3,24}$/.test(k) && (typeof v === 'string' ? v.length <= 48 : v === null))
+      .slice(0, 12)) : null;
+    socket.theaterSeat = seatIndex;
+    socket.to(socket.roomId).emit('theater-presence', {
+      senderId: socket.id, seatIndex,
+      name: String(socket.username || payload.name || 'Friend').slice(0, 40),
+      avatarConfig: cleanCfg,
+    });
+  });
+  socket.on('theater-presence-request', () => {
+    if (!socket.roomId) return;
+    socket.to(socket.roomId).emit('theater-presence-request', { senderId: socket.id });
+  });
+
   socket.on('camera-studio-positions', (payload) => {
     if (!socket.roomId || !payload || typeof payload !== 'object') return;
     socket.to(socket.roomId).emit('camera-studio-positions', { ...payload, username: socket.username });
@@ -3173,6 +3193,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    if (socket.roomId) socket.to(socket.roomId).emit('theater-presence-leave', { senderId: socket.id });
     metrics.incrementCounter('cogether_socket_disconnect_total', 1);
 
     if (socket.userId && onlineUsers.has(socket.userId)) {

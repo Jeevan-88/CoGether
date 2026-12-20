@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Armchair, DoorOpen, Footprints } from 'lucide-react';
+import { Armchair, Cookie, DoorOpen, Footprints, Popcorn, Sparkles, Ticket, X } from 'lucide-react';
+
+const SNACKS=[['popcorn','Popcorn',149],['samosa','Samosa (2 pc)',79],['kachori','Kachori (2 pc)',69],['coke','Coke',99],['cookie','Cookie',59]];
+const ENHANCE={off:'none',vivid:'saturate(1.35) contrast(1.12) brightness(1.04)',cinema:'contrast(1.18) saturate(1.08) brightness(.97) sepia(.12)',bright:'brightness(1.18) contrast(1.05) saturate(1.12)',sharp:'contrast(1.28) saturate(1.18) brightness(1.02)'};
+const skinHex=(id='')=>id.includes('deep')?0x6b4423:id.includes('tan')||id.includes('medium')?0xb07a4f:id.includes('warm')?0xd9a066:0xf1c9a5;
+const clothHex=(id='')=>id.includes('crimson')||id.includes('red')?0xb91c1c:id.includes('blue')?0x2563eb:id.includes('green')?0x16a34a:id.includes('yellow')?0xeab308:id.includes('pink')?0xec4899:id.includes('purple')?0x7c3aed:0x334155;
 
 // True 3D walkable theater (Three.js), matching the reference graphic:
 // red recliner rows on raked tiers, star ceiling, warm cove lighting,
@@ -55,7 +60,7 @@ function canvasTexture(draw, w = 512, h = 512, repeat = [1, 1]) {
   return tex;
 }
 
-export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeatPick, children }) {
+export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeatPick, title = 'Now Showing', socket = null, selfName = 'Guest', avatarConfig = null, children }) {
   const mountRef = useRef(null);
   const playerWrapRef = useRef(null);
   const apiRef = useRef(null);
@@ -63,6 +68,16 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [seatLabel, setSeatLabel] = useState('');
   const [hoverLabel, setHoverLabel] = useState('');
   const [failed, setFailed] = useState(false);
+  const [phase, setPhase] = useState('lobby'); // lobby (PVR entrance) -> hall
+  const [counterOpen, setCounterOpen] = useState(false);
+  const [tray, setTray] = useState({});
+  const [enhance, setEnhance] = useState(() => localStorage.getItem('cw-enhance') || 'vivid');
+  const [peerCount, setPeerCount] = useState(0);
+  const phaseRef = useRef('lobby'); phaseRef.current = phase;
+  const trayRef = useRef({}); trayRef.current = tray;
+  const socketRef = useRef(socket); socketRef.current = socket;
+  const selfRef = useRef({ selfName, avatarConfig }); selfRef.current = { selfName, avatarConfig };
+  const fgRefs = useRef([]);
   const seatPropRef = useRef(seat);
   const lightsRef = useRef(lightsDim);
   lightsRef.current = lightsDim;
@@ -83,10 +98,11 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const mount = mountRef.current;
     if (!mount) return undefined;
     let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const lowEnd = Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+      try {
+      renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: 'high-performance' });
     } catch { setFailed(true); return undefined; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false; // static room: bake shadows once
@@ -177,7 +193,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       for (let i = 0; i < 5; i++) box(0.34, 9.2, 0.6, mat.darkWall, sx * 0.995, 4.6, -10 + i * 5.2);
     }
     // star ceiling
-    const starCount = 1100;
+    const starCount = lowEnd ? 450 : 1100;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       starPos[i * 3] = (Math.random() - 0.5) * 20.5;
@@ -228,16 +244,85 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         cone.rotation.x = Math.PI / 2; cone.position.set(sx, 3.7 - i * 1.05, -12.82); scene.add(cone);
       }
     }
-    // ---------- entrance door (back right, where you start) ----------
-    box(2.0, 3.6, 0.24, mat.gold, 8.8, 1.8 + rowY(6), 13.95);
+    // ---------- entrance LEFT (PVR feel): door, ticket checker, Screen 1, snack counter ----------
+    box(2.0, 3.6, 0.24, mat.gold, -8.8, 1.8 + rowY(6), 13.95);
     const doorGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 3.35), mat.doorGlow);
-    doorGlowPlane.position.set(8.8, 1.72 + rowY(6), 13.9); doorGlowPlane.rotation.y = Math.PI; scene.add(doorGlowPlane);
+    doorGlowPlane.position.set(-8.8, 1.72 + rowY(6), 13.9); doorGlowPlane.rotation.y = Math.PI; scene.add(doorGlowPlane);
     const door = box(1.62, 3.3, 0.09, new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.7 }), 0, 0, 0);
     door.geometry.translate(0.81, 0, 0);
-    door.position.set(8.02, 1.68 + rowY(6), 13.86); door.rotation.y = -0.85; // ajar, warm light spills in
+    door.position.set(-9.58, 1.68 + rowY(6), 13.86); door.rotation.y = 0.85;
     const exitSign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.43),
       new THREE.MeshBasicMaterial({ map: exitTex }));
-    exitSign.position.set(8.8, 3.95 + rowY(6), 13.92); exitSign.rotation.y = Math.PI; scene.add(exitSign);
+    exitSign.position.set(-8.8, 3.95 + rowY(6), 13.92); exitSign.rotation.y = Math.PI; scene.add(exitSign);
+    const screen1Tex = canvasTexture((g, w, h) => {
+      g.fillStyle = '#0b0b10'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#c9a15c'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 44px Arial';
+      g.fillText('CoWatch', w / 2, 62); g.fillStyle = '#e50914'; g.font = '900 64px Arial';
+      g.fillText('SCREEN 1', w / 2, 132);
+    }, 512, 160);
+    const screen1 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.06), new THREE.MeshBasicMaterial({ map: screen1Tex }));
+    screen1.position.set(-5.6, 4.6 + rowY(6), 13.9); screen1.rotation.y = Math.PI; scene.add(screen1);
+    // snack counter along back-left wall: counter, warm display, menu board
+    const counterMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.55 });
+    box(4.6, 1.08, 0.85, counterMat, -5.4, rowY(6) + 0.54, 12.9);
+    box(4.7, 0.07, 0.95, mat.gold, -5.4, rowY(6) + 1.12, 12.9);
+    const display = box(4.2, 0.62, 0.55, new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xcc8833, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 }), -5.4, rowY(6) + 1.48, 13.05);
+    void display;
+    const menuTex = canvasTexture((g, w, h) => {
+      g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.textAlign = 'left';
+      g.fillStyle = '#ffd9a0'; g.font = '900 40px Arial'; g.fillText('SNACKS', 28, 52);
+      g.fillStyle = '#fff'; g.font = '600 30px Arial';
+      ['Popcorn  ₹149', 'Samosa  ₹79', 'Kachori  ₹69', 'Coke  ₹99', 'Cookie  ₹59'].forEach((t, i) => g.fillText(t, 28, 104 + i * 40));
+    }, 384, 320);
+    const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.42), new THREE.MeshBasicMaterial({ map: menuTex }));
+    menu.position.set(-5.4, 3.1 + rowY(6), 13.9); menu.rotation.y = Math.PI; scene.add(menu);
+    // ticket checker figure by the door
+    const person = (x, y, z, skin, cloth, scale = 1) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.78, 0.3, 3, 0.12), new THREE.MeshStandardMaterial({ color: cloth, roughness: 0.85 }));
+      body.position.y = 0.95; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), new THREE.MeshStandardMaterial({ color: skin, roughness: 0.65 }));
+      head.position.y = 1.58; g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.9 }));
+      hair.position.y = 1.62; g.add(hair);
+      for (const sx of [-0.34, 0.34]) {
+        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.62, 0.14, 2, 0.06), body.material);
+        arm.position.set(sx, 0.98, 0); arm.rotation.z = sx < 0 ? 0.18 : -0.18; g.add(arm);
+      }
+      g.position.set(x, y, z); g.scale.setScalar(scale); scene.add(g); return g;
+    };
+    const checker = person(-7.15, rowY(6), 12.55, 0xb07a4f, 0x7f1d1d);
+    checker.rotation.y = Math.PI + 0.5;
+    const stub = box(0.3, 0.18, 0.02, new THREE.MeshBasicMaterial({ color: 0xffffff }), -6.78, rowY(6) + 1.05, 12.3);
+    stub.rotation.y = 0.5;
+    // projector booth window + beam to screen (dust in the light)
+    box(1.5, 0.8, 0.15, mat.black, 0, 7.9, 13.95);
+    const beamGeo = new THREE.ConeGeometry(3.4, 27.5, 32, 1, true);
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2d8, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(0, 6.15, 0.1); beam.rotation.x = -Math.PI / 2 + 0.125; scene.add(beam);
+    const dustCount = lowEnd ? 120 : 320;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      const t = Math.random(); const rad = 0.25 + t * 2.6;
+      dustPos[i * 3] = (Math.random() - 0.5) * rad;
+      dustPos[i * 3 + 1] = 7.75 - t * 3.1 + (Math.random() - 0.5) * rad * 0.55;
+      dustPos[i * 3 + 2] = 13.6 - t * 27.2;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffe9c4, size: 0.035, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    scene.add(dust);
+    // snack tray that appears on your armrest once seated with snacks
+    const trayGroup = new THREE.Group();
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.26, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xe50914, roughness: 0.6, side: THREE.DoubleSide }));
+    bucket.position.y = 0.13; trayGroup.add(bucket);
+    const corn = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), new THREE.MeshStandardMaterial({ color: 0xfff3c4, roughness: 1 }));
+    corn.scale.y = 0.55; corn.position.y = 0.28; trayGroup.add(corn);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
+    cup.position.set(0.3, 0.1, 0.05); trayGroup.add(cup);
+    trayGroup.visible = false; scene.add(trayGroup);
     const exitSign2 = exitSign.clone(); exitSign2.position.set(-10.92, 3.6, -11.5); exitSign2.rotation.y = Math.PI / 2; scene.add(exitSign2);
 
     // ---------- seats (instanced recliners, click any to sit) ----------
@@ -294,14 +379,14 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     screenLight.position.set(0, 4.8, -13.2);
     screenLight.target.position.set(0, 1.6, 6);
     screenLight.castShadow = true;
-    screenLight.shadow.mapSize.set(1024, 1024);
+    screenLight.shadow.mapSize.set(lowEnd ? 512 : 1024, lowEnd ? 512 : 1024);
     screenLight.shadow.bias = -0.0004;
     scene.add(screenLight, screenLight.target);
     const doorLight = new THREE.PointLight(0xffc98a, 60, 12, 1.8);
-    doorLight.position.set(8.8, 3.4 + rowY(6), 12.8); scene.add(doorLight);
+    doorLight.position.set(-8.8, 3.4 + rowY(6), 12.8); scene.add(doorLight);
 
     // ---------- player state: walk physics / sit tween ----------
-    const START = { pos: new THREE.Vector3(9.45, rowY(6) + 1.68, 12.55), yaw: 0.4, pitch: -0.03 };
+    const START = { pos: new THREE.Vector3(-9.3, rowY(6) + 1.68, 11.9), yaw: -0.42, pitch: -0.02 };
     const player = {
       pos: START.pos.clone(), vel: new THREE.Vector3(),
       yaw: START.yaw, pitch: START.pitch, bob: 0, roll: 0,
@@ -344,14 +429,15 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const sitInSeat = (index, announce = true) => {
       const s = seats[index];
       player.seatIndex = index;
-      const eye = new THREE.Vector3(s.x, s.y + 1.46, s.z + 0.3);
+      const eye = new THREE.Vector3(s.x, s.y + 1.6, s.z + 0.48);
       const lookYaw = Math.atan2(-(0 - eye.x), -(SCREEN.z - eye.z)) + Math.PI;
       const yawToScreen = Math.atan2(eye.x - 0, eye.z - SCREEN.z);
       const pitchToScreen = Math.atan2(SCREEN.cy - eye.y,
-        Math.hypot(eye.x, eye.z - SCREEN.z)) * 0.82;
+        Math.hypot(eye.x, eye.z - SCREEN.z)) * 0.92;
       setModeBoth('sitting', `Row ${'ABCDEFG'[s.row]} · Seat ${s.num}`);
       tweenTo(eye, yawToScreen, pitchToScreen, 1.5, () => setModeBoth('seated'));
       if (announce) onSeatPickRef.current?.(s.tier);
+      setTimeout(emitPresence, 60);
       void lookYaw;
     };
     const standUp = () => {
@@ -360,7 +446,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const aisleX = s.x < -3.8 ? -3.88 : s.x > 3.8 ? 3.88 : (s.x <= 0 ? -3.88 : 3.88);
       setModeBoth('sitting');
       tweenTo(new THREE.Vector3(aisleX, s.y + 1.68, s.z + 0.4), 0, -0.03, 1.1,
-        () => { player.seatIndex = -1; setModeBoth('walk'); setSeatLabel(''); });
+        () => { player.seatIndex = -1; setModeBoth('walk'); setSeatLabel(''); emitPresence(); });
     };
     apiRef.current = {
       sitPreset: (tier) => {
@@ -375,6 +461,50 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         tweenTo(START.pos, START.yaw, START.pitch, 1.2, () => setModeBoth('walk'));
       },
     };
+
+    // ---------- multiplayer avatars: friends sit beside you in real time ----------
+    const peerFigures = new Map(); // socketId -> {group, seatIndex}
+    const occupied = new Map(); // seatIndex -> name
+    const nameSprite = (text) => {
+      const tex = canvasTexture((g, w, h) => {
+        g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(6, 18, w - 12, 52, 26); g.fill();
+        g.fillStyle = '#fff'; g.font = '700 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(text).slice(0, 16), w / 2, h / 2 + 2);
+      }, 320, 88);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      sp.scale.set(1.15, 0.32, 1); return sp;
+    };
+    const emitPresence = () => {
+      const s = seats[player.seatIndex];
+      socketRef.current?.emit?.('theater-presence', {
+        seatIndex: player.seatIndex, row: s?.row ?? -1, num: s?.num ?? 0,
+        name: selfRef.current.selfName, avatarConfig: selfRef.current.avatarConfig || null,
+        state: player.mode,
+      });
+    };
+    const upsertPeer = (id, data) => {
+      if (!id || !data || typeof data.seatIndex !== 'number') return;
+      const old = peerFigures.get(id);
+      if (old) { scene.remove(old.group); if (occupied.get(old.seatIndex) === old.name) occupied.delete(old.seatIndex); peerFigures.delete(id); }
+      if (data.seatIndex < 0 || !seats[data.seatIndex]) { setPeerCount(peerFigures.size); return; }
+      const s = seats[data.seatIndex];
+      const cfg = data.avatarConfig || {};
+      const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92);
+      g.rotation.y = Math.PI; // face the screen, like a real audience member
+      const label = nameSprite(data.name || 'Friend'); label.position.set(0, 2.05, 0); g.add(label);
+      peerFigures.set(id, { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend' });
+      occupied.set(data.seatIndex, data.name || 'Friend');
+      setPeerCount(peerFigures.size);
+    };
+    const onPresence = (data) => upsertPeer(data?.senderId, data);
+    const onPresenceRequest = () => emitPresence();
+    const onPresenceLeave = ({ senderId } = {}) => upsertPeer(senderId, { seatIndex: -1 });
+    const sock = socketRef.current;
+    sock?.on?.('theater-presence', onPresence);
+    sock?.on?.('theater-presence-request', onPresenceRequest);
+    sock?.on?.('theater-presence-leave', onPresenceLeave);
+    sock?.emit?.('theater-presence-request');
+    const presenceTimer = setInterval(emitPresence, 8000);
 
     // ---------- input: drag look, click seat, keys, joystick ----------
     const raycaster = new THREE.Raycaster();
@@ -416,7 +546,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
             const s = seats[idx];
             hoverRing.position.set(s.x, s.y + 0.07, s.z);
             hoverRing.visible = true;
-            setHoverLabel(`Row ${'ABCDEFG'[s.row]} · Seat ${s.num} — click to sit`);
+            setHoverLabel(occupied.has(idx) ? `Row ${'ABCDEFG'[s.row]} · Seat ${s.num} — ${occupied.get(idx)} is sitting here` : `Row ${'ABCDEFG'[s.row]} · Seat ${s.num} — click to sit`);
             el.style.cursor = 'pointer';
           } else {
             hoverRing.visible = false; setHoverLabel(''); el.style.cursor = 'grab';
@@ -428,9 +558,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (!drag || e.pointerId !== drag.id) return;
       const wasClick = drag.moved < 10 && performance.now() - drag.t < 1000;
       drag = null;
-      if (wasClick && player.mode !== 'sitting') {
+      if (wasClick && player.mode !== 'sitting' && phaseRef.current === 'hall') {
         const idx = pickSeat(e);
-        if (idx >= 0 && idx !== player.seatIndex) sitInSeat(idx);
+        if (idx >= 0 && idx !== player.seatIndex && !occupied.has(idx)) sitInSeat(idx);
       }
     };
     el.style.cursor = 'grab';
@@ -489,8 +619,12 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const clock = new THREE.Clock();
     let raf; let lightMix = lightsRef.current ? 1 : 0; // 1 = dim
     const tmpV = new THREE.Vector3();
-    const animate = () => {
+    let lastFrame = 0;
+    const animate = (tms = 0) => {
       raf = requestAnimationFrame(animate);
+      if (document.hidden) return;
+      if (lowEnd && tms - lastFrame < 33) return; // 30fps cap on phones
+      lastFrame = tms;
       const dtRaw = Math.min(clock.getDelta(), 0.25);
       const dt = Math.min(dtRaw, 0.05);
       const now = clock.elapsedTime;
@@ -537,7 +671,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const breathe = player.mode === 'seated' ? Math.sin(now * 1.15) * 0.008 : 0;
       camera.position.set(player.pos.x, player.pos.y + bobY + breathe, player.pos.z);
       camera.rotation.set(player.pitch, player.yaw, player.roll);
-      const targetFov = player.mode === 'seated' ? 57 : 66;
+      const targetFov = player.mode === 'seated' ? 53 : 66;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = lerp(camera.fov, targetFov, dt * 3.2);
         camera.updateProjectionMatrix();
@@ -556,7 +690,32 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       starMat.opacity = lerp(0.45, 0.95, dim) * (0.86 + Math.sin(now * 2.2) * 0.14);
       renderer.toneMappingExposure = lerp(1.24, 1.1, dim);
 
+      beamMat.opacity = lerp(0.02, 0.065, dim) * (0.92 + Math.sin(now * 23) * 0.08);
+      dust.rotation.y = Math.sin(now * 0.05) * 0.01;
+      dust.position.y = Math.sin(now * 0.35) * 0.05;
+      const mySeat = seats[player.seatIndex];
+      const hasSnacks = Object.values(trayRef.current).some((n) => n > 0);
+      trayGroup.visible = Boolean(mySeat && hasSnacks && player.mode === 'seated');
+      if (trayGroup.visible) trayGroup.position.set(mySeat.x + 0.66, mySeat.y + 1.0, mySeat.z - 0.3);
       renderer.render(scene, camera);
+      // Foreground occlusion: seat backs in the row ahead must cover the
+      // movie (DOM player is above canvas) — project them as silhouettes.
+      fgRefs.current.forEach((fg, i) => {
+        if (!fg) return;
+        const ahead = mySeat && player.mode === 'seated' && mySeat.row > 0
+          ? seats.filter((x) => x.row === mySeat.row - 1 && Math.abs(x.x - mySeat.x) <= 3.2)[i] : null;
+        if (!ahead) { fg.style.opacity = '0'; return; }
+        const top = new THREE.Vector3(ahead.x, ahead.y + 2.02, ahead.z + 0.55).project(camera);
+        const bot = new THREE.Vector3(ahead.x, ahead.y + 0.4, ahead.z + 0.55).project(camera);
+        const w = mount.clientWidth; const h = mount.clientHeight;
+        if (top.z > 1 || bot.z > 1) { fg.style.opacity = '0'; return; }
+        const cx = (top.x * 0.5 + 0.5) * w; const ty = (-top.y * 0.5 + 0.5) * h;
+        const by = (-bot.y * 0.5 + 0.5) * h;
+        const width = Math.max(54, (by - ty) * 0.64);
+        fg.style.opacity = '1';
+        fg.style.transform = `translate(${cx - width / 2}px, ${ty}px)`;
+        fg.style.width = `${width}px`; fg.style.height = `${Math.max(40, by - ty)}px`;
+      });
 
       // project the movie player onto the screen quad
       const wrap = playerWrapRef.current;
@@ -570,7 +729,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
           const p = c.clone().project(camera);
           return [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h];
         });
-        const m = visible ? homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], pts) : null;
+        const m = visible && phaseRef.current === 'hall' ? homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], pts) : null;
         if (m) {
           wrap.style.transform = m;
           wrap.style.opacity = '1';
@@ -585,6 +744,11 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
 
     return () => {
       cancelAnimationFrame(raf);
+      clearInterval(presenceTimer);
+      sock?.off?.('theater-presence', onPresence);
+      sock?.off?.('theater-presence-request', onPresenceRequest);
+      sock?.off?.('theater-presence-leave', onPresenceLeave);
+      socketRef.current?.emit?.('theater-presence', { seatIndex: -1, name: selfRef.current.selfName });
       ro.disconnect();
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
@@ -622,9 +786,45 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     <div className={`cw2-viewstage theater-3d seat-${seat} ${lightsDim ? 'lights-dim' : 'lights-bright'}`}
       data-testid="cowatch-stage-theater">
       <div className="cw2-theater-mount" ref={mountRef} />
-      <div className="cw2-theater-player" ref={playerWrapRef} data-testid="cowatch-theater-player">
+      <div className="cw2-theater-player" ref={playerWrapRef} data-testid="cowatch-theater-player"
+        style={{ filter: ENHANCE[enhance] || 'none' }}>
         {children}
       </div>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="cw2-theater-fgseat" aria-hidden="true"
+          ref={(el) => { fgRefs.current[i] = el; }} />
+      ))}
+      {phase === 'lobby' && (
+        <div className="cw2-theater-lobby" data-testid="cowatch-theater-lobby">
+          <span className="cw2-lobby-brand">Co<b>Watch</b> · SCREEN 1</span>
+          <b className="cw2-lobby-title">{title}</b>
+          <span className="cw2-lobby-sub"><Ticket size={14} strokeWidth={1.5} /> Ticket checked · Row any · Seat any{peerCount ? ` · ${peerCount} friend${peerCount > 1 ? 's' : ''} inside` : ''}</span>
+          <div className="cw2-lobby-btns">
+            <button type="button" className="primary" data-testid="cowatch-theater-enter"
+              onClick={() => setPhase('hall')}>Enter Screen 1</button>
+            <button type="button" data-testid="cowatch-theater-counter"
+              onClick={() => setCounterOpen((v) => !v)}><Popcorn size={14} strokeWidth={1.5} /> Snack counter</button>
+          </div>
+          {counterOpen && (
+            <div className="cw2-snack-counter" data-testid="cowatch-snack-counter">
+              {SNACKS.map(([id, label, price]) => (
+                <div key={id} className="cw2-snack-row">
+                  <span>{label}</span><em>₹{price}</em>
+                  <button type="button" aria-label={`Remove ${label}`}
+                    onClick={() => setTray((t) => ({ ...t, [id]: Math.max(0, (t[id] || 0) - 1) }))}>−</button>
+                  <b>{tray[id] || 0}</b>
+                  <button type="button" aria-label={`Add ${label}`} data-testid={`cowatch-snack-${id}`}
+                    onClick={() => setTray((t) => ({ ...t, [id]: (t[id] || 0) + 1 }))}>+</button>
+                </div>
+              ))}
+              <div className="cw2-snack-total">
+                <span>Tray total ₹{SNACKS.reduce((sum, [id, , price]) => sum + (tray[id] || 0) * price, 0)}</span>
+                <span className="cw2-snack-note"><Cookie size={13} strokeWidth={1.5} /> Counter payment opening soon — tray rides to your seat, no charge yet.</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="cw2-theater-crosshair" aria-hidden="true" />
       <div className="cw2-theater-joystick" data-testid="cowatch-theater-joystick" aria-hidden="true">
         <span />
@@ -651,8 +851,22 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
           </>
         )}
       </div>
+      <div className="cw2-theater-enhance" role="group" aria-label="Picture enhance">
+        <Sparkles size={13} strokeWidth={1.5} />
+        {Object.keys(ENHANCE).map((id) => (
+          <button key={id} type="button" data-testid={`cowatch-enhance-${id}`}
+            className={enhance === id ? 'on' : ''} aria-pressed={enhance === id}
+            onClick={() => { setEnhance(id); localStorage.setItem('cw-enhance', id); }}>
+            {id === 'off' ? 'Original' : id[0].toUpperCase() + id.slice(1)}
+          </button>
+        ))}
+        <button type="button" data-testid="cowatch-theater-snacks" aria-label="Snack counter"
+          onClick={() => { setPhase('lobby'); setCounterOpen(true); }}>
+          <Popcorn size={13} strokeWidth={1.5} /> Snacks
+        </button>
+      </div>
       <span className="cw2-seat-label">
-        {mode === 'seated' ? seatLabel : `${seat} seat`} · theatrical sound{lightsDim ? ' · lights dim' : ''}
+        {mode === 'seated' ? seatLabel : `${seat} seat`} · theatrical sound{lightsDim ? ' · lights dim' : ''}{peerCount ? ` · ${peerCount} inside` : ''}
       </span>
     </div>
   );
