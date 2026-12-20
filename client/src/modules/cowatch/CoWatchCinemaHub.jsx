@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Headphones, Link2, Maximize, Mic, MicOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Headphones, Lightbulb, Link2, Maximize, MessageCircle, Mic, MicOff, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useWebRTC } from '../../core/useWebRTC.js';
 import { getSignalingUrl } from '../../core/signalingConfig.js';
@@ -9,6 +9,7 @@ import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
 import CoWatchPlayer from './components/CoWatchPlayer.jsx';
 import ShortsFeed from './components/ShortsFeed.jsx';
+import TheaterStage from './components/TheaterStage.jsx';
 import { LIVE_CHANNELS, CHANNEL_GROUPS, channelById, seriesOf, parseTitle, displayName, fullDisplayTitle, liveEmbedUrl, liveFallbackUrl } from './liveChannels.js';
 import { tmdbPoster } from './tmdb.js';
 import { POKEMON_SEASONS, POKEMON_UNAVAILABLE, pokemonEpisodeMovie } from './pokemonCatalog.js';
@@ -92,10 +93,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [camMenu, setCamMenu] = useState(false);
   const [soundMenu, setSoundMenu] = useState(false);
   const [camModeState, setCamModeState] = useState('studio');
-  const [chatHidden, setChatHidden] = useState(false);
+  const [chatHidden, setChatHidden] = useState(true); // chat is a small overlay button, never a column
+  const [seenMsgs, setSeenMsgs] = useState(0);
+  const [lightsDim, setLightsDim] = useState(() => localStorage.getItem('cw-theater-lights') !== 'bright');
   const [soloUi, setSoloUi] = useState(true); // solo top-left overlay, auto-hides when idle
   const soloTimer = useRef(null);
-  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 3500); };
+  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 5000); };
   const holdSolo = () => { clearTimeout(soloTimer.current); setSoloUi(true); };
   useEffect(() => () => clearTimeout(soloTimer.current), []);
   const [soundVol, setSoundVol] = useState(90);
@@ -201,6 +204,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
               className={seat === id ? 'on' : ''} aria-pressed={seat === id}
               onClick={() => chooseSeat(id)}>{label}</button>
           ))}
+          <button type="button" data-testid="cowatch-theater-lights" aria-pressed={lightsDim}
+            className={lightsDim ? 'on' : ''} title="Dim the theater lights"
+            onClick={() => { const next = !lightsDim; setLightsDim(next); localStorage.setItem('cw-theater-lights', next ? 'dim' : 'bright'); }}>
+            <Lightbulb size={13} strokeWidth={1.5} /> {lightsDim ? 'Lights dim' : 'Lights bright'}
+          </button>
         </span>
       )}
     </div>
@@ -216,13 +224,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>
     );
     if (viewMode === 'theater') return (
-      <div className={`cw2-viewstage theater seat-${seat}`} data-testid="cowatch-stage-theater">
-        <div className="cw2-theater-zoom">
-          <img src="/cowatch/theater-room.webp" alt="Ultra realistic 3D cinema theater" />
-          <div className="cw2-view-screen theater-screen">{content}</div>
-        </div>
-        <span className="cw2-seat-label">{seat} seat · theatrical sound</span>
-      </div>
+      <TheaterStage seat={seat} lightsDim={lightsDim} onSeatPick={(tier) => { if (tier !== seat) chooseSeat(tier); }}>{content}</TheaterStage>
     );
     return content;
   };
@@ -335,26 +337,34 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>}
     </div>
   );
-  const soloBar = (header, extra = null) => (
-    <div className={`cw2-solo-bar ${soloUi ? 'show' : 'hide'}`} data-testid="cowatch-solo-bar"
+  // Small auto-hide overlay bar (solo + together): stage underneath is
+  // always full-dimension; nothing here ever resizes the screen.
+  const overlayBar = (header, extra = null, testId = 'cowatch-room-bar') => (
+    <div className={`cw2-solo-bar ${soloUi ? 'show' : 'hide'}`} data-testid={testId}
       onMouseEnter={holdSolo} onMouseLeave={wakeSolo} onFocus={holdSolo} onBlur={wakeSolo}>
       {header}{viewModePicker}{extra}
     </div>
   );
-  const chatPanel = (header, belowHeader = null) => (chatHidden ? (
+  const soloBar = (header, extra = null) => overlayBar(header, extra, 'cowatch-solo-bar');
+  const unread = Math.max(0, (rtc.chatMessages || []).length - seenMsgs);
+  const chatPanel = () => (chatHidden ? (
     <button type="button" className="cw2-chat-show" data-testid="cowatch-chat-show"
-      aria-label="Show chat" title="Show chat" onClick={() => setChatHidden(false)}>
-      <ChevronRight size={16} strokeWidth={1.5} />
+      aria-label="Show chat" title="Show chat"
+      onClick={() => { setChatHidden(false); setSeenMsgs((rtc.chatMessages || []).length); }}>
+      <MessageCircle size={16} strokeWidth={1.5} /> Chat
+      {unread > 0 && <em className="cw2-chat-badge">{unread}</em>}
     </button>
   ) : (
-    <div className="cw2-chat">
-      <button type="button" className="cw2-chat-hide" data-testid="cowatch-chat-hide"
-        aria-label="Hide chat" title="Hide chat" onClick={() => setChatHidden(true)}>
-        <ChevronLeft size={15} strokeWidth={1.5} />
-      </button>
-      {header}
-      {belowHeader}
-      <b className="cw2-chat-label">Chat</b>
+    <div className="cw2-chat cw2-chat-overlay">
+      <div className="cw2-chat-head">
+        <b className="cw2-chat-label">Chat</b>
+        <span className="cw2-live-state">{rtc.connected ? '● Live' : '○ Connecting…'}</span>
+        <button type="button" className="cw2-chat-hide" data-testid="cowatch-chat-hide"
+          aria-label="Hide chat" title="Hide chat"
+          onClick={() => { setChatHidden(true); setSeenMsgs((rtc.chatMessages || []).length); }}>
+          <X size={15} strokeWidth={1.5} />
+        </button>
+      </div>
       <div className="cw2-msgs">
         {(rtc.chatMessages || []).map((msg, i) => (
           <p key={msg.id || i}><b>{msg.username || msg.sender || 'Friend'}:</b> {msg.text || msg.message}</p>
@@ -404,12 +414,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>
     );
     return (
-      <div className="cw2 cw2-fullscreen" onMouseMove={live.solo ? wakeSolo : undefined} onTouchStart={live.solo ? wakeSolo : undefined}>
-        {!live.solo && chatPanel(header, <>{viewModePicker}{channelList}</>)}
+      <div className="cw2 cw2-fullscreen" onMouseMove={wakeSolo} onTouchStart={wakeSolo}>
         <div className="cw2-full-stage">
-          {live.solo && soloBar(header, channelList)}
           {viewingStage(livePlayer)}
         </div>
+        {live.solo ? soloBar(header, channelList) : overlayBar(header, channelList)}
+        {!live.solo && chatPanel()}
         {!live.solo && cameraOverlay}
       </div>
     );
@@ -424,15 +434,15 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       invite: room.solo ? null : inviteLink, solo: room.solo,
     });
     return (
-      <div className="cw2 cw2-fullscreen" onMouseMove={room.solo ? wakeSolo : undefined} onTouchStart={room.solo ? wakeSolo : undefined}>
-        <div className={`cw2-room ${room.solo || chatHidden ? "solo" : ""}`}>
-          {!room.solo && chatPanel(header, viewModePicker)}
+      <div className="cw2 cw2-fullscreen" onMouseMove={wakeSolo} onTouchStart={wakeSolo}>
+        <div className="cw2-room solo">
           <div className="cw2-stage">
-            {room.solo && soloBar(header)}
             {viewingStage(<CoWatchPlayer ref={playerRef} movie={m} title={fullDisplayTitle(m)}
               onSync={room.solo ? undefined : emit} />)}
           </div>
         </div>
+        {room.solo ? soloBar(header) : overlayBar(header)}
+        {!room.solo && chatPanel()}
         {!room.solo && cameraOverlay}
       </div>
     );

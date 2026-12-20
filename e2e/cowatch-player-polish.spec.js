@@ -53,15 +53,19 @@ test('cowatch player polish: circles, dropdowns, title cover, chat arrow', async
   await expect(page.locator('.cw2-stage')).not.toContainText('Camera is off');
   await expect(page.locator('.cw2-stage')).not.toContainText('Turn on camera');
 
-  // Chat hide arrow -> stage widens; show arrow brings chat back.
+  // Chat is a small overlay button; opening/hiding it never resizes stage.
   const stageBefore = await page.locator('.cw2-stage').boundingBox();
+  await page.getByTestId('cowatch-chat-show').click();
+  await expect(page.locator('.cw2-chat-overlay')).toBeVisible();
+  const stageWithChat = await page.locator('.cw2-stage').boundingBox();
+  expect(Math.abs(stageWithChat.width - stageBefore.width)).toBeLessThan(2);
   await page.getByTestId('cowatch-chat-hide').click();
-  await expect(page.locator('.cw2-chat')).toHaveCount(0);
+  await expect(page.locator('.cw2-chat-overlay')).toHaveCount(0);
   await expect(page.getByTestId('cowatch-chat-show')).toBeVisible();
   const stageAfter = await page.locator('.cw2-stage').boundingBox();
-  expect(stageAfter.width).toBeGreaterThan(stageBefore.width + 200);
+  expect(Math.abs(stageAfter.width - stageBefore.width)).toBeLessThan(2);
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-player-polish-chat-hidden.png' });
   await page.getByTestId('cowatch-chat-show').click();
-  await expect(page.locator('.cw2-chat')).toBeVisible();
+  await expect(page.locator('.cw2-chat-overlay')).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-player-polish.png' });
 });

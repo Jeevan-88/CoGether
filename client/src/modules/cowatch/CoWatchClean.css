@@ -441,3 +441,51 @@
 .cw2-solo-bar .cw2-chat-channels button{flex:none;width:auto;padding:5px 10px;font-size:12px;white-space:nowrap}
 .cw2-solo-bar .cw2-chat-channels p{display:none}
 @media(max-width:860px){.cw2-solo-bar{top:10px;left:10px;max-width:calc(100% - 20px)}.cw2-solo-bar .cw2-chat-title b{max-width:130px}}
+
+/* Theater 3D walkable + chat overlay (owner screenshot): stage always
+   full-dimension, chat is a small floating button + glass overlay on
+   top of the image, hiding it never changes screen size. */
+.cw2-fullscreen .cw2-room{display:block;height:100dvh}
+.cw2-fullscreen .cw2-stage{height:100dvh}
+.cw2-chat-show{position:absolute;left:14px;bottom:16px;top:auto;transform:none;z-index:42;width:auto;height:38px;padding:0 16px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:rgba(8,8,8,.72);backdrop-filter:blur(12px);color:#fff;display:flex;align-items:center;gap:7px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.cw2-chat-show:hover{background:rgba(255,255,255,.2)}
+.cw2-chat-badge{font-style:normal;background:#e50914;color:#fff;border-radius:999px;min-width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;padding:0 5px}
+.cw2-chat-overlay{position:absolute;left:14px;bottom:64px;z-index:42;width:min(332px,calc(100vw - 28px));height:min(520px,calc(100dvh - 190px));border:1px solid rgba(255,255,255,.3);border-radius:22px;background:rgba(10,10,12,.86);backdrop-filter:blur(16px);box-shadow:0 24px 60px rgba(0,0,0,.65);padding:14px;display:flex;flex-direction:column}
+.cw2-chat-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.cw2-chat-head .cw2-live-state{margin-left:auto;padding:0}
+.cw2-chat-overlay .cw2-chat-hide{position:static;width:28px;height:28px;flex:none}
+.cw2-chat-overlay .cw2-msgs{flex:1;overflow:auto}
+.cw2-chat-overlay form{display:flex;gap:8px;margin-top:10px}
+.cw2-chat-overlay form input{flex:1;min-width:0;padding:10px 14px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:inherit}
+.cw2-chat-overlay form .cw2-btn{padding:9px 18px;font-size:14px}
+/* compact room bar controls */
+.cw2-solo-bar .cw2-av-row{margin:0;gap:16px;align-items:center}
+.cw2-solo-bar .cw2-circle-btn{width:36px;height:36px}
+.cw2-solo-bar .cw2-live-state{display:none}
+.cw2-solo-bar .cw2-viewmodes button{display:inline-flex;align-items:center;gap:5px}
+/* walkable 3D theater */
+.cw2-viewstage.theater-3d{position:relative;flex:1;min-height:0;height:100%;overflow:hidden;background:#050507;perspective:none}
+.cw2-theater-mount{position:absolute;inset:0}
+.cw2-theater-canvas{display:block;width:100%;height:100%}
+.cw2-theater-player{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;z-index:3;overflow:hidden;background:#000;will-change:transform}
+.cw2-theater-player>.cw-player,.cw2-theater-player>.cw2-live-frame{position:absolute;inset:0;height:100%}
+.cw2-theater-crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 6px rgba(0,0,0,.8);z-index:4;pointer-events:none}
+.cw2-theater-hud{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;background:rgba(8,8,10,.68);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 8px 7px 16px;backdrop-filter:blur(12px);max-width:calc(100% - 180px)}
+.cw2-theater-hud-label{display:inline-flex;align-items:center;gap:7px;color:#f2f2f2;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw2-theater-hud button{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:12.5px;font-weight:600;padding:6px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.cw2-theater-hud button:hover{background:#fff;color:#000}
+.cw2-theater-joystick{display:none;position:absolute;left:22px;bottom:74px;z-index:6;width:104px;height:104px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);touch-action:none}
+.cw2-theater-joystick span{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(255,255,255,.85)}
+@media(hover:none){.cw2-theater-joystick{display:block}.cw2-theater-hud{bottom:16px;max-width:calc(100% - 150px);left:auto;right:14px;transform:none}}
+.cw2-viewstage.theater-3d .cw2-seat-label{bottom:auto;top:14px;right:14px;left:auto;transform:none}
+/* smaller player controls inside theater/retro screens: movie stays visible */
+.cw2-theater-player .cw-player-bar,.cw2-view-screen .cw-player-bar{padding:16px 14px 9px}
+.cw2-theater-player .cw-player-row button,.cw2-view-screen .cw-player-row button{padding:5px 7px;font-size:13px}
+.cw2-theater-player .cw-player-row svg,.cw2-view-screen .cw-player-row svg{width:18px;height:18px}
+.cw2-theater-player .cw-player-bigplay,.cw2-view-screen .cw-player-bigplay{width:58px;height:58px}
+.cw2-theater-player .cw-time,.cw2-view-screen .cw-time{font-size:12.5px}
+.cw2-theater-player .cw-volume,.cw2-view-screen .cw-volume{width:58px}
+.cw2-theater-player .cw-seek,.cw2-view-screen .cw-seek{height:4px}
+@media(max-width:860px){.cw2-chat-overlay{height:min(440px,calc(100dvh - 170px))}.cw2-theater-hud-label{font-size:12px}}
+.cw2-fullscreen .cw2-chat-overlay{width:min(332px,calc(100vw - 28px));height:min(520px,calc(100dvh - 190px));flex:none}
+@media(max-width:860px){.cw2-fullscreen .cw2-chat-overlay{width:calc(100vw - 28px);height:min(440px,calc(100dvh - 170px));flex:none}}

@@ -47,4 +47,16 @@ ok(player.includes("closest('.cw2-fullscreen')"), 'our fullscreen keeps chat+cam
 ok(player.includes('5000'), 'controls auto-hide after 5s');
 ok(player.includes('cowatch-language') && player.includes('Hindi — not available'), 'language menu honest');
 ok(hub.includes('solo: room.solo') && hub.includes('{!solo &&'), 'solo no chat/camera controls');
+// Walkable 3D theater + chat overlay (owner screenshot)
+const theater = fs.readFileSync('client/src/modules/cowatch/components/TheaterStage.jsx', 'utf8');
+ok(theater.includes("from 'three'") && theater.includes('InstancedMesh'), 'true Three.js theater, instanced recliners');
+ok(theater.includes('START') && theater.includes('EXIT') && theater.includes('door'), 'enter through entrance door');
+ok(theater.includes("'w'") && theater.includes('player.vel') && theater.includes('collide'), 'WASD walk physics + collision');
+ok(theater.includes('pickSeat') && theater.includes('sitInSeat') && theater.includes('standUp'), 'click any seat to sit / stand');
+ok(theater.includes('homography') && theater.includes('cowatch-theater-player'), 'movie projected onto 3D screen');
+ok(theater.includes('lightsDim') && theater.includes('starMat'), 'lights dim + star ceiling');
+ok(theater.includes('cowatch-theater-joystick'), 'touch joystick');
+ok(hub.includes('cw2-chat-overlay') && hub.includes('MessageCircle'), 'chat small overlay button');
+ok(css.includes('.cw2-chat-overlay{position:absolute'), 'chat overlays image, stage full-dimension');
+ok(hub.includes('cowatch-theater-lights'), 'lights dim toggle');
 console.log(`cowatch_custom_player ${n}/${n}`);
