@@ -5,7 +5,7 @@ test('shorts serials: parts, trial lock, Telugu roast 18+ gate', async ({ page }
   await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
   await page.locator('button', { hasText: 'Shorts' }).first().click();
   await expect(page.locator('.cws-head')).toContainText('Shorts Serials');
-  await expect(page.locator('.cws-card')).toHaveCount(7);
+  await expect(page.locator('.cws-card')).toHaveCount(8);
   await expect(page.locator('.cws-trial')).toContainText('Free trial ended');
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-shorts-serials.png' });
   await page.locator('.cws-card', { hasText: 'AI Future Files' }).click();

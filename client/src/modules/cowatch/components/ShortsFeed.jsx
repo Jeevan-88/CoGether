@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Lock, Play } from 'lucide-react';
 import { buildSerials, trialState, partLocked, SHORTS_LANGUAGES, TRIAL_DAYS } from '../shortsSeries.js';
+import { ORIGINALS, EPISODES } from '../originalsSeries.js';
+import OriginalsPlayer, { EpisodeThumb } from './OriginalsPlayer.jsx';
 import './ShortsFeed.css';
 
 // Insta-scroll Shorts: story serials Part 1..N, cliffhanger next-next,
@@ -9,6 +11,7 @@ import './ShortsFeed.css';
 export default function ShortsFeed({ shorts, onExit, onWatch }) {
   const serials = useMemo(() => buildSerials(shorts), [shorts]);
   const [openId, setOpenId] = useState(null);
+  const [origEp, setOrigEp] = useState(null); // null | 'season' | episode index
   const [lang, setLang] = useState('en');
   const [ageOk, setAgeOk] = useState(() => sessionStorage.getItem('cw-shorts-18') === '1');
   const [watched, setWatched] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-shorts-watched') || '[]'); } catch { return []; } });
@@ -24,6 +27,46 @@ export default function ShortsFeed({ shorts, onExit, onWatch }) {
   const langNote = SHORTS_LANGUAGES.find((l) => l.code === lang)?.note;
   const markWatched = (id) => setWatched((w) => { const n = w.includes(id) ? w : [...w, id]; localStorage.setItem('cw-shorts-watched', JSON.stringify(n)); return n; });
   const nextPart = (i) => feedRef.current?.children[i + 1]?.scrollIntoView({ behavior: 'smooth' });
+
+  const langSelect = (
+    <label className="cws-lang"><select aria-label="Dubbing language" value={lang} onChange={(e) => setLang(e.target.value)}>
+      {SHORTS_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select><ChevronDown size={14} /></label>);
+
+  if (typeof origEp === 'number') {
+    const ep = EPISODES[origEp];
+    const locked = partLocked(ep.n, trial);
+    return (
+      <div className="cws">
+        <button className="cws-exit" onClick={() => setOrigEp('season')}><ArrowLeft size={16} /> {ORIGINALS.title}</button>
+        {langSelect}
+        {locked
+          ? <div className="cws-gate"><Lock size={30} /><h2>Episode {ep.n} is locked</h2>
+              <p>Your {TRIAL_DAYS}-day free trial ended. Keypass ₹49 unlocks the full season.</p>
+              <button className="cws-red" disabled>Keypass ₹49 — payment opening soon</button>
+              <span className="cws-dim">Episode 1–2 stay free. No fake checkout.</span></div>
+          : <OriginalsPlayer epIndex={origEp} lang={lang}
+              onNext={() => { markWatched(`orig-${ep.n}`); setOrigEp(origEp + 1); }}
+              onClose={() => { markWatched(`orig-${ep.n}`); setOrigEp('season'); }} />}
+      </div>);
+  }
+
+  if (origEp === 'season') return (
+    <div className="cws cws-home">
+      <button className="cws-exit" onClick={() => setOrigEp(null)}><ArrowLeft size={16} /> Shorts</button>
+      {langSelect}
+      <header className="cws-head"><span className="cws-trial">COGETHER ORIGINAL · OUR OWN CREATION</span>
+        <h1>{ORIGINALS.title}</h1><p>{ORIGINALS.season} — {ORIGINALS.hook}</p>
+        <p className="cws-dim">3D animal + stickman serial · 10 episodes · captions + dubbing voice in English / Telugu / Hindi / Tamil · every episode ends on a cliffhanger.</p></header>
+      <div className="cws-grid">{EPISODES.map((ep, i) => (
+        <button key={ep.n} className="cws-card" onClick={() => setOrigEp(i)}>
+          <EpisodeThumb ep={ep} />
+          <span className="cws-cardcopy"><b>Ep {ep.n} · {ep.title}</b>
+            <span>{ep.genre}</span><span>{ep.cliff}</span>
+            <span className="cws-play">{partLocked(ep.n, trial) ? <><Lock size={14} /> Keypass</> : <><Play size={14} /> Watch</>}
+              {watched.includes(`orig-${ep.n}`) && <> · <Check size={13} /> watched</>}</span></span>
+        </button>))}</div>
+    </div>
+  );
 
   if (open?.adult && !ageOk) return (
     <div className="cws"><button className="cws-exit" onClick={() => setOpenId(null)}><ArrowLeft size={16} /> Shorts</button>
@@ -76,7 +119,14 @@ export default function ShortsFeed({ shorts, onExit, onWatch }) {
           ? `${TRIAL_DAYS}-day free trial · ${trial.daysLeft} day${trial.daysLeft === 1 ? '' : 's'} left · then Keypass ₹49`
           : 'Free trial ended · Part 1–2 free · Keypass ₹49 unlocks all (payment opening soon)'}</span>
         <span className="cws-dim">Creators earn per view — payout lane opening soon, not live yet.</span></header>
-      <div className="cws-grid">{serials.map((s) => (
+      <div className="cws-grid">
+        <button className="cws-card cws-orig-card" onClick={() => setOrigEp('season')}>
+          <EpisodeThumb ep={EPISODES[0]} />
+          <span className="cws-cardcopy"><b>{ORIGINALS.title}</b>
+            <span>{ORIGINALS.tag}</span><span>{ORIGINALS.season} · 10 episodes · {ORIGINALS.hook}</span>
+            <span className="cws-play"><Play size={14} /> Start Episode 1</span></span>
+        </button>
+        {serials.map((s) => (
         <button key={s.id} className="cws-card" onClick={() => setOpenId(s.id)}>
           {s.thumb ? <img src={s.thumb} alt="" loading="lazy" /> : <span className="cws-nothumb">18+</span>}
           <span className="cws-cardcopy"><b>{s.title}</b>
