@@ -24,7 +24,20 @@ ok(player.includes("onSync?.('play'") && player.includes("onSync?.('pause'") && 
 ok(hub.includes('playerRef.current?.applySync'), 'sync apply');
 ok(hub.includes('<CoWatchPlayer'), 'player used for every movie');
 // Buttons in chat top, none over video
-ok(hub.includes('cw2-chat-top') && hub.includes('Invite friend') && hub.includes('⛶ Fullscreen'), 'chat-top buttons');
+ok(hub.includes('cw2-chat-top') && hub.includes('Invite friend') && hub.includes('Fullscreen'), 'chat-top buttons');
+// Circle cam/mic + arrow dropdowns (4 camera modes, sound options)
+ok(hub.includes('cw2-circle-btn') && hub.includes('cowatch-camera-options-arrow') && hub.includes('cowatch-sound-options-arrow'), 'circle cam/mic + arrows');
+for (const m of ['dock', 'custom', 'merge', 'studio']) ok(hub.includes(`['${m}'`), `camera mode ${m} in dropdown`);
+ok(hub.includes('cogether:player-sound') && player.includes('cogether:player-sound'), 'sound dropdown drives player');
+ok(hub.includes('cowatch-chat-hide') && hub.includes('cowatch-chat-show'), 'fullscreen chat hide/show arrow');
+ok(hub.includes('anyCameraOn') && hub.includes('hideOffPlaceholder'), 'no camera-off pill over player');
+// Premium thin-line white icons, no emoji glyphs in player
+ok(player.includes("from 'lucide-react'") && player.includes('strokeWidth={1.5}'), 'thin-line lucide icons');
+for (const e of ['▶','⏸','⏪','⏩','🔊','🔇','🎧','⬇','🗔','⛶']) ok(!player.includes(e), `no emoji ${e}`);
+const css = fs.readFileSync('client/src/modules/cowatch/CoWatchClean.css', 'utf8');
+ok(css.includes('.cw-shield.top.cw-yt-cover') && css.includes('linear-gradient(180deg,#000'), 'YouTube title strip fully covered');
+ok(player.includes('cw-yt-cover') && hub.includes('cw-yt-cover'), 'title cover in movie + live');
+ok(css.includes('.cw-seek{background:linear-gradient(90deg,#fff'), 'player white only');
 ok(hub.includes('aria-label="Camera"') && hub.includes('aria-label="Mic"'), 'camera/mic in chat top');
 ok(!hub.includes('cw2-syncbar') && !hub.includes('Sync play'), 'no sync buttons over video');
 ok(!hub.includes("replace('controls=0', 'controls=1')"), 'live YT controls stay hidden');

@@ -32,6 +32,7 @@ export default function MergedCameraStage({
   studioPositions = null,
   onStudioPositionsChange = null,
   personHeightRatio = null,
+  hideOffPlaceholder = false,
 }) {
   const isStudio = variant === 'studio';
   const [status, setStatus] = useState('loading');
@@ -351,7 +352,7 @@ export default function MergedCameraStage({
         </div>
       )}
 
-      {noOneOnCamera && (
+      {noOneOnCamera && !hideOffPlaceholder && (
         <div className="merged-stage-placeholder">
           <span role={mediaError ? 'alert' : 'status'}>
             {mediaError || (mediaState === 'starting' ? 'Starting camera…' : 'Camera is off')}

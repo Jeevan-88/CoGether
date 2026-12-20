@@ -1,4 +1,8 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Play, Pause, Rewind, FastForward, Volume2, VolumeX, Captions, Headphones, Download, PictureInPicture2, Maximize } from 'lucide-react';
+
+// Premium thin-line white icons only — no emoji glyphs in the player.
+const I = ({ Icon, size = 21 }) => <Icon size={size} strokeWidth={1.5} color="#fff" aria-hidden="true" />;
 
 // CoWatch custom premium player for every movie.
 // YouTube chrome is hidden as far as the embed API allows
@@ -205,6 +209,18 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
       flashNote(next ? 'Spatial audio on (wide stereo field).' : 'Spatial audio off.');
     } catch { flashNote('Spatial audio not available in this browser.'); }
   };
+  // Sound options dropdown in the chat top drives volume/mute/spatial.
+  useEffect(() => {
+    const onSound = (e) => {
+      const d = e.detail || {};
+      if (typeof d.volume === 'number') applyVolume(d.volume);
+      if (typeof d.muted === 'boolean' && d.muted !== muted) toggleMute();
+      if (typeof d.spatial === 'boolean' && d.spatial !== spatial) toggleSpatial();
+    };
+    window.addEventListener('cogether:player-sound', onSound);
+    return () => window.removeEventListener('cogether:player-sound', onSound);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [muted, spatial, volume, isYt]);
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else stageRef.current?.requestFullscreen?.().catch(() => {});
@@ -225,9 +241,9 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
             allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
           {/* Shields: swallow clicks on YouTube's title/logo/more-videos
               strips and centre logo; our bar sits above the bottom one. */}
-          <button type="button" className="cw-shield top" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay} />
+          <button type="button" className="cw-shield top cw-yt-cover" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay} />
           <button type="button" className="cw-shield centre" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay} />
-          <div className="cw-shield bottom" aria-hidden="true" />
+          <div className="cw-shield bottom cw-yt-cover" aria-hidden="true" />
         </>
       ) : (
         <video ref={videoRef} src={movie.streamUrl} preload="auto" playsInline crossOrigin="anonymous"
@@ -239,7 +255,7 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
           onLoadedMetadata={(e) => setDuration(e.target.duration || 0)} />
       )}
       {!playing && (
-        <button type="button" className="cw-player-bigplay" aria-label="Play" onClick={play}>▶</button>
+        <button type="button" className="cw-player-bigplay" aria-label="Play" onClick={play}><I Icon={Play} size={34} /></button>
       )}
       {note && <p className="cw-player-note" role="status">{note}</p>}
       <div className={`cw-player-bar ${showBar || !playing ? 'show' : ''}`}>
@@ -248,15 +264,15 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
           style={{ '--fill': `${duration ? (time / duration) * 100 : 0}%` }}
           onChange={(e) => seekTo(Number(e.target.value))} />
         <div className="cw-player-row">
-          <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>{playing ? '⏸' : '▶'}</button>
-          <button type="button" aria-label="Back 10 seconds" onClick={() => seekTo(Math.max(0, time - 10))}>⏪</button>
-          <button type="button" aria-label="Forward 10 seconds" onClick={() => seekTo(Math.min(duration || time + 10, time + 10))}>⏩</button>
-          <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute}>{muted || volume === 0 ? '🔇' : '🔊'}</button>
+          <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>{playing ? <I Icon={Pause} /> : <I Icon={Play} />}</button>
+          <button type="button" aria-label="Back 10 seconds" onClick={() => seekTo(Math.max(0, time - 10))}><I Icon={Rewind} size={19} /></button>
+          <button type="button" aria-label="Forward 10 seconds" onClick={() => seekTo(Math.min(duration || time + 10, time + 10))}><I Icon={FastForward} size={19} /></button>
+          <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute}>{muted || volume === 0 ? <I Icon={VolumeX} size={19} /> : <I Icon={Volume2} size={19} />}</button>
           <input className="cw-volume" type="range" min="0" max="100" value={muted ? 0 : volume}
             aria-label="Volume" onChange={(e) => applyVolume(Number(e.target.value))} />
           <span className="cw-time">{fmt(time)} / {fmt(duration)}</span>
           <span className="cw-player-spacer" />
-          <button type="button" className={cc ? 'on' : ''} aria-label="Captions" aria-pressed={cc} onClick={toggleCc}>CC</button>
+          <button type="button" className={cc ? 'on' : ''} aria-label="Captions" aria-pressed={cc} onClick={toggleCc}><I Icon={Captions} size={20} /></button>
           <span className="cw-menuwrap">
             <button type="button" aria-label="Playback speed" onClick={() => setMenu(menu === 'speed' ? null : 'speed')}>{speed}×</button>
             {menu === 'speed' && (
@@ -275,15 +291,15 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
               </span>
             )}
           </span>
-          <button type="button" className={spatial ? 'on' : ''} aria-label="Spatial audio" aria-pressed={spatial} onClick={toggleSpatial}>🎧</button>
+          <button type="button" className={spatial ? 'on' : ''} aria-label="Spatial audio" aria-pressed={spatial} onClick={toggleSpatial}><I Icon={Headphones} size={19} /></button>
           {download ? (
-            <a className="cw-player-dl" href={download} download aria-label="Download (allowed by rights)">⬇</a>
+            <a className="cw-player-dl" href={download} download aria-label="Download (allowed by rights)"><I Icon={Download} size={19} /></a>
           ) : (
             <button type="button" disabled aria-label="Download not allowed by rights holder"
-              title="Download isn't allowed by the rights holder for this title">⬇</button>
+              title="Download isn't allowed by the rights holder for this title"><I Icon={Download} size={19} /></button>
           )}
-          <button type="button" aria-label="Picture in picture" onClick={togglePiP}>🗔</button>
-          <button type="button" aria-label="Fullscreen" onClick={toggleFullscreen}>⛶</button>
+          <button type="button" aria-label="Picture in picture" onClick={togglePiP}><I Icon={PictureInPicture2} size={19} /></button>
+          <button type="button" aria-label="Fullscreen" onClick={toggleFullscreen}><I Icon={Maximize} size={19} /></button>
         </div>
       </div>
     </div>

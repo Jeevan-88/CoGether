@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Headphones, Link2, Maximize, Mic, MicOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { useWebRTC } from '../../core/useWebRTC.js';
 import { getSignalingUrl } from '../../core/signalingConfig.js';
@@ -83,6 +84,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [section, setSection] = useState('movies'); // movies | live | retro — separate sections
   const [tmdb, setTmdb] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
+  const [camMenu, setCamMenu] = useState(false);
+  const [soundMenu, setSoundMenu] = useState(false);
+  const [camModeState, setCamModeState] = useState('studio');
+  const [chatHidden, setChatHidden] = useState(false);
+  const [soundVol, setSoundVol] = useState(90);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const [spatialOn, setSpatialOn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [myList, setMyList] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-mylist') || '[]'); } catch { return []; } });
   const [continueWatching, setContinueWatching] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-continue') || '[]'); } catch { return []; } });
@@ -166,37 +174,121 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     if (live && !live.solo) rtc.sendVideoSync?.({ action: 'channel', url: channel.id, currentTime: 0, isPlaying: true });
   };
   // Chat panel carries every room button at its top — Invite,
-  // Fullscreen, Camera, Mic — so nothing floats over the video.
-  const cameraLive = Boolean(rtc.localStream || Object.keys(rtc.remoteStreams || {}).length);
-  const camMode = (mode) => window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { mode } }));
+  // Fullscreen, and CoPlay-style circle Camera / Mic icons, each with
+  // a small arrow below it opening its options dropdown — so nothing
+  // floats over the video.
+  const anyCameraOn = Boolean((rtc.cameraEnabled && rtc.localStream)
+    || Object.values(rtc.remoteStreams || {}).some((peer) => peer?.cameraEnabled));
+  const camMode = (mode) => { setCamModeState(mode); window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { mode } })); };
+  const camSize = (preset) => window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { preset } }));
+  const playerSound = (detail) => window.dispatchEvent(new CustomEvent('cogether:player-sound', { detail }));
   const roomButtons = ({ backLabel, onBack, title, sub, invite, extra }) => (
     <div className="cw2-chat-top">
       <div className="cw2-chat-title">
-        <button className="cw2-btn ghost" onClick={onBack}>{backLabel}</button>
+        <button className="cw2-btn ghost cw2-back-btn" onClick={onBack} aria-label={backLabel.replace(/^← /, 'Back to ')}>
+          <ArrowLeft size={15} strokeWidth={1.5} />{backLabel.replace(/^← /, '')}
+        </button>
         <b>{title}</b>
       </div>
       {sub && <span className="cw2-chat-sub">{sub}</span>}
       <div className="cw2-chat-actions">
-        {invite && <button className="cw2-btn ghost" onClick={() => { navigator.clipboard?.writeText(invite); setCopied(true); }}>{copied ? '✓ Link copied' : 'Invite friend'}</button>}
-        <button className="cw2-btn ghost" onClick={() => document.querySelector('.cw2-fullscreen')?.requestFullscreen?.()}>⛶ Fullscreen</button>
-        <button className={`cw2-btn ghost ${rtc.cameraEnabled && cameraLive ? 'on' : ''}`} aria-label="Camera"
-          onClick={() => (cameraLive ? rtc.toggleCamera?.() : rtc.startMedia?.())}>
-          {rtc.cameraEnabled && cameraLive ? '📷 Camera on' : '📷 Camera'}</button>
-        <button className={`cw2-btn ghost ${rtc.micEnabled && cameraLive ? 'on' : ''}`} aria-label="Mic"
-          onClick={() => (cameraLive ? rtc.toggleMic?.() : rtc.startMedia?.())}>
-          {rtc.micEnabled && cameraLive ? '🎙 Mic on' : '🎙 Mic'}</button>
+        {invite && (
+          <button className="cw2-btn ghost cw2-invite-btn" onClick={() => { navigator.clipboard?.writeText(invite); setCopied(true); }}>
+            {copied ? <Check size={14} strokeWidth={1.5} /> : <Link2 size={14} strokeWidth={1.5} />}
+            {copied ? 'Link copied' : 'Invite friend'}
+          </button>
+        )}
+        <button className="cw2-btn ghost cw2-invite-btn" aria-label="Fullscreen"
+          onClick={() => document.querySelector('.cw2-fullscreen')?.requestFullscreen?.()}>
+          <Maximize size={14} strokeWidth={1.5} />Fullscreen
+        </button>
         {extra}
       </div>
-      <div className="cw2-chat-cammodes" aria-label="Camera mode">
-        {[['dock', 'Dock'], ['custom', 'Move'], ['merge', 'Merge'], ['studio', 'Studio']].map(([mode, label]) => (
-          <button key={mode} type="button" onClick={() => camMode(mode)}>{label}</button>
-        ))}
-        <span>{rtc.connected ? '● Live' : '○ Connecting…'}</span>
+      <div className="cw2-av-row">
+        <span className="cw2-live-state">{rtc.connected ? '● Live' : '○ Connecting…'}</span>
+        <span className="cw2-av-cluster">
+          <button type="button" data-testid="cowatch-toggle-camera"
+            className={`cw2-circle-btn ${rtc.cameraEnabled && rtc.localStream ? 'is-on' : ''}`}
+            aria-label="Camera" aria-pressed={Boolean(rtc.cameraEnabled && rtc.localStream)}
+            title={rtc.cameraEnabled && rtc.localStream ? 'Turn camera off' : 'Turn camera on'}
+            onClick={() => (rtc.localStream ? rtc.toggleCamera?.() : rtc.startMedia?.())}>
+            {rtc.cameraEnabled && rtc.localStream
+              ? <Video size={17} strokeWidth={1.5} /> : <VideoOff size={17} strokeWidth={1.5} />}
+          </button>
+          <button type="button" className="cw2-av-arrow" data-testid="cowatch-camera-options-arrow"
+            aria-label="Camera options" aria-expanded={camMenu} title="Camera options"
+            onClick={() => { setCamMenu((v) => !v); setSoundMenu(false); }}>
+            <ChevronDown size={13} strokeWidth={1.5} />
+          </button>
+          {camMenu && (
+            <span className="cw2-av-dropdown" role="group" aria-label="Camera modes">
+              {[['dock', 'Dock'], ['custom', 'Move'], ['merge', 'Merge'], ['studio', 'Studio']].map(([mode, label]) => (
+                <button key={mode} type="button" data-testid={`cowatch-camera-mode-${mode}`}
+                  className={camModeState === mode ? 'is-active' : ''} aria-pressed={camModeState === mode}
+                  onClick={() => camMode(mode)}>{label}</button>
+              ))}
+              <span className="cw2-av-dropdown-row">
+                {['S', 'M', 'L'].map((size) => (
+                  <button key={size} type="button" aria-label={`Camera size ${size}`}
+                    onClick={() => camSize(size)}>{size}</button>
+                ))}
+              </span>
+            </span>
+          )}
+        </span>
+        <span className="cw2-av-cluster">
+          <button type="button" data-testid="cowatch-toggle-mic"
+            className={`cw2-circle-btn ${rtc.micEnabled && rtc.localStream ? 'is-on' : ''}`}
+            aria-label="Mic" aria-pressed={Boolean(rtc.micEnabled && rtc.localStream)}
+            title={rtc.micEnabled && rtc.localStream ? 'Mute microphone' : 'Unmute microphone'}
+            onClick={() => (rtc.localStream ? rtc.toggleMic?.() : rtc.startMedia?.())}>
+            {rtc.micEnabled && rtc.localStream
+              ? <Mic size={17} strokeWidth={1.5} /> : <MicOff size={17} strokeWidth={1.5} />}
+          </button>
+          <button type="button" className="cw2-av-arrow" data-testid="cowatch-sound-options-arrow"
+            aria-label="Sound options" aria-expanded={soundMenu} title="Sound options"
+            onClick={() => { setSoundMenu((v) => !v); setCamMenu(false); }}>
+            <ChevronDown size={13} strokeWidth={1.5} />
+          </button>
+          {soundMenu && (
+            <span className="cw2-av-dropdown cw2-sound-dropdown" role="group" aria-label="Sound options">
+              <span className="cw2-sound-row">
+                <button type="button" aria-label={soundMuted ? 'Unmute movie sound' : 'Mute movie sound'}
+                  aria-pressed={soundMuted}
+                  onClick={() => { const next = !soundMuted; setSoundMuted(next); playerSound({ muted: next }); }}>
+                  {soundMuted ? <VolumeX size={16} strokeWidth={1.5} /> : <Volume2 size={16} strokeWidth={1.5} />}
+                </button>
+                <input type="range" min="0" max="100" value={soundMuted ? 0 : soundVol}
+                  aria-label="Movie volume"
+                  onChange={(e) => { const v = Number(e.target.value); setSoundVol(v); setSoundMuted(v === 0); playerSound({ volume: v }); }} />
+              </span>
+              <button type="button" className={spatialOn ? 'is-active' : ''} aria-pressed={spatialOn}
+                onClick={() => { const next = !spatialOn; setSpatialOn(next); playerSound({ spatial: next }); }}>
+                <Headphones size={15} strokeWidth={1.5} /> Spatial audio
+              </button>
+              <button type="button" aria-pressed={Boolean(rtc.micEnabled && rtc.localStream)}
+                onClick={() => (rtc.localStream ? rtc.toggleMic?.() : rtc.startMedia?.())}>
+                {rtc.micEnabled && rtc.localStream
+                  ? <Mic size={15} strokeWidth={1.5} /> : <MicOff size={15} strokeWidth={1.5} />}
+                {rtc.micEnabled && rtc.localStream ? ' Mic on' : ' Mic off'}
+              </button>
+            </span>
+          )}
+        </span>
       </div>
     </div>
   );
-  const chatPanel = (header, belowHeader = null) => (
+  const chatPanel = (header, belowHeader = null) => (chatHidden ? (
+    <button type="button" className="cw2-chat-show" data-testid="cowatch-chat-show"
+      aria-label="Show chat" title="Show chat" onClick={() => setChatHidden(false)}>
+      <ChevronRight size={16} strokeWidth={1.5} />
+    </button>
+  ) : (
     <div className="cw2-chat">
+      <button type="button" className="cw2-chat-hide" data-testid="cowatch-chat-hide"
+        aria-label="Hide chat" title="Hide chat" onClick={() => setChatHidden(true)}>
+        <ChevronLeft size={15} strokeWidth={1.5} />
+      </button>
       {header}
       {belowHeader}
       <b className="cw2-chat-label">Chat</b>
@@ -210,14 +302,16 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         <button className="cw2-btn" type="submit">Send</button>
       </form>
     </div>
-  );
-  const cameraOverlay = cameraLive && (
+  ));
+  // No overlay (and no camera-off pill over the player) until a camera
+  // is actually on — mic-only / camera-off shows nothing over the film.
+  const cameraOverlay = anyCameraOn && (
     <DraggableCameraOverlay initialMode="studio" externalControls localStream={rtc.localStream}
       remoteStreams={rtc.remoteStreams} currentUsername={name}
       micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
       onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
       mediaError={rtc.mediaError} mediaState={rtc.mediaState}
-      onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
+      onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} hideOffPlaceholder />
   );
 
   if (live) {
@@ -250,8 +344,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
               <iframe key={live.channel.id} title={live.channel.name}
                 allow="autoplay; encrypted-media; fullscreen" allowFullScreen
                 src={liveEmbedUrl(live.channel)} />
-              <div className="cw-shield top" aria-hidden="true" />
-              <div className="cw-shield bottom" aria-hidden="true" />
+              <div className="cw-shield top cw-yt-cover" aria-hidden="true" />
+              <div className="cw-shield bottom cw-yt-cover" aria-hidden="true" />
             </div>
           </div>
           {!live.solo && cameraOverlay}
@@ -284,7 +378,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     });
     return (
       <div className="cw2 cw2-fullscreen">
-        <div className={`cw2-room ${room.solo ? "solo" : ""}`}>
+        <div className={`cw2-room ${room.solo || chatHidden ? "solo" : ""}`}>
           {!room.solo && chatPanel(header)}
           <div className="cw2-stage">
             {room.solo && <div className="cw2-solo-bar">{header}</div>}

@@ -59,6 +59,7 @@ export default function DraggableCameraOverlay({
   socket = null,
   onStudioSync = null,
   externalControls = false,
+  hideOffPlaceholder = false,
 }) {
   const [mode, setMode] = useState(CAMERA_MODES.includes(initialMode) ? initialMode : 'dock');
   const [preset, setPreset] = useState('M');
@@ -370,6 +371,7 @@ export default function DraggableCameraOverlay({
           mediaError={mediaError}
           mediaState={mediaState}
           onRequestCamera={onRequestCamera}
+          hideOffPlaceholder={hideOffPlaceholder}
         />
         {!externalControls && (
           <div className="camera-anchor" style={{ left: pos.x, top: pos.y }}>
@@ -399,7 +401,7 @@ export default function DraggableCameraOverlay({
               />
             </div>
           ))}
-          {!localStream && (
+          {!localStream && !hideOffPlaceholder && (
             <div className="camera-off-note" role={mediaError ? 'alert' : 'status'}>
               <span>{mediaError || (mediaState === 'starting' ? 'Starting camera…' : 'Camera is off')}</span>
               {onRequestCamera && (
@@ -426,6 +428,7 @@ export default function DraggableCameraOverlay({
           mediaError={mediaError}
           mediaState={mediaState}
           onRequestCamera={onRequestCamera}
+          hideOffPlaceholder={hideOffPlaceholder}
         />
       )}
 

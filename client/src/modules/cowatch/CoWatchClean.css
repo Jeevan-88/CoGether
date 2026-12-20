@@ -328,3 +328,51 @@
 .cw2-live-frame{position:relative;flex:1;min-height:0}
 .cw2-live-frame>iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .cw2-chat-cammodes{flex-wrap:wrap}.cw2-chat-cammodes span{margin-left:2px}
+
+/* Player polish (owner screenshot): premium thin-line white icons only,
+   CoPlay circle cam/mic + arrow dropdowns, YouTube title fully covered,
+   fullscreen chat hide/show arrow, no camera-off pill over the film. */
+/* Opaque cover over YouTube's title/logo strips (top) and logo /
+   "More videos" strip (bottom) — title never shows through. */
+.cw-shield.top.cw-yt-cover{height:76px;background:linear-gradient(180deg,#000 62%,rgba(0,0,0,.92) 82%,transparent)}
+.cw-shield.bottom.cw-yt-cover{background:linear-gradient(0deg,#000 46%,rgba(0,0,0,.88) 74%,transparent)}
+.cw-shield.centre{top:76px}
+/* White only: seek, thumb, volume, active states, big play. */
+.cw-seek{background:linear-gradient(90deg,#fff var(--fill,0%),rgba(255,255,255,.32) var(--fill,0%))}
+.cw-seek::-webkit-slider-thumb{background:#fff;border:1px solid rgba(255,255,255,.85)}
+.cw-seek::-moz-range-thumb{background:#fff;border:1px solid rgba(255,255,255,.85)}
+.cw-volume{accent-color:#fff}
+.cw-player-row button,.cw-player-dl{color:#fff;font-weight:500;display:inline-flex;align-items:center;justify-content:center}
+.cw-player-row button.on{color:#fff;box-shadow:inset 0 -1.5px 0 #fff}
+.cw-menu button.on{color:#fff;box-shadow:inset 2px 0 0 #fff}
+.cw-player-bigplay{border:1px solid rgba(255,255,255,.65);background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.cw-player-bigplay:hover{background:rgba(255,255,255,.16)}
+/* Chat top: back/invite/fullscreen thin pills + circle cam/mic clusters */
+.cw2-back-btn,.cw2-invite-btn{display:inline-flex;align-items:center;gap:7px}
+.cw2-live-state{margin-left:auto;color:#999;font-size:12px;align-self:center;white-space:nowrap}
+.cw2-av-row{display:flex;gap:22px;margin-top:14px;padding-left:2px;align-items:flex-start}
+.cw2-av-row .cw2-live-state{order:3;margin-left:auto;padding-top:14px}
+.cw2-av-cluster{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px}
+.cw2-circle-btn{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .18s,border-color .18s}
+.cw2-circle-btn:hover{border-color:#fff;background:rgba(255,255,255,.1)}
+.cw2-circle-btn.is-on{background:#fff;color:#000;border-color:#fff}
+.cw2-av-arrow{width:26px;height:16px;border:0;background:none;color:#bbb;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;border-radius:999px}
+.cw2-av-arrow:hover{color:#fff;background:rgba(255,255,255,.12)}
+.cw2-av-dropdown{position:absolute;top:calc(100% + 6px);left:-6px;z-index:30;display:flex;flex-direction:column;gap:3px;background:rgba(14,14,14,.97);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:7px;min-width:128px;box-shadow:0 20px 46px rgba(0,0,0,.72)}
+.cw2-av-dropdown button{display:flex;align-items:center;gap:7px;background:none;border:1px solid transparent;color:#eee;font:inherit;font-size:13.5px;font-weight:500;padding:7px 12px;border-radius:999px;cursor:pointer;text-align:left;white-space:nowrap}
+.cw2-av-dropdown button:hover{border-color:rgba(255,255,255,.45);color:#fff}
+.cw2-av-dropdown button.is-active{background:#fff;color:#000}
+.cw2-av-dropdown-row{display:flex;gap:3px;border-top:1px solid rgba(255,255,255,.16);padding-top:5px;margin-top:2px}
+.cw2-av-dropdown-row button{flex:1;justify-content:center;padding:6px 0}
+.cw2-sound-dropdown{min-width:196px}
+.cw2-sound-row{display:flex;align-items:center;gap:8px;padding:2px 6px}
+.cw2-sound-row input{flex:1;accent-color:#fff;cursor:pointer;min-width:0}
+/* Fullscreen chat hide/show arrows */
+.cw2-chat{position:relative}
+.cw2-chat-hide{position:absolute;top:12px;right:10px;z-index:5;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cw2-chat-hide:hover{border-color:#fff;background:rgba(255,255,255,.12)}
+.cw2-chat-show{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:40;width:30px;height:64px;border:1px solid rgba(255,255,255,.5);border-left:0;border-radius:0 16px 16px 0;background:rgba(10,10,10,.82);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cw2-chat-show:hover{background:rgba(255,255,255,.2)}
+.cw2-fullscreen{position:relative}
+.cw2{position:relative}
+@media(max-width:860px){.cw2-chat-show{top:auto;bottom:18px;transform:none}}
