@@ -138,6 +138,14 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   }, []);
 
   const filtering = lang !== 'All' || type !== 'All' || genre !== 'All' || q.trim() !== '';
+  // Pokémon is first in Cartoon and must be findable without the sidebar
+  // (hidden on small screens): top-nav + sidebar entry, and search.
+  const pokemonQuery = /pok[e\u00e9]mon/i.test(q.trim());
+  const showPokemon = pokemonQuery || (type === 'Cartoon' && !q.trim());
+  const openPokemon = () => {
+    setSection('movies'); setType('Cartoon'); setLang('All'); setGenre('All'); setQ(''); setPokeSeason(null);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  };
   const items = useMemo(() => ALL.filter((m) =>
     (lang === 'All' || m.lang === lang) &&
     (type === 'All' || m.types.includes(type)) &&
@@ -567,6 +575,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <button className={`cw2-cat ${section === 'movies' ? 'on' : ''}`} onClick={() => setSection('movies')}>🎬 Movies & Series</button>
           <button className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>🔴 Live TV<em>{LIVE_CHANNELS.length}</em></button>
           <button className="cw2-cat" onClick={() => setShorts(true)}>▶ Shorts</button>
+          <button className={`cw2-cat ${type === 'Cartoon' && section === 'movies' ? 'on' : ''}`} data-testid="cowatch-nav-pokemon" onClick={openPokemon}>⚡ Pokémon<em>460</em></button>
         </div>
         <div className="cw2-side-group">
           <h4>CHANNELS</h4>
@@ -607,11 +616,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       <main className="cw2-main">
         <div className={`cw2-top cw2-nav ${scrolled ? "scrolled" : ""}`}>
           <span className="cw2-nav-logo">Co<b>Watch</b></span>
-          <input className="cw2-search" placeholder="Search movies, anime, series…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="cw2-search" placeholder="Search movies, Pokémon, anime…" value={q} onChange={(e) => setQ(e.target.value)} />
           <nav className="cw2-sections" aria-label="CoWatch sections">
             <button className={section === 'movies' ? 'on' : ''} onClick={() => setSection('movies')}>Movies</button>
             <button className={section === 'live' ? 'on' : ''} onClick={() => setSection('live')}>🔴 Live TV</button>
             <button onClick={() => setShorts(true)}>▶ Shorts</button>
+            <button className={type === 'Cartoon' && section === 'movies' ? 'on' : ''} data-testid="cowatch-topnav-pokemon" onClick={openPokemon}>⚡ Pokémon</button>
           </nav>
         </div>
         {section === 'live' && (
@@ -658,10 +668,9 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         )}
         {section !== 'movies' ? null : filtering ? (
           <>
-            <h2 className="cw2-rowtitle">{items.length} result{items.length === 1 ? '' : 's'}{type !== 'All' ? ` · ${type}` : ''}{lang !== 'All' ? ` · ${lang}` : ''}{genre !== 'All' ? ` · ${genre}` : ''}</h2>
-            {type === 'Cartoon' && !q && (
+            {showPokemon && (
               <section className="cw2-pokemon" aria-label="Pokémon seasons">
-                <h2 className="cw2-rowtitle">Pokémon</h2>
+                <h2 className="cw2-rowtitle">⚡ Pokémon — Seasons 1–9</h2>
                 <p className="cw2-pokemon-note">Exact official episodes · Pokémon TV YouTube · English. Hindi full episodes for Seasons 1–9 are not on the official Hindi channel yet.</p>
                 {!pokeSeason ? (
                   <div className="cw2-pokemon-seasons">
@@ -714,7 +723,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                 )}
               </section>
             )}
-            <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
+            <h2 className={`cw2-rowtitle cw2-filter-title${showPokemon ? ' after-pokemon' : ''}`}>{showPokemon && type === 'Cartoon' ? 'More cartoons' : `${items.length} result${items.length === 1 ? '' : 's'}${type !== 'All' ? ` · ${type}` : ''}${lang !== 'All' ? ` · ${lang}` : ''}${genre !== 'All' ? ` · ${genre}` : ''}`}</h2>
+            <div className="cw2-grid">{items.map(card)}{items.length === 0 && !showPokemon && <p>No movies found.</p>}</div>
           </>
         ) : <>
           {continueList.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">Continue Watching</h2><RowScroll>{continueList.map(card)}</RowScroll></section>}

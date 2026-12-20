@@ -5,8 +5,9 @@ test('cowatch viewing modes + Pokemon seasons/episodes', async ({ page }) => {
   await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
   // No separate Retro section in nav
   await expect(page.locator('.cw2-sections button', { hasText: 'Retro TV' })).toHaveCount(0);
-  // Cartoon starts with Pokemon seasons
-  await page.locator('.cw2-side button', { hasText: /^Cartoon/ }).first().click();
+  // Pokemon is discoverable without the sidebar: top-nav entry, first in Cartoon
+  await expect(page.getByTestId('cowatch-topnav-pokemon')).toBeVisible();
+  await page.getByTestId('cowatch-topnav-pokemon').click();
   await expect(page.locator('[data-testid="pokemon-season-1"]')).toContainText('Season 1 · Indigo League');
   await expect(page.locator('[data-testid="pokemon-season-1"]')).toContainText('Kanto region');
   await expect(page.locator('.cw2-pokemon-card')).toHaveCount(25); // 9 available + 16 honest unavailable
@@ -32,7 +33,9 @@ test('cowatch viewing modes + Pokemon seasons/episodes', async ({ page }) => {
   await expect(page.locator('.cw-menu', { hasText: 'Hindi — not available' })).toBeVisible();
   // Watched tick persists back in episode list
   await page.goto('/?mode=cowatch');
-  await page.locator('.cw2-side button', { hasText: /^Cartoon/ }).first().click();
+  // Search finds Pokemon too
+  await page.locator('.cw2-search').fill('pokemon');
+  await expect(page.locator('[data-testid="pokemon-season-1"]')).toBeVisible();
   await page.locator('[data-testid="pokemon-season-1"]').click();
   await expect(page.locator('[data-testid="pokemon-ep-1"] .cw2-pokemon-epnum')).toHaveText('✓');
 });

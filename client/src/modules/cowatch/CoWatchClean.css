@@ -158,7 +158,7 @@
 .cw2-rowscroll{gap:8px;padding:26px 2px 30px;margin:-26px 0 -30px;scrollbar-width:none}
 .cw2-rowscroll::-webkit-scrollbar{display:none}
 .cw2-rowscroll .cw2-card{flex-basis:290px}
-.cw2-grid{padding:90px 4vw 0;gap:10px}
+.cw2-grid{padding:6px 4vw 0;gap:10px}
 .cw2-card{position:relative;border:0;border-radius:7px;background:#1c1c1c;overflow:visible;transition:transform .32s cubic-bezier(.2,.8,.25,1),box-shadow .32s;transform-origin:center}
 .cw2-card>img{border-radius:7px}
 .cw2-card-meta{padding:9px 11px}
@@ -395,7 +395,9 @@
 .cw2-view-screen.theater-screen{left:33.6%;top:28.6%;width:32.8%;height:23.4%;box-shadow:0 0 60px rgba(255,244,214,.28)}
 .cw2-seat-label{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;color:#fff;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:6px 14px;font-size:12.5px;text-transform:capitalize;backdrop-filter:blur(6px)}
 /* Pokémon seasons: ovalish curved premium cards + episode circles */
-.cw2-pokemon{padding:76px 4px 26px}
+.cw2-pokemon{padding:96px 4vw 10px}
+.cw2-filter-title{padding:96px 4vw 0}
+.cw2-filter-title.after-pokemon{padding:26px 4vw 0}
 .cw2-pokemon-note{color:#aaa;font-size:13px;margin:4px 0 16px}
 .cw2-pokemon-seasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .cw2-pokemon-card{position:relative;border:1px solid rgba(255,255,255,.55);border-radius:44px;overflow:hidden;background:#101010;color:#fff;padding:0;text-align:left;font:inherit;cursor:pointer;aspect-ratio:16/8.2;transition:transform .22s,border-color .22s}
@@ -634,3 +636,5 @@
 .cw2-face.waiting{opacity:.75}
 .cw2-face-waiting{width:calc(var(--face-size,118px) - 14px);height:calc(var(--face-size,118px) - 14px);border-radius:50%;border:2px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.75);font-size:34px;font-weight:300;background:rgba(8,8,10,.35)}
 @media(max-width:860px){.cw2-duo-faces{left:10px;bottom:64px;gap:8px}.cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-duo-faces{left:10px;bottom:calc(62dvh + 76px)}.cw2-face{width:calc(var(--face-size,118px)*.72);height:calc(var(--face-size,118px)*.72)}.cw2-face-canvas{width:calc(var(--face-size,118px)*.72);height:calc(var(--face-size,118px)*.72)}.cw2-face-avatar,.cw2-face-avatar-img,.cw2-face-waiting{width:calc(var(--face-size,118px)*.72 - 8px);height:calc(var(--face-size,118px)*.72 - 8px)}}
+/* Pokemon discoverability: top nav must fit when sidebar is hidden */
+@media(max-width:860px){.cw2-nav{flex-wrap:wrap;padding:12px 14px;row-gap:8px}.cw2-sections{margin-left:0;overflow-x:auto;max-width:100%}.cw2-search{order:3;flex:1 1 100%;max-width:none;min-width:0}.cw2-pokemon{padding-top:158px}.cw2-filter-title{padding-top:158px}.cw2-filter-title.after-pokemon{padding-top:26px}.cw2-pokemon-seasons{grid-template-columns:1fr}}
