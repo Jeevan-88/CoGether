@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Armchair, Cookie, DoorOpen, Footprints, Glasses, Popcorn, Shirt, Sparkles } from 'lucide-react';
+import TheaterDuoFaces from './TheaterFaces.jsx';
+import { ledFaceMode, sanitizeAvatarUrl } from './theaterFaces.js';
 
 const SNACKS=[['popcorn','Popcorn',149],['samosa','Samosa (2 pc)',79],['kachori','Kachori (2 pc)',69],['coke','Coke',99],['cookie','Cookie',59]];
 const WEARABLES=[['glasses','3D Glasses',99],['hoodie','CoWatch Hoodie',799],['cap','CoWatch Cap',399]];
@@ -66,7 +68,7 @@ function canvasTexture(draw, w = 512, h = 512, repeat = [1, 1]) {
   return tex;
 }
 
-export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeatPick, title = 'Now Showing', socket = null, selfName = 'Guest', avatarConfig = null, children }) {
+export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeatPick, title = 'Now Showing', socket = null, selfName = 'Guest', avatarConfig = null, participants = null, children }) {
   const mountRef = useRef(null);
   const playerWrapRef = useRef(null);
   const apiRef = useRef(null);
@@ -145,6 +147,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const trayRef = useRef({}); trayRef.current = tray;
   const socketRef = useRef(socket); socketRef.current = socket;
   const selfRef = useRef({ selfName, avatarConfig }); selfRef.current = { selfName, avatarConfig };
+  const participantsRef = useRef(participants); participantsRef.current = participants;
+  const selfCameraOn = Boolean(participants?.self?.cameraOn);
+  useEffect(() => { apiRef.current?.emitPresence?.(); }, [selfCameraOn]);
   const seatPropRef = useRef(seat);
   const lightsRef = useRef(lightsDim);
   lightsRef.current = lightsDim || started; // session lighting: hall dims itself when the film starts
@@ -155,6 +160,39 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   // the centre seat of that tier. Picking a seat by hand updates the
   // tier without re-sitting (guarded inside the scene api).
   useEffect(() => { apiRef.current?.emitPresence?.(); }, [tray]);
+  // Bind theater presence whenever the signaling socket appears /
+  // reconnects, then ask everyone already inside to re-announce so
+  // both characters show each other after an invite join.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const bind = () => {
+      const presence = apiRef.current?.presence;
+      if (!presence) return;
+      socket.off?.('theater-presence', presence.onPresence);
+      socket.on?.('theater-presence', presence.onPresence);
+      socket.off?.('theater-presence-request', presence.onPresenceRequest);
+      socket.on?.('theater-presence-request', presence.onPresenceRequest);
+      socket.off?.('theater-presence-leave', presence.onPresenceLeave);
+      socket.on?.('theater-presence-leave', presence.onPresenceLeave);
+      socket.emit?.('theater-presence-request');
+      presence.emitPresence();
+    };
+    bind();
+    const retry = setTimeout(bind, 1200); // scene api may mount after socket
+    socket.on?.('connect', bind);
+    const timer = setInterval(() => apiRef.current?.presence?.emitPresence(), 8000);
+    return () => {
+      clearTimeout(retry); clearInterval(timer);
+      socket.off?.('connect', bind);
+      const presence = apiRef.current?.presence;
+      if (presence) {
+        socket.off?.('theater-presence', presence.onPresence);
+        socket.off?.('theater-presence-request', presence.onPresenceRequest);
+        socket.off?.('theater-presence-leave', presence.onPresenceLeave);
+      }
+      socket.emit?.('theater-presence', { seatIndex: -1, name: selfRef.current.selfName });
+    };
+  }, [socket]);
   useEffect(() => {
     if (seatPropRef.current !== seat) {
       seatPropRef.current = seat;
@@ -487,6 +525,18 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       head.position.y = 1.58; g.add(head);
       const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.9 }));
       hair.position.y = 1.62; g.add(hair);
+      // LED face display wrapped around the back/sides of the head:
+      // seated facing the screen, your friend beside/behind you sees
+      // your face + expression on it. Camera on = live face texture,
+      // camera off = profile avatar. Never a blank head.
+      const ledCanvas = document.createElement('canvas'); ledCanvas.width = 256; ledCanvas.height = 256;
+      const ledTex = new THREE.CanvasTexture(ledCanvas);
+      ledTex.colorSpace = THREE.SRGBColorSpace;
+      const led = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.232, 0.232, 0.36, 32, 1, true, Math.PI - 1.95, 3.9),
+        new THREE.MeshBasicMaterial({ map: ledTex, side: THREE.DoubleSide }));
+      led.position.y = 1.58; g.add(led);
+      g.userData.led = { canvas: ledCanvas, tex: ledTex, mode: '' };
       if (worn.includes('cap')) {
         const cap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
           new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }));
@@ -750,8 +800,62 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         name: selfRef.current.selfName,
         avatarConfig: { ...(selfRef.current.avatarConfig || {}),
           wearable: WEARABLES.map(([id]) => id).filter((id) => (trayRef.current[id] || 0) > 0) },
+        avatarUrl: sanitizeAvatarUrl(participantsRef.current?.self?.avatarUrl),
+        cameraOn: Boolean(participantsRef.current?.self?.cameraOn),
         state: player.mode,
       });
+    };
+    // LED face painting: live camera frame (face crop) or avatar.
+    const peerVideos = new Map(); // socketId -> hidden <video>
+    const paintLedAvatar = (fig, data) => {
+      const { canvas, tex } = fig.group.userData.led;
+      const g2 = canvas.getContext('2d');
+      const cfg = data.avatarConfig || {};
+      const grad = g2.createRadialGradient(128, 105, 20, 128, 128, 180);
+      grad.addColorStop(0, '#3b2d16'); grad.addColorStop(1, '#0b0b10');
+      g2.fillStyle = grad; g2.fillRect(0, 0, 256, 256);
+      const url = sanitizeAvatarUrl(data.avatarUrl);
+      const drawFace = () => {
+        // Stylised profile face from avatar colours + initials.
+        g2.fillStyle = `#${skinHex(cfg.skinToneId).toString(16).padStart(6, '0')}`;
+        g2.beginPath(); g2.arc(128, 118, 58, 0, Math.PI * 2); g2.fill();
+        g2.fillStyle = '#1a120c';
+        g2.beginPath(); g2.arc(128, 92, 60, Math.PI, Math.PI * 2); g2.fill();
+        g2.fillStyle = '#14100c';
+        for (const ex of [106, 150]) { g2.beginPath(); g2.arc(ex, 118, 6, 0, Math.PI * 2); g2.fill(); }
+        g2.strokeStyle = '#14100c'; g2.lineWidth = 5; g2.lineCap = 'round';
+        g2.beginPath(); g2.arc(128, 136, 22, 0.25, Math.PI - 0.25); g2.stroke();
+        g2.fillStyle = `#${clothHex(cfg.clothingColorId).toString(16).padStart(6, '0')}`;
+        g2.beginPath(); g2.arc(128, 238, 62, Math.PI, Math.PI * 2); g2.fill();
+        g2.fillStyle = '#ffd9a0'; g2.font = '700 25px Arial'; g2.textAlign = 'center';
+        g2.fillText(String(data.name || 'Friend').slice(0, 14), 128, 244);
+        tex.needsUpdate = true;
+      };
+      if (url) {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          g2.save(); g2.beginPath(); g2.arc(128, 122, 82, 0, Math.PI * 2); g2.clip();
+          g2.drawImage(img, 46, 40, 164, 164); g2.restore();
+          g2.strokeStyle = '#c9a15c'; g2.lineWidth = 5;
+          g2.beginPath(); g2.arc(128, 122, 82, 0, Math.PI * 2); g2.stroke();
+          g2.fillStyle = '#ffd9a0'; g2.font = '700 25px Arial'; g2.textAlign = 'center';
+          g2.fillText(String(data.name || 'Friend').slice(0, 14), 128, 244);
+          tex.needsUpdate = true;
+        };
+        img.onerror = drawFace;
+        img.src = url;
+      } else drawFace();
+    };
+    const paintLedLive = (fig, video) => {
+      const { canvas, tex } = fig.group.userData.led;
+      if (!video?.videoWidth) return;
+      const g2 = canvas.getContext('2d');
+      const s = Math.min(video.videoWidth, video.videoHeight) * 0.72;
+      const x = (video.videoWidth - s) / 2; const y = video.videoHeight * 0.04;
+      g2.save(); g2.translate(256, 0); g2.scale(-1, 1);
+      g2.drawImage(video, x, y, s, s, 0, 0, 256, 256);
+      g2.restore();
+      tex.needsUpdate = true;
     };
     const upsertPeer = (id, data) => {
       if (!id || !data || typeof data.seatIndex !== 'number') return;
@@ -763,20 +867,23 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92, cfg.wearable || []);
       g.rotation.y = Math.PI; // face the screen, like a real audience member
       const label = nameSprite(data.name || 'Friend'); label.position.set(0, 2.05, 0); g.add(label);
-      peerFigures.set(id, { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend' });
+      const fig = { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend', data };
+      peerFigures.set(id, fig);
+      paintLedAvatar(fig, data);
       occupied.set(data.seatIndex, data.name || 'Friend');
       setOccupiedList([...occupied.keys()]);
       setPeerCount(peerFigures.size);
     };
-    const onPresence = (data) => upsertPeer(data?.senderId, data);
-    const onPresenceRequest = () => emitPresence();
-    const onPresenceLeave = ({ senderId } = {}) => upsertPeer(senderId, { seatIndex: -1 });
-    const sock = socketRef.current;
-    sock?.on?.('theater-presence', onPresence);
-    sock?.on?.('theater-presence-request', onPresenceRequest);
-    sock?.on?.('theater-presence-leave', onPresenceLeave);
-    sock?.emit?.('theater-presence-request');
-    const presenceTimer = setInterval(emitPresence, 8000);
+    // Presence is bound by a React effect keyed on the socket prop:
+    // on first mount the signaling socket does not exist yet, so
+    // binding here once meant characters never showed each other
+    // in the real invite flow.
+    apiRef.current.presence = {
+      onPresence: (data) => upsertPeer(data?.senderId, data),
+      onPresenceRequest: () => emitPresence(),
+      onPresenceLeave: ({ senderId } = {}) => upsertPeer(senderId, { seatIndex: -1 }),
+      emitPresence,
+    };
     const onSeatEvent = (e) => apiRef.current?.sitPreset(e.detail?.tier);
     window.addEventListener('cogether:theater-seat', onSeatEvent);
 
@@ -1033,6 +1140,26 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const hasSnacks = Object.values(trayRef.current).some((n) => n > 0);
       trayGroup.visible = Boolean(mySeat && hasSnacks && player.mode === 'seated');
       if (trayGroup.visible) trayGroup.position.set(mySeat.x + 0.66, mySeat.y + 1.0, mySeat.z - 0.3);
+      // Live LED faces: peer camera frame on their character's head
+      // display, ~12fps, only for seated peers with camera on.
+      if (!animate.ledAt || tms - animate.ledAt > 80) {
+        animate.ledAt = tms;
+        const peers = participantsRef.current?.peers || [];
+        peerFigures.forEach((fig, id) => {
+          const peer = peers.find((pp) => pp.id === id);
+          const mode = ledFaceMode(peer?.cameraOn ?? fig.data?.cameraOn, Boolean(peer?.stream));
+          if (mode === 'live') {
+            let v = peerVideos.get(id);
+            if (!v) { v = document.createElement('video'); v.muted = true; v.playsInline = true; peerVideos.set(id, v); }
+            if (v.srcObject !== peer.stream) { v.srcObject = peer.stream; v.play?.().catch(() => {}); }
+            paintLedLive(fig, v);
+            fig.group.userData.led.mode = 'live';
+          } else if (fig.group.userData.led.mode === 'live') {
+            fig.group.userData.led.mode = 'avatar';
+            paintLedAvatar(fig, fig.data || {});
+          }
+        });
+      }
       renderer.render(scene, camera);
       // Stepped rows: the seat ahead sits below your sightline, so
       // nothing is drawn over the movie.
@@ -1066,12 +1193,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
 
     return () => {
       cancelAnimationFrame(raf);
-      clearInterval(presenceTimer);
       window.removeEventListener('cogether:theater-seat', onSeatEvent);
-      sock?.off?.('theater-presence', onPresence);
-      sock?.off?.('theater-presence-request', onPresenceRequest);
-      sock?.off?.('theater-presence-leave', onPresenceLeave);
       socketRef.current?.emit?.('theater-presence', { seatIndex: -1, name: selfRef.current.selfName });
+      peerVideos.forEach((v) => { v.srcObject = null; }); peerVideos.clear();
       ro.disconnect();
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
@@ -1244,6 +1368,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       )}
       <div className={`cw2-cine-bars ${mode === 'sitting' ? 'on' : ''}`} aria-hidden="true"><span /><span /></div>
       <div className="cw2-theater-vignette" aria-hidden="true" />
+      <TheaterDuoFaces self={participants?.self || { name: selfName, avatarConfig }}
+        peers={participants?.peers || []} multiplayer={Boolean(participants?.multiplayer)} />
       <div className="cw2-theater-crosshair" aria-hidden="true" />
       <div className="cw2-theater-joystick" data-testid="cowatch-theater-joystick" aria-hidden="true">
         <span />

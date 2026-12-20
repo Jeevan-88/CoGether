@@ -236,6 +236,18 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       <TheaterStage seat={seat} lightsDim={lightsDim} title={room ? fullDisplayTitle(room.movie) : live ? live.channel.name : 'Now Showing'}
         socket={activeCode ? rtc.socket : null} selfName={name}
         avatarConfig={profile?.avatarConfig || profile?.avatar_config || null}
+        participants={{
+          multiplayer: Boolean(activeCode),
+          self: { name, stream: rtc.localStream, cameraOn: Boolean(rtc.cameraEnabled && rtc.localStream),
+            micOn: Boolean(rtc.micEnabled && rtc.localStream),
+            avatarUrl: profile?.avatarUrl || profile?.avatar_url || null,
+            avatarConfig: profile?.avatarConfig || profile?.avatar_config || null },
+          peers: Object.entries(rtc.remoteStreams || {}).map(([id, peer]) => ({
+            id, name: peer?.username || 'Friend', stream: peer?.stream,
+            cameraOn: Boolean(peer?.cameraEnabled && peer?.stream),
+            micOn: Boolean(peer?.micEnabled),
+          })),
+        }}
         onSeatPick={(tier) => { if (tier !== seat) chooseSeat(tier); }}>{content}</TheaterStage>
     );
     return content;
@@ -390,7 +402,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   ));
   // No overlay (and no camera-off pill over the player) until a camera
   // is actually on — mic-only / camera-off shows nothing over the film.
-  const cameraOverlay = anyCameraOn && (
+  const cameraOverlay = anyCameraOn && viewMode !== 'theater' && ( // theater has its own duo face cutouts
     <DraggableCameraOverlay initialMode="studio" externalControls localStream={rtc.localStream}
       remoteStreams={rtc.remoteStreams} currentUsername={name}
       micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}

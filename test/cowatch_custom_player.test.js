@@ -95,4 +95,19 @@ ok(theater.includes('Payment opening soon') && theater.includes('wearable:'), 'h
 ok(theater.includes('ScreenX 270') && theater.includes('BEST SEAT') && theater.includes('cowatch-seat-search'), 'ScreenX + best seat + seat search');
 ok(theater.includes('startAmbience') && theater.includes('createStereoPanner'), 'Dolby-style hall ambience around ears');
 ok(theater.includes('0xffb45e') && theater.includes('dark premium tunnel'), 'dark golden rich warm lobby/tunnel');
+// Multiplayer faces: LED display on character, live face vs avatar,
+// bottom-left duo cutouts, presence bound to socket lifecycle so the
+// real invite flow shows both characters.
+{ const faces = fs.readFileSync('client/src/modules/cowatch/components/TheaterFaces.jsx','utf8');
+  const faceLib = fs.readFileSync('client/src/modules/cowatch/components/theaterFaces.js','utf8');
+  const server = fs.readFileSync('server/server.js','utf8');
+  ok(theater.includes('CylinderGeometry(0.232') && theater.includes('ledCanvas') && theater.includes('paintLedLive') && theater.includes('paintLedAvatar'), 'LED face display on 3D character head');
+  ok(theater.includes('ledFaceMode') && faceLib.includes("cameraOn && hasStream ? 'live' : 'avatar'"), 'camera on = live face, off = profile avatar');
+  ok(faces.includes('PersonSegmenter') && faces.includes('destination-in') && faces.includes('faceCropFromBounds'), 'smart face crop, background removed');
+  ok(faces.includes('cowatch-duo-faces') && css.includes('.cw2-duo-faces{position:absolute;left:14px;bottom:62px'), 'bottom-left duo face cutouts');
+  ok(faces.includes('CogetherAvatarRenderer'), 'camera-off duo face is profile avatar');
+  ok(theater.includes("useEffect(() => {\n    if (!socket) return undefined;") && theater.includes("socket.on?.('connect', bind)") && theater.includes('theater-presence-request'), 'presence binds when socket appears/reconnects (invite flow)');
+  ok(hub.includes('participants={{') && hub.includes('rtc.remoteStreams') && hub.includes("viewMode !== 'theater'"), 'hub passes real peers, no duplicate studio overlay in theater');
+  ok(server.includes('cameraOn: payload.cameraOn === true') && server.includes('avatarUrl,') && server.includes("['glasses', 'hoodie', 'cap']"), 'server relays camera/avatar/wearable in presence');
+}
 console.log(`cowatch_custom_player ${n}/${n}`);

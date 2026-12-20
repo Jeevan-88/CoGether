@@ -3097,11 +3097,19 @@ io.on('connection', (socket) => {
     const cleanCfg = cfg ? Object.fromEntries(Object.entries(cfg)
       .filter(([k, v]) => /^[a-zA-Z]{3,24}$/.test(k) && (typeof v === 'string' ? v.length <= 48 : v === null))
       .slice(0, 12)) : null;
+    if (cleanCfg && Array.isArray(cfg.wearable)) {
+      cleanCfg.wearable = cfg.wearable.filter((w) => ['glasses', 'hoodie', 'cap'].includes(w)).slice(0, 3);
+    }
+    const avatarUrl = typeof payload.avatarUrl === 'string' && payload.avatarUrl.length <= 512
+      && (/^\/[A-Za-z0-9/_\-.~%]+$/.test(payload.avatarUrl) || /^https:\/\//.test(payload.avatarUrl))
+      ? payload.avatarUrl : null;
     socket.theaterSeat = seatIndex;
     socket.to(socket.roomId).emit('theater-presence', {
       senderId: socket.id, seatIndex,
       name: String(socket.username || payload.name || 'Friend').slice(0, 40),
       avatarConfig: cleanCfg,
+      avatarUrl,
+      cameraOn: payload.cameraOn === true,
     });
   });
   socket.on('theater-presence-request', () => {
