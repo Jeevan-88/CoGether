@@ -4,6 +4,7 @@ import { API_URL } from '../../config/api.js';
 import './CoStudyLayout.css';
 import LearningCityMap from './components/LearningCityMap';
 import CourseTree from './components/CourseTree';
+import StudyTree from './components/StudyTree';
 import BuildingInteriorView from './components/BuildingInteriorView';
 import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
@@ -26,7 +27,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     user?.name ||
     (user && !user.isGuest ? 'Member' : 'Guest');
   // Current view state: 'CITY_MAP', 'BUILDING_INTERIOR', 'LESSON_STAGE', 'STUDY_ROOM'
-  const [currentView, setCurrentView] = useState('CITY_MAP');
+  const [currentView, setCurrentView] = useState('TREE');
 
   // Selected building & node
   const [selectedBuilding, setSelectedBuilding] = useState({
@@ -156,11 +157,11 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
         <div className="cs-hud-brand">
           <div
             className="cs-brand-badge"
-            onClick={() => setCurrentView('CITY_MAP')}
-            title="Return to City Map"
+            onClick={() => setCurrentView('TREE')}
+            title="Return to the Tree"
           >
             <span>🏙️</span>
-            <span>CO-STUDY WORLD</span>
+            <span>CO-STUDY TREE</span>
           </div>
           <span className="cs-brand-tag">CSE CITY</span>
         </div>
@@ -246,7 +247,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
           <button
             className="cs-btn-studyroom"
-            onClick={() => setCurrentView(currentView === 'STUDY_ROOM' ? 'CITY_MAP' : 'STUDY_ROOM')}
+            onClick={() => setCurrentView(currentView === 'STUDY_ROOM' ? 'TREE' : 'STUDY_ROOM')}
             title="Launch Duo Camera Co-Working Study Desk"
           >
             <span>📹</span>
@@ -296,9 +297,9 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           <div className="cs-breadcrumb">
             <span
               className="cs-crumb-link"
-              onClick={() => setCurrentView('CITY_MAP')}
+              onClick={() => setCurrentView('TREE')}
             >
-              2D City Map
+              🌳 Doors & Tree
             </span>
 
             {currentView !== 'CITY_MAP' && selectedBuilding && (
@@ -337,6 +338,15 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           </div>
         </div>
 
+        {/* 0. Doors -> huge sketchy tree (home) */}
+        {currentView === 'TREE' && (
+          <StudyTree
+            onSelectBuilding={handleSelectBuilding}
+            onOpenCity={() => setCurrentView('CITY_MAP')}
+            onOpenRoom={() => setCurrentView('STUDY_ROOM')}
+          />
+        )}
+
         {/* 1. 2D City Map View */}
         {currentView === 'CITY_MAP' && (
           <div className="cs-city-layout" style={{ display: 'flex', flex: 1, minHeight: 0, width: '100%' }}>
@@ -359,7 +369,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           <BuildingInteriorView
             building={selectedBuilding}
             onSelectNode={handleSelectNode}
-            onBackToCity={() => setCurrentView('CITY_MAP')}
+            onBackToCity={() => setCurrentView('TREE')}
           />
         )}
 
@@ -381,7 +391,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             <MergedCameraView
               roomId={selectedBuilding?.slug ? `study-${selectedBuilding.slug}` : 'study-room-live'}
               username={displayName}
-              onLeave={() => setCurrentView('CITY_MAP')}
+              onLeave={() => setCurrentView('TREE')}
             />
           </div>
         )}
