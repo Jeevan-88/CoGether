@@ -18,6 +18,9 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   const cards = page.getByTestId('coshop-catalog-card');
   await expect(cards.first()).toBeVisible({ timeout: 20000 });
   await expect(cards.first()).toContainText('Add to cart');
+  await expect(cards.first()).toContainText('Buy on Nykaa');
+  await expect(page.getByTestId('coshop-affiliate-buy-link').first()).toHaveAttribute('href', /linksredirect\.com\/\?pub_id=291237/);
+  await expect(page.locator('.coshop-showroom-fullbleed')).toHaveCount(0);
   const titleBox = await page.getByTestId('coshop-huge-title').boundingBox();
   await page.screenshot({ path: 'workspace/coplay-screenshots/coshop-category.png', timeout: 30000, clip: { x: 0, y: Math.max(0, titleBox.y - 10), width: 1440, height: 900 } });
   // Price bug regression: Glow Serum ₹1,350.00, never ₹135000

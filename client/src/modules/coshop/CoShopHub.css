@@ -3161,3 +3161,5 @@
 .coshop-huge-title button.on{color:#14532d}
 .coshop-huge-float{box-shadow:0 26px 44px rgba(20,83,45,.4)}
 @media(prefers-reduced-motion:reduce){.coshop-shop-card,.coshop-sale-hero-main,.coshop-sale-side,.coshop-sale-fashion{animation:none}.coshop-cat-grid-card:hover{transform:none}}
+.coshop-shop-desc{font-size:13px;line-height:1.45;color:#555;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0}
+.coshop-shop-buy{display:block;text-align:center;margin-top:8px;padding:10px;border-radius:999px;background:#111;color:#fff;font-weight:700;text-decoration:none}

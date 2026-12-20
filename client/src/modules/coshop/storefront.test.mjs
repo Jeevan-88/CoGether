@@ -14,7 +14,10 @@ test('every storefront product: real image on disk + real merchant link', () => 
   for (const p of STOREFRONT_PRODUCTS) {
     assert.ok(p.image?.startsWith('/coshop/products/'), p.id);
     assert.ok(existsSync(new URL(`../../../public${p.image}`, import.meta.url)), `${p.id} image missing: ${p.image}`);
-    assert.match(p.affiliateUrl, /^https:\/\/(www\.)?amazon\.in\//, p.id);
+    assert.match(p.affiliateUrl, /^https:\/\/linksredirect\.com\/\?pub_id=291237&source=linkkit&url=/, p.id);
+    assert.ok(['Amazon','Myntra','Nykaa','Flipkart'].includes(p.retailerName), p.id);
+    assert.ok(p.description?.length > 30, p.id);
+    assert.ok(p.category && p.categoryLabel, p.id);
     assert.ok(p.priceValue > 0, p.id);
   }
 });
@@ -27,4 +30,9 @@ test('filter: category, price band, sort, search', () => {
   const sorted = filterProducts({ category: 'men', sort: 'price-asc' });
   assert.ok(sorted.every((p, i) => i === 0 || sorted[i - 1].priceValue <= p.priceValue));
   assert.ok(filterProducts({ query: 'glow serum' }).some((p) => p.id === 'boj-glow-serum'));
+});
+
+test('all four merchants present', () => {
+  const m = new Set(STOREFRONT_PRODUCTS.map((p) => p.retailerName));
+  for (const x of ['Amazon','Myntra','Nykaa','Flipkart']) assert.ok(m.has(x), x);
 });

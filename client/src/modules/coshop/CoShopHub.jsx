@@ -18,9 +18,6 @@ const CoShopRoom = lazy(() => import('./components/CoShopRoom.jsx'));
 const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'));
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
 const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
-const CoShopCircularShowroom = lazy(() =>
-  import('./components/CoShopCircularShowroom.jsx').then((m) => ({ default: m.CoShopCircularShowroom }))
-);
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -138,27 +135,6 @@ export default function CoShopHub({
     return () => { cancelled = true; };
   }, [goSlug]);
   const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
-  // Progressive 3D: mount the showroom (three.js + room GLB + shader
-  // compile, a multi-second main-thread task on low-end/software WebGL)
-  // only once the browser is idle after first paint, so header, search
-  // and catalog render and stay interactive first. Same-size placeholder
-  // below keeps layout/feel identical while it loads.
-  const [showroomMounted, setShowroomMounted] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    const mount = () => { if (!cancelled) setShowroomMounted(true); };
-    const idleId = window.requestIdleCallback
-      ? window.requestIdleCallback(mount, { timeout: 2000 })
-      : window.setTimeout(mount, 600);
-    window.addEventListener('pointerdown', mount, { once: true, passive: true });
-    return () => {
-      cancelled = true;
-      if (window.cancelIdleCallback && window.requestIdleCallback) window.cancelIdleCallback(idleId);
-      else window.clearTimeout(idleId);
-      window.removeEventListener('pointerdown', mount);
-    };
-  }, []);
-
   useEffect(() => {
     const onScroll = () => {
       setShowBottomSearchPill(window.scrollY > 170);
@@ -861,45 +837,6 @@ export default function CoShopHub({
         </section>
       )}
 
-      {/* ── 2B. FULL-WIDTH 3D CIRCULAR SHOWROOM & CATEGORY SCROLLER ── */}
-      {activeView === 'discovery' && !showroomMounted && (
-        <section className="coshop-showroom-fullbleed" data-testid="banner-carousel-section" aria-label="CoShop 3D Architectural House">
-          <div className="coshop-showroom-viewport" />
-        </section>
-      )}
-      {activeView === 'discovery' && showroomMounted && (
-        <Suspense fallback={(
-          <section className="coshop-showroom-fullbleed" data-testid="banner-carousel-section" aria-label="CoShop 3D Architectural House">
-            <div className="coshop-showroom-viewport" />
-          </section>
-        )}>
-        <CoShopCircularShowroom
-          activeCategory={activeCuratedCategory}
-          onSelectCategory={(catId) => setActiveCuratedCategory(catId)}
-          onExploreCategory={(room) => {
-            setActiveCuratedCategory(room.id);
-            document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-          onViewProduct={openProductDetailPage}
-          onAddToCart={(prod) => {
-            const numericPrice = parseMoney(prod.price);
-            handleAddToCart({
-              ...prod,
-              title: prod.title || prod.name,
-              price: numericPrice,
-              retailerName: prod.store || prod.retailer || prod.brand
-            });
-            setCartCount((c) => c + 1);
-            setLatestCartThumbnail(prod.image || '/coshop/products/lskd_thumb_1.png');
-            setIsCartBouncing(true);
-            setTimeout(() => setIsCartBouncing(false), 650);
-          }}
-          liveProducts={products}
-        />
-        </Suspense>
-      )}
-
-      {/* ── 3. MAIN CONTENT CONTAINER ── */}
       <main className="coshop-content-viewport" data-id="content-wrapper-root">
 
         {activeView === 'product' ? (
@@ -1098,6 +1035,7 @@ export default function CoShopHub({
                     ))}
                     <em>{prod.rating ? `${prod.rating}${prod.reviewCount ? ` (${prod.reviewCount})` : ''}` : 'Curated'}</em>
                   </span>
+                  <p className="coshop-shop-desc">{prod.description}</p>
                   <div className="coshop-shop-price-row">
                     <strong>{fmtMoney(prod.priceValue)}</strong>
                     <span>{prod.retailerName}</span>
@@ -1112,6 +1050,11 @@ export default function CoShopHub({
                     }}>
                     <ShoppingCart size={15} /> Add to cart
                   </button>
+                  <a className="coshop-shop-buy" data-testid="coshop-affiliate-buy-link"
+                    href={prod.affiliateUrl} target="_blank" rel={AFFILIATE_LINK_REL}
+                    onClick={(e) => e.stopPropagation()}>
+                    Buy on {prod.retailerName} ↗
+                  </a>
                 </div>
               </article>
             ))}
