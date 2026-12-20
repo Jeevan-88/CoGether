@@ -9,6 +9,7 @@
  */
 import { SHOWROOM_CATEGORIES } from './coshopRoomCatalog.js';
 import { merchantAffiliateLink } from './affiliate.js';
+import { buildVariantListings } from './marketplace.js';
 
 export const parseMoney = (v) => {
   if (typeof v === 'number') return v;
@@ -84,7 +85,7 @@ const MARKETPLACES_BY_CATEGORY = {
   'baby-toddler': ['Amazon', 'Myntra', 'AJIO'],
   'toys-games': ['Amazon', 'Flipkart'],
 };
-export const STOREFRONT_PRODUCTS = [...new Map(
+export const CURATED_PRODUCTS = [...new Map(
   SHOWROOM_CATEGORIES.flatMap((cat) =>
     cat.compartments.flatMap((comp) =>
       [comp.product, ...(comp.suggestions || [])].map((p) => {
@@ -101,6 +102,8 @@ export const STOREFRONT_PRODUCTS = [...new Map(
           priceValue: parseMoney(p.price),
           thumbnail: image,
           rating: p.rating ?? null,
+          listingType: 'curated', subcategory: comp.label,
+          searchText: `${p.title} ${p.brand || ''} ${cat.label} ${comp.label}`.toLowerCase(),
           retailerName: merchant,
           merchant,
           affiliateUrl: merchantAffiliateLink(merchant, query, `coshop-${cat.id}`),
@@ -115,11 +118,36 @@ export const STOREFRONT_PRODUCTS = [...new Map(
   )
 ).values()];
 
-export function filterProducts({ query = '', category = 'beauty', store = 'all', priceBand = 'all', sort = 'relevance' } = {}) {
-  const q = query.trim().toLowerCase();
+const LABELS = Object.fromEntries(SHOWROOM_CATEGORIES.map((c) => [c.id, c.label]));
+export const VARIANT_PRODUCTS = buildVariantListings({
+  merchantByCategory: MERCHANT_BY_CATEGORY,
+  marketplacesByCategory: MARKETPLACES_BY_CATEGORY,
+  categoryLabel: (id) => LABELS[id] || id,
+});
+/** Full marketplace catalogue: curated picks first, then variant index. */
+export const STOREFRONT_PRODUCTS = [...CURATED_PRODUCTS, ...VARIANT_PRODUCTS];
+export const CATALOG_COUNTS = {
+  total: STOREFRONT_PRODUCTS.length,
+  curated: CURATED_PRODUCTS.length,
+  variants: VARIANT_PRODUCTS.length,
+  byCategory: Object.fromEntries(SHOWROOM_CATEGORIES.map((c) => [
+    c.id, STOREFRONT_PRODUCTS.filter((p) => p.category === c.id).length,
+  ])),
+};
+export function subcategoriesFor(category) {
+  const seen = new Map();
+  for (const p of STOREFRONT_PRODUCTS) {
+    if (p.category === category && p.subcategory) seen.set(p.subcategory, (seen.get(p.subcategory) || 0) + 1);
+  }
+  return [...seen.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+}
+
+export function filterProducts({ query = '', category = 'beauty', store = 'all', priceBand = 'all', sort = 'relevance', subcategory = 'all' } = {}) {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   let items = STOREFRONT_PRODUCTS.filter((p) =>
-    q ? `${p.title} ${p.brand} ${p.categoryLabel} ${p.description}`.toLowerCase().includes(q)
+    tokens.length ? tokens.every((t) => (p.searchText || `${p.title} ${p.brand} ${p.categoryLabel} ${p.description}`.toLowerCase()).includes(t))
       : p.category === category);
+  if (subcategory !== 'all') items = items.filter((p) => p.subcategory === subcategory);
   if (store !== 'all') items = items.filter((p) => p.retailerName === store);
   if (priceBand === 'u1k') items = items.filter((p) => p.priceValue < 1000);
   if (priceBand === '1-5k') items = items.filter((p) => p.priceValue >= 1000 && p.priceValue <= 5000);
@@ -129,10 +157,25 @@ export function filterProducts({ query = '', category = 'beauty', store = 'all',
   return items;
 }
 
+/** Page slice + metadata; page is clamped into range. */
+export function paginate(items, page = 1, perPage = 48) {
+  const pages = Math.max(1, Math.ceil(items.length / perPage));
+  const current = Math.min(Math.max(1, page), pages);
+  return { page: current, pages, perPage, total: items.length,
+    items: items.slice((current - 1) * perPage, current * perPage) };
+}
+
 /** Same-category recommendations (real catalog, excludes itself). */
 export function recommendationsFor(product, limit = 8) {
   if (!product) return [];
-  const same = STOREFRONT_PRODUCTS.filter((p) => p.id !== product.id && p.category === product.category);
-  const rest = STOREFRONT_PRODUCTS.filter((p) => p.id !== product.id && p.category !== product.category);
-  return [...same, ...rest].slice(0, limit);
+  const out = [];
+  for (const p of STOREFRONT_PRODUCTS) {
+    if (p.id !== product.id && p.category === product.category) out.push(p);
+    if (out.length >= limit) return out;
+  }
+  for (const p of STOREFRONT_PRODUCTS) {
+    if (p.id !== product.id && p.category !== product.category) out.push(p);
+    if (out.length >= limit) break;
+  }
+  return out;
 }

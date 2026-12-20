@@ -20,6 +20,16 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await expect(cards.first()).toContainText('Add to cart');
   await expect(cards.first()).toContainText('Buy on Nykaa');
   await expect(page.getByTestId('coshop-affiliate-buy-link').first()).toHaveAttribute('href', /linksredirect\.com\/\?pub_id=291237/);
+  // Marketplace scale: 12,000+ listings, subcategory chips, pagination (48/page)
+  await expect(page.getByTestId('coshop-catalog-count')).toContainText('12,755 total');
+  await expect(page.getByTestId('coshop-subcategories')).toContainText('Vitamin C Face Serum');
+  await expect(cards).toHaveCount(48);
+  await expect(page.getByTestId('coshop-pagination')).toContainText('Page 1 of');
+  await page.getByTestId('coshop-pagination').getByRole('button', { name: /Next/ }).click();
+  await expect(page.getByTestId('coshop-pagination')).toContainText('Page 2 of');
+  await expect(cards.first()).toContainText('Variant pick');
+  await page.getByTestId('coshop-pagination').getByRole('button', { name: /Prev/ }).click();
+  await expect(page.getByTestId('coshop-pagination')).toContainText('Page 1 of');
   await expect(page.locator('.coshop-showroom-fullbleed')).toHaveCount(0);
   const titleBox = await page.getByTestId('coshop-huge-title').boundingBox();
   await page.screenshot({ path: 'workspace/coplay-screenshots/coshop-category.png', timeout: 30000, clip: { x: 0, y: Math.max(0, titleBox.y - 10), width: 1440, height: 900 } });

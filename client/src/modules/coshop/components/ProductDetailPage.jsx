@@ -199,10 +199,11 @@ export default function ProductDetailPage({
             <ChevronLeft size={20} strokeWidth={2.4} />
           </button>
 
-          <img 
-            src={images[selectedImageIdx] || images[0]} 
-            alt={product.title} 
-            className="coshop-pdp-hero-img" 
+          <img
+            src={images[selectedImageIdx] || images[0]}
+            alt={product.title}
+            className="coshop-pdp-hero-img"
+            style={product.imagePosition ? { objectPosition: product.imagePosition } : undefined}
           />
 
           <button 

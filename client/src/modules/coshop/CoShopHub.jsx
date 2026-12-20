@@ -26,7 +26,7 @@ import CategoryArt3D from './components/CategoryArt3D.jsx';
 import { AFFILIATE_DISCLOSURE, AFFILIATE_LINK_REL } from './affiliate.js';
 import { searchCatalogProducts, resolveGoLink, formatIndicativePrice } from './catalog.js';
 import { SHOWROOM_CATEGORIES } from './coshopRoomCatalog.js';
-import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts } from './storefront.js';
+import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, paginate, CATALOG_COUNTS, subcategoriesFor } from './storefront.js';
 import './CoShopHub.css';
 
 const PILL_TO_SHOWROOM_CATEGORY = {
@@ -108,11 +108,14 @@ export default function CoShopHub({
   const [sortBy, setSortBy] = useState('relevance');
   const [storeFilter, setStoreFilter] = useState('all');
   const [priceBand, setPriceBand] = useState('all');
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [subcategory, setSubcategory] = useState('all');
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
 
   // Right Navigation Active State ('home' | 'categories' | 'cart' | 'deals' | 'bag' | 'wishlist')
   const [activeNav, setActiveNav] = useState('home');
   const [activeCuratedCategory, setActiveCuratedCategory] = useState('beauty');
+  useEffect(() => { setCatalogPage(1); }, [searchQuery, activeCuratedCategory, storeFilter, priceBand, sortBy, subcategory]);
   // /go/<slug> resolution: local catalog state immediately, then the
   // server is authoritative (GET /go/<slug>?format=json). While no
   // affiliate tag is configured server-side it reports not-active and
@@ -983,7 +986,9 @@ export default function CoShopHub({
           const activeCat = catList[activeIdx] || catList[0];
           const allInCat = filterProducts({ query: searchQuery, category: activeCat.id });
           const stores = ['all', ...new Set(allInCat.map((p) => p.retailerName))];
-          const items = filterProducts({ query: searchQuery, category: activeCat.id, store: storeFilter, priceBand, sort: sortBy });
+          const items = filterProducts({ query: searchQuery, category: activeCat.id, store: storeFilter, priceBand, sort: sortBy, subcategory });
+          const subs = subcategoriesFor(activeCat.id);
+          const pageData = paginate(items, catalogPage, 48);
           return (
         <section id="coshop-curated-products" className="coshop-storefront">
           {/* Huge category title, neighbours grey, floating 3D product */}
@@ -992,7 +997,7 @@ export default function CoShopHub({
               <button key={c.id} type="button"
                 className={c.id === activeCat.id ? 'on' : ''}
                 style={{ order: (i - activeIdx + catList.length) % catList.length }}
-                onClick={() => { setActiveCuratedCategory(c.id); setStoreFilter('all'); }}>
+                onClick={() => { setActiveCuratedCategory(c.id); setStoreFilter('all'); setSubcategory('all'); }}>
                 {c.label}
               </button>
             ))}
@@ -1017,12 +1022,26 @@ export default function CoShopHub({
             </select>
           </div>
 
+          <p className="coshop-catalog-count" data-testid="coshop-catalog-count">
+            <strong>{items.length.toLocaleString('en-IN')}</strong> listings
+            {searchQuery.trim() ? ' matching your search' : ` in ${activeCat.label}`}
+            {' '}· {CATALOG_COUNTS.total.toLocaleString('en-IN')} total in CoShop
+            {' '}({CATALOG_COUNTS.curated} curated picks + {CATALOG_COUNTS.variants.toLocaleString('en-IN')} colour/size variant picks)
+          </p>
+          {!searchQuery.trim() && (
+          <div className="coshop-subcat-row" data-testid="coshop-subcategories">
+            <button type="button" className={subcategory === 'all' ? 'on' : ''} onClick={() => setSubcategory('all')}>All {activeCat.label}</button>
+            {subs.map((sub) => (
+              <button key={sub.name} type="button" className={subcategory === sub.name ? 'on' : ''}
+                onClick={() => setSubcategory(sub.name)}>{sub.name} <em>{sub.count}</em></button>
+            ))}
+          </div>)}
           <div className="coshop-product-grid">
-            {items.map((prod) => (
+            {pageData.items.map((prod) => (
               <article key={prod.id} className="coshop-shop-card" data-testid="coshop-catalog-card"
                 onClick={() => openProductDetailPage(prod)}>
                 <div className="coshop-shop-card-img">
-                  <img src={prod.image} alt={prod.title} loading="lazy" />
+                  <img src={prod.image} alt={prod.title} loading="lazy" style={prod.imagePosition ? { objectPosition: prod.imagePosition } : undefined} />
                   <button type="button" className="coshop-shop-heart" aria-label="Save to wishlist"
                     onClick={(e) => { e.stopPropagation(); handleToggleWishlist(prod); }}>
                     <Heart size={16} fill={wishlist.some((w) => w.id === prod.id) ? '#111' : 'none'} />
@@ -1037,7 +1056,7 @@ export default function CoShopHub({
                       <Star key={n} size={13} fill={n <= Math.round(prod.rating) ? '#111' : 'none'} color="#111" />
                     ))}
                     <em>{prod.rating}{prod.reviewCount ? ` (${prod.reviewCount})` : ''}</em>
-                  </span>) : <span className="coshop-shop-curated">{prod.categoryLabel} · {prod.retailerName}</span>}
+                  </span>) : <span className="coshop-shop-curated">{prod.listingType === 'variant' ? `Variant pick · ${prod.variant}` : `${prod.categoryLabel} · Curated`} · {prod.retailerName}</span>}
                   <p className="coshop-shop-desc">{prod.description}</p>
                   <div className="coshop-shop-price-row">
                     <strong>{fmtMoney(prod.priceValue)}</strong>
@@ -1067,6 +1086,12 @@ export default function CoShopHub({
               </p>
             )}
           </div>
+          {pageData.pages > 1 && (
+          <nav className="coshop-pagination" data-testid="coshop-pagination" aria-label="Catalogue pages">
+            <button type="button" disabled={pageData.page <= 1} onClick={() => setCatalogPage(pageData.page - 1)}>← Prev</button>
+            <span>Page <strong>{pageData.page}</strong> of {pageData.pages.toLocaleString('en-IN')} · showing {pageData.items.length} of {pageData.total.toLocaleString('en-IN')}</span>
+            <button type="button" disabled={pageData.page >= pageData.pages} onClick={() => setCatalogPage(pageData.page + 1)}>Next →</button>
+          </nav>)}
         </section>
           );
         })()}

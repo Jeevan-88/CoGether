@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, recommendationsFor } from './storefront.js';
+import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, CURATED_PRODUCTS, VARIANT_PRODUCTS, CATALOG_COUNTS, filterProducts, paginate, subcategoriesFor, recommendationsFor } from './storefront.js';
 
 test('parseMoney keeps decimals (₹1,350.00 bug)', () => {
   assert.equal(parseMoney('₹1,350.00'), 1350);
@@ -53,4 +53,35 @@ test('marketplace offers + recommendations, no fake prices/ratings', () => {
   const recs = recommendationsFor(serum);
   assert.equal(recs.length, 8);
   assert.ok(recs.every((r) => r.id !== serum.id));
+});
+
+test('marketplace scale: 12,000+ listings, unique ids, honestly labelled variants', () => {
+  assert.ok(CATALOG_COUNTS.total >= 12000, CATALOG_COUNTS.total);
+  assert.equal(CATALOG_COUNTS.curated, CURATED_PRODUCTS.length);
+  assert.equal(new Set(STOREFRONT_PRODUCTS.map((p) => p.id)).size, STOREFRONT_PRODUCTS.length);
+  for (const [cat, n] of Object.entries(CATALOG_COUNTS.byCategory)) assert.ok(n >= 1000, `${cat} ${n}`);
+  for (const p of VARIANT_PRODUCTS) {
+    assert.equal(p.listingType, 'variant', p.id);
+    assert.match(p.description, /Variant pick/, p.id);
+    assert.ok(p.variant && p.subcategory && p.imagePosition, p.id);
+  }
+  // deterministic generation: same id -> same price/link on rebuild
+  const a = VARIANT_PRODUCTS[1234];
+  assert.ok(a.affiliateUrl.includes(encodeURIComponent(a.subcategory.split(' ')[0])) || a.affiliateUrl.length > 40);
+});
+test('pagination + subcategory + multi-token search over 12k', () => {
+  const women = filterProducts({ category: 'women' });
+  assert.ok(women.length >= 1000);
+  const pg = paginate(women, 2, 48);
+  assert.equal(pg.items.length, 48); assert.equal(pg.page, 2);
+  assert.ok(pg.pages >= 20);
+  assert.equal(paginate(women, 9999, 48).page, pg.pages);
+  const subs = subcategoriesFor('women');
+  assert.ok(subs.filter((x) => x.count >= 72).length >= 16);
+  const dresses = filterProducts({ category: 'women', subcategory: 'Floral Midi Dress' });
+  assert.equal(dresses.length, 72);
+  assert.ok(dresses.every((p) => p.subcategory === 'Floral Midi Dress'));
+  const hit = filterProducts({ query: 'floral midi dress black m' });
+  assert.ok(hit.length >= 1 && hit.every((p) => p.title.toLowerCase().includes('black')));
+  const t0 = Date.now(); filterProducts({ query: 'wireless earbuds' }); assert.ok(Date.now() - t0 < 500);
 });

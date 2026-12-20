@@ -3186,3 +3186,16 @@
 .coshop-pill-pop-art{left:50%;margin:0;transform:translate(-50%,-50%) scale(1.05)}
 @media(max-width:900px){.coshop-sale-hero-main{grid-template-columns:1fr}.coshop-sale-photos img{height:140px}}
 @media(prefers-reduced-motion:reduce){.coshop-sale-photos img,.coshop-plain-pill:hover .coshop-pill-circle{transition:none;transform:none}}
+
+/* Marketplace-scale catalogue: count, subcategory chips, pagination */
+.coshop-catalog-count{font-size:14px;color:#444;margin:0 0 12px}
+.coshop-catalog-count strong{color:#111;font-size:16px}
+.coshop-subcat-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 16px;scrollbar-width:none}
+.coshop-subcat-row::-webkit-scrollbar{display:none}
+.coshop-subcat-row button{flex:0 0 auto;border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:8px 15px;font-weight:700;cursor:pointer;color:#111;transition:transform .2s,background .2s}
+.coshop-subcat-row button:hover{transform:translateY(-1px);border-color:#65a30d}
+.coshop-subcat-row button.on{background:#3f6212;color:#fff;border-color:#3f6212}
+.coshop-subcat-row em{font-style:normal;opacity:.65;font-size:12px}
+.coshop-pagination{display:flex;gap:16px;align-items:center;justify-content:center;padding:28px 0 10px;font-weight:600;color:#444;flex-wrap:wrap}
+.coshop-pagination button{border:1px solid #e5e7eb;background:#111;color:#fff;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer}
+.coshop-pagination button:disabled{opacity:.35;cursor:default}
