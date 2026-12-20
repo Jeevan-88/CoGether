@@ -1,10 +1,10 @@
 // Shorts story serials: legal AI/original short films already in the catalog,
 // arranged as Part 1..N cliffhanger serials. No invented videos/dubs/payments.
 export const SHORTS_LANGUAGES = [
-  { code: 'en', label: 'English', note: 'Original audio' },
-  { code: 'te', label: 'Telugu', note: 'Telugu dub coming — creator dubbing lane opening' },
-  { code: 'hi', label: 'Hindi', note: 'Hindi dub coming — creator dubbing lane opening' },
-  { code: 'ta', label: 'Tamil', note: 'Tamil dub coming' },
+  { code: 'hi', label: 'हिंदी Hindi', note: 'Hindi original dialogue' },
+  { code: 'te', label: 'తెలుగు Telugu', note: 'Telugu captions + dubbing voice' },
+  { code: 'ta', label: 'தமிழ் Tamil', note: 'Tamil captions + dubbing voice' },
+  { code: 'en', label: 'English', note: 'English captions + dubbing voice' },
 ];
 const HOOKS = [
   'It starts normal. Then one detail is wrong…',

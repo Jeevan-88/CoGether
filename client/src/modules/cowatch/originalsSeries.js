@@ -1,99 +1,88 @@
-// CoGether Originals — our own creation. Sticku (stickman) + Milo (cat),
-// Season 1 "The Big Stone": 10 animated episodes rendered live in 3D.
-// Captions/dubbing text in English, Telugu, Hindi, Tamil for every beat.
-// beat = [english, telugu, hindi, tamil]
+// CoGether Originals — realistic human Hindi serial (Instagram drama style).
+// "Aakhri Message": Aanya + Arjun + Maa. Season 1, 10 episodes, cliffhanger each.
+// Full drama mix: romance, family, thriller, comedy, emotional, wedding, revenge, mystery.
+// Dialogue Hindi first; captions/dubbing selector: Hindi, Telugu, Tamil, English.
+// beat = speaker + {hi,en,te,ta}
 export const ORIGINALS = {
-  id: 'sticku-milo-big-stone',
-  title: 'Sticku & Milo',
-  season: 'Season 1 · The Big Stone',
-  tag: 'CoGether Original · 3D animal + stickman serial',
-  hook: 'A big stone fell in the village. It is not a stone.',
+  id: 'aakhri-message-s1',
+  title: 'Aakhri Message',
+  season: 'Season 1 · Ek Raat Ka Sach',
+  tag: 'CoGether Original · Realistic human drama serial',
+  hook: 'Ek message ne poori shaadi rok di. Sach kya hai?',
 };
-const B = (en, te, hi, ta) => ({ en, te, hi, ta });
+const B = (speaker, hi, en, te, ta) => ({ speaker, hi, en, te, ta });
+const S = (scene) => `/cowatch/originals/scene-${scene}.webp`;
 export const EPISODES = [
-  { n: 1, title: 'The Stone That Fell', guest: 'dog', mood: 'day', sky: 0x87ceeb, ground: 0x58a447, prop: 'stone',
-    cliff: 'At night, the stone opened one eye…',
-    beats: [
-      B('Sticku and Milo were playing near the mango tree.', 'స్టిక్కు, మిలో మామిడి చెట్టు దగ్గర ఆడుకుంటున్నారు.', 'स्टिकू और मिलो आम के पेड़ के पास खेल रहे थे।', 'ஸ்டிக்குவும் மிலோவும் மாமரத்தின் அருகில் விளையாடினர்.'),
-      B('BOOM! A big stone fell from the sky!', 'ధాం! ఆకాశం నుంచి పెద్ద రాయి పడింది!', 'धमाका! आसमान से एक बड़ा पत्थर गिरा!', 'டமார்! வானத்திலிருந்து பெரிய கல் விழுந்தது!'),
-      B('Milo touched it. It was warm… like a heartbeat.', 'మిలో తాకింది. అది వెచ్చగా ఉంది… గుండె చప్పుడులా.', 'मिलो ने छुआ। वह गर्म था… दिल की धड़कन जैसा।', 'மிலோ தொட்டது. அது சூடாக இருந்தது… இதயத் துடிப்பு போல.'),
-      B('“Don’t tell anyone,” whispered Sticku.', '“ఎవరికీ చెప్పకు,” అని స్టిక్కు గుసగుసలాడాడు.', '“किसी को मत बताना,” स्टिकू फुसफुसाया।', '“யாரிடமும் சொல்லாதே,” ஸ்டிக்கு முணுமுணுத்தான்.'),
-      B('That night… the stone opened one eye.', 'ఆ రాత్రి… రాయి ఒక కన్ను తెరిచింది.', 'उस रात… पत्थर ने एक आँख खोली।', 'அந்த இரவு… கல் ஒரு கண்ணைத் திறந்தது.')] },
-  { n: 2, title: 'Glowing Paw Prints', guest: 'dog', mood: 'night', sky: 0x141b3d, ground: 0x2c5f3a, prop: 'prints',
-    cliff: 'The paw prints led to Sticku’s own house!',
-    beats: [
-      B('Morning. Glowing paw prints circled the stone.', 'ఉదయం. మెరిసే పాదముద్రలు రాయి చుట్టూ ఉన్నాయి.', 'सुबह। चमकते पंजों के निशान पत्थर के चारों ओर थे।', 'காலை. ஒளிரும் பாதச் சுவடுகள் கல்லைச் சுற்றி இருந்தன.'),
-      B('“Milo, did you walk in your sleep?”', '“మిలో, నిద్రలో నడిచావా?”', '“मिलो, क्या तुम नींद में चले?”', '“மிலோ, தூக்கத்தில் நடந்தாயா?”'),
-      B('Milo shook his head. His paws were clean.', 'మిలో తల ఊపాడు. అతని పాదాలు శుభ్రంగా ఉన్నాయి.', 'मिलो ने सिर हिलाया। उसके पंजे साफ़ थे।', 'மிலோ தலையசைத்தது. அதன் பாதங்கள் சுத்தமாக இருந்தன.'),
-      B('They followed the prints, step by step…', 'వాళ్లు ముద్రలను అడుగడుగునా అనుసరించారు…', 'वे निशानों के पीछे कदम-कदम चले…', 'அவர்கள் சுவடுகளைப் பின்தொடர்ந்தனர்…'),
-      B('The prints stopped at Sticku’s door!', 'ముద్రలు స్టిక్కు ఇంటి తలుపు దగ్గర ఆగాయి!', 'निशान स्टिकू के दरवाज़े पर रुके!', 'சுவடுகள் ஸ்டிக்குவின் கதவில் நின்றன!')] },
-  { n: 3, title: 'The Stone Speaks', guest: 'monkey', mood: 'dawn', sky: 0xffb36b, ground: 0x5da24e, prop: 'stone',
-    cliff: 'It said one word: “MOTHER.”',
-    beats: [
-      B('A monkey stole Milo’s banana. Chase!', 'కోతి మిలో అరటిపండు దొంగిలించింది. పట్టుకో!', 'बंदर ने मिलो का केला चुराया। पकड़ो!', 'குரங்கு மிலோவின் வாழைப்பழத்தைத் திருடியது. பிடி!'),
-      B('They crashed near the big stone.', 'వాళ్లు పెద్ద రాయి దగ్గర పడ్డారు.', 'वे बड़े पत्थर के पास गिरे।', 'அவர்கள் பெரிய கல்லருகே விழுந்தனர்.'),
-      B('The stone hummed a soft, sad song.', 'రాయి మెల్లగా విచార గీతం పాడింది.', 'पत्थर ने धीरे से उदास गीत गुनगुनाया।', 'கல் மெதுவாக சோகப் பாடல் பாடியது.'),
-      B('Milo put his ear on it. “It’s crying.”', 'మిలో చెవి పెట్టాడు. “అది ఏడుస్తోంది.”', 'मिलो ने कान लगाया। “यह रो रहा है।”', 'மிலோ காது வைத்தது. “அது அழுகிறது.”'),
-      B('Then it spoke one word: “MOTHER.”', 'అప్పుడు అది ఒక్క మాట చెప్పింది: “అమ్మ.”', 'फिर वह बोला एक शब्द: “माँ।”', 'பின் அது ஒரு சொல் சொன்னது: “அம்மா.”')] },
-  { n: 4, title: 'River in Trouble', guest: 'dog', mood: 'rain', sky: 0x5a6b7d, ground: 0x3f7a45, prop: 'river',
-    cliff: 'The stone rolled by itself — toward the flood!',
-    beats: [
-      B('Rain! Rain! The river rose fast.', 'వాన! వాన! నది వేగంగా పెరిగింది.', 'बारिश! बारिश! नदी तेज़ी से बढ़ी।', 'மழை! மழை! ஆறு வேகமாக உயர்ந்தது.'),
-      B('A puppy was stuck on a rock.', 'కుక్కపిల్ల రాయిపై చిక్కుకుంది.', 'एक पिल्ला चट्टान पर फँसा था।', 'ஒரு நாய்க்குட்டி பாறையில் மாட்டியது.'),
-      B('Sticku tied a rope. Milo held tight.', 'స్టిక్కు తాడు కట్టాడు. మిలో గట్టిగా పట్టుకున్నాడు.', 'स्टिकू ने रस्सी बाँधी। मिलो ने कसकर पकड़ा।', 'ஸ்டிக்கு கயிறு கட்டினான். மிலோ இறுக்கமாகப் பிடித்தது.'),
-      B('The rope slipped… they were falling!', 'తాడు జారింది… వాళ్లు పడిపోతున్నారు!', 'रस्सी फिसली… वे गिर रहे थे!', 'கயிறு நழுவியது… அவர்கள் விழுந்தனர்!'),
-      B('The big stone rolled by itself — and stopped the flood!', 'పెద్ద రాయి తనంతట తానే దొర్లి వరదను ఆపింది!', 'बड़ा पत्थर खुद लुढ़का — और बाढ़ रोक दी!', 'பெரிய கல் தானாக உருண்டு வெள்ளத்தைத் தடுத்தது!')] },
-  { n: 5, title: 'Monkey King’s Challenge', guest: 'monkey', mood: 'day', sky: 0x7fd4ff, ground: 0x63b04f, prop: 'tree',
-    cliff: 'The Monkey King bowed to the stone!',
-    beats: [
-      B('“Race me to the top!” laughed Monkey King.', '“పైకి పరుగు పోటీ!” అని కోతి రాజు నవ్వాడు.', '“ऊपर तक दौड़ लगाओ!” बंदर राजा हँसा।', '“மேலே ஓடிப் போட்டி!” குரங்கு ராஜா சிரித்தான்.'),
-      B('Sticku climbed. Milo climbed faster.', 'స్టిక్కు ఎక్కాడు. మిలో ఇంకా వేగంగా ఎక్కాడు.', 'स्टिकू चढ़ा। मिलो और तेज़ चढ़ा।', 'ஸ்டிக்கு ஏறினான். மிலோ வேகமாக ஏறியது.'),
-      B('At the top, they saw the whole village.', 'పైన నుంచి ఊరంతా కనిపించింది.', 'ऊपर से पूरा गाँव दिखा।', 'மேலிருந்து முழு கிராமமும் தெரிந்தது.'),
-      B('“That stone,” said Monkey King, “is older than my grandfather.”', '“ఆ రాయి నా తాతకంటే పాతది,” అన్నాడు కోతి రాజు.', '“वह पत्थर मेरे दादा से भी पुराना है,” बंदर राजा बोला।', '“அந்தக் கல் என் தாத்தாவை விடப் பழமையானது,” என்றான் குரங்கு ராஜா.'),
-      B('Then the Monkey King bowed to the stone!', 'అప్పుడు కోతి రాజు రాయికి నమస్కరించాడు!', 'फिर बंदर राजा ने पत्थर को प्रणाम किया!', 'பின் குரங்கு ராஜா கல்லை வணங்கினான்!')] },
-  { n: 6, title: 'Thieves at Midnight', guest: 'dog', mood: 'night', sky: 0x10142e, ground: 0x275434, prop: 'stone',
-    cliff: 'The thieves ran. But one dropped a map…',
-    beats: [
-      B('Midnight. Two thieves came for the stone.', 'అర్ధరాత్రి. ఇద్దరు దొంగలు రాయి కోసం వచ్చారు.', 'आधी रात। दो चोर पत्थर के लिए आए।', 'நள்ளிரவு. இரு திருடர்கள் கல்லுக்காக வந்தனர்.'),
-      B('“It must be full of gold!” they whispered.', '“దీని నిండా బంగారం ఉండాలి!” అని గుసగుసలాడారు.', '“इसमें सोना भरा होगा!” वे फुसफुसाए।', '“இதில் தங்கம் நிறைந்திருக்கும்!” முணுமுணுத்தனர்.'),
-      B('Milo jumped. Sticku banged a drum. DHUM DHUM!', 'మిలో దూకాడు. స్టిక్కు డోలు కొట్టాడు. ఢం ఢం!', 'मिलो कूदा। स्टिकू ने ढोल बजाया। धम धम!', 'மிலோ குதித்தது. ஸ்டிக்கு மேளம் அடித்தான். டும் டும்!'),
-      B('The stone glowed red. The thieves ran!', 'రాయి ఎర్రగా మెరిసింది. దొంగలు పారిపోయారు!', 'पत्थर लाल चमका। चोर भाग गए!', 'கல் சிவப்பாக ஒளிர்ந்தது. திருடர்கள் ஓடினர்!'),
-      B('But one thief dropped a map… of the stone.', 'కానీ ఒక దొంగ రాయి పటం వదిలేశాడు…', 'लेकिन एक चोर पत्थर का नक्शा गिरा गया…', 'ஆனால் ஒரு திருடன் கல்லின் வரைபடத்தை விட்டான்…')] },
-  { n: 7, title: 'The Crack', guest: 'monkey', mood: 'dawn', sky: 0xffc98a, ground: 0x5da24e, prop: 'crack',
-    cliff: 'Inside the crack… something moved!',
-    beats: [
-      B('The map showed a line on the stone.', 'పటంలో రాయిపై ఒక గీత ఉంది.', 'नक्शे में पत्थर पर एक रेखा थी।', 'வரைபடத்தில் கல்லில் ஒரு கோடு இருந்தது.'),
-      B('Sticku followed it with his finger.', 'స్టిక్కు వేలితో దాన్ని అనుసరించాడు.', 'स्टिकू ने उँगली से उसे खोजा।', 'ஸ்டிக்கு விரலால் அதைத் தொடர்ந்தான்.'),
-      B('CRACK! A line opened like a smile.', 'టప్! ఒక గీత నవ్వులా తెరుచుకుంది.', 'चट! एक रेखा मुस्कान जैसी खुली।', 'பட்! ஒரு கோடு புன்னகை போலத் திறந்தது.'),
-      B('Warm light came out. Milo purred.', 'వెచ్చని వెలుగు వచ్చింది. మిలో గురగురలాడాడు.', 'गर्म रोशनी निकली। मिलो गुर्राया खुशी से।', 'சூடான ஒளி வந்தது. மிலோ மகிழ்ந்தது.'),
-      B('Inside the crack… something moved!', 'పగులు లోపల… ఏదో కదిలింది!', 'दरार के अंदर… कुछ हिला!', 'விரிசலுக்குள்… ஏதோ அசைந்தது!')] },
-  { n: 8, title: 'A Baby Inside', guest: 'elephant', mood: 'day', sky: 0x8fd8ff, ground: 0x5da24e, prop: 'egg',
-    cliff: 'The baby elephant said: “Mama is coming.”',
-    beats: [
-      B('The stone opened like an egg!', 'రాయి గుడ్డులా తెరుచుకుంది!', 'पत्थर अंडे जैसा खुला!', 'கல் முட்டை போலத் திறந்தது!'),
-      B('Inside was a tiny baby elephant!', 'లోపల చిన్న ఏనుగు పిల్ల ఉంది!', 'अंदर एक छोटा हाथी का बच्चा था!', 'உள்ளே சிறிய யானைக் குட்டி இருந்தது!'),
-      B('“The stone was never a stone. It was a cradle,” said Sticku.', '“రాయి రాయి కాదు. అది ఊయల,” అన్నాడు స్టిక్కు.', '“पत्थर पत्थर नहीं था। वह पालना था,” स्टिकू बोला।', '“கல் கல் அல்ல. அது தொட்டில்,” என்றான் ஸ்டிக்கு.'),
-      B('Milo gave the baby a mango. Best friends!', 'మిలో పిల్లకు మామిడి ఇచ్చాడు. మంచి స్నేహితులు!', 'मिलो ने बच्चे को आम दिया। पक्के दोस्त!', 'மிலோ குட்டிக்கு மாம்பழம் கொடுத்தது. நல்ல நண்பர்கள்!'),
-      B('The baby looked at the sky: “Mama is coming.”', 'పిల్ల ఆకాశం చూసింది: “అమ్మ వస్తోంది.”', 'बच्चे ने आसमान देखा: “माँ आ रही है।”', 'குட்டி வானைப் பார்த்தது: “அம்மா வருகிறாள்.”')] },
-  { n: 9, title: 'The Village Stands Together', guest: 'elephant', mood: 'rain', sky: 0x4d5f73, ground: 0x3f7a45, prop: 'river',
-    cliff: 'From the clouds… a giant shadow fell!',
-    beats: [
-      B('The biggest rain of the year came.', 'ఏడాదిలోనే పెద్ద వాన వచ్చింది.', 'साल की सबसे बड़ी बारिश आई।', 'ஆண்டின் மிகப் பெரிய மழை வந்தது.'),
-      B('“Protect the baby!” shouted Sticku.', '“పిల్లను కాపాడండి!” అని స్టిక్కు అరిచాడు.', '“बच्चे को बचाओ!” स्टिकू चिल्लाया।', '“குட்டியைக் காப்பாற்றுங்கள்!” ஸ்டிக்கு கத்தினான்.'),
-      B('Dog, monkey, cat, stickman — all together!', 'కుక్క, కోతి, పిల్లి, స్టిక్మాన్ — అందరూ కలిసి!', 'कुत्ता, बंदर, बिल्ली, स्टिकमैन — सब साथ!', 'நாய், குரங்கு, பூனை, ஸ்டிக்மேன் — எல்லோரும் சேர்ந்து!'),
-      B('They held the roof. The baby stayed dry.', 'వాళ్లు పైకప్పు పట్టుకున్నారు. పిల్ల తడవలేదు.', 'उन्होंने छत पकड़ी। बच्चा सूखा रहा।', 'அவர்கள் கூரையைப் பிடித்தனர். குட்டி நனையவில்லை.'),
-      B('From the clouds… a giant shadow fell!', 'మేఘాల నుంచి… పెద్ద నీడ పడింది!', 'बादलों से… एक विशाल परछाई गिरी!', 'மேகங்களிலிருந்து… பெரிய நிழல் விழுந்தது!')] },
-  { n: 10, title: 'Mama of the Sky', guest: 'elephant', mood: 'dawn', sky: 0xffd9a0, ground: 0x63b04f, prop: 'door',
-    cliff: 'Season 2: The Door in the Stone opens…',
-    beats: [
-      B('A giant sky-elephant landed, soft as a cloud.', 'పెద్ద ఆకాశ ఏనుగు మేఘంలా మెల్లగా దిగింది.', 'एक विशाल आकाश-हाथी बादल जैसी नरमी से उतरी।', 'பெரிய வான் யானை மேகம் போல மெதுவாக இறங்கியது.'),
-      B('“You kept my baby safe,” she said. “Thank you.”', '“నా పిల్లను కాపాడారు. ధన్యవాదాలు,” అంది.', '“तुमने मेरे बच्चे को सुरक्षित रखा। धन्यवाद,” वह बोली।', '“என் குட்டியைக் காப்பாற்றினீர்கள். நன்றி,” என்றாள்.'),
-      B('She touched the stone. It became a door of light.', 'ఆమె రాయిని తాకింది. అది వెలుగు తలుపు అయింది.', 'उसने पत्थर छुआ। वह रोशनी का दरवाज़ा बन गया।', 'அவள் கல்லைத் தொட்டாள். அது ஒளிக் கதவானது.'),
-      B('“Brave hearts may enter,” said Mama.', '“ధైర్య హృదయాలు లోపలికి వెళ్లవచ్చు,” అంది అమ్మ.', '“बहादुर दिल अंदर जा सकते हैं,” माँ बोली।', '“துணிச்சலான இதயங்கள் நுழையலாம்,” என்றாள் அம்மா.'),
-      B('Sticku and Milo held hands… and stepped in. Season 2 soon!', 'స్టిక్కు, మిలో చేతులు పట్టుకుని లోపలికి అడుగుపెట్టారు. సీజన్ 2 త్వరలో!', 'स्टिकू और मिलो हाथ पकड़कर अंदर गए। सीज़न 2 जल्द!', 'ஸ்டிக்குவும் மிலோவும் கைபிடித்து உள்ளே சென்றனர். சீசன் 2 விரைவில்!')] },
+  { n:1, title:'Shaadi Ruk Gayi', genre:'Wedding · Shock', scene:S('wedding'), cliff:'Message bhejne wala… Arjun ka bhai nikla!',
+    beats:[
+      B('Maa','ये शादी नहीं होगी! पहले सच बताओ, आन्या!','This wedding will not happen! Tell the truth first, Aanya!','ఈ పెళ్లి జరగదు! ముందు నిజం చెప్పు, ఆన్యా!','இந்தத் திருமணம் நடக்காது! முதலில் உண்மையைச் சொல், ஆன்யா!'),
+      B('Aanya','माँ, मैंने कुछ नहीं किया… ये message झूठा है!','Maa, I did nothing… this message is a lie!','అమ్మా, నేను ఏమీ చేయలేదు… ఈ మెసేజ్ అబద్ధం!','அம்மா, நான் எதுவும் செய்யவில்லை… இந்தச் செய்தி பொய்!'),
+      B('Arjun','आन्या मेरी पत्नी है। कोई उसे हाथ नहीं लगाएगा।','Aanya is my wife. Nobody will touch her.','ఆన్యా నా భార్య. ఎవరూ ఆమెను తాకరు.','ஆன்யா என் மனைவி. யாரும் அவளைத் தொட மாட்டார்கள்.'),
+      B('Maa','तो पूछो उससे — उस रात वो कहाँ थी?','Then ask her — where was she that night?','అయితే అడుగు — ఆ రాత్రి ఆమె ఎక్కడ ఉంది?','அப்படியானால் கேள் — அந்த இரவு அவள் எங்கே இருந்தாள்?'),
+      B('Aanya','उस रात… मैं तुम्हारी जान बचा रही थी, अर्जुन।','That night… I was saving your life, Arjun.','ఆ రాత్రి… నీ ప్రాణం కాపాడుతున్నాను, అర్జున్.','அந்த இரவு… உன் உயிரைக் காப்பாற்றிக் கொண்டிருந்தேன், அர்ஜுன்.')] },
+  { n:2, title:'Baarish Wali Raat', genre:'Romance · Rain', scene:S('rain'), cliff:'Phone mein dusra message aaya: “Kal subah, sab khatm.”',
+    beats:[
+      B('Aanya','अर्जुन, ये message देखो… कोई हमें देख रहा है।','Arjun, look at this message… someone is watching us.','అర్జున్, ఈ మెసేజ్ చూడు… ఎవరో మనల్ని చూస్తున్నారు.','அர்ஜுன், இந்தச் செய்தியைப் பார்… யாரோ நம்மைப் பார்க்கிறார்கள்.'),
+      B('Arjun','डरो मत। मैं हूँ ना तुम्हारे साथ।','Do not be scared. I am with you.','భయపడకు. నేను నీతో ఉన్నాను.','பயப்படாதே. நான் உன்னுடன் இருக்கிறேன்.'),
+      B('Aanya','तुम हर बार यही कहते हो… फिर चले जाते हो।','You say this every time… then you leave.','నువ్వు ప్రతిసారీ ఇదే చెప్తావు… తర్వాత వెళ్ళిపోతావు.','நீ ஒவ்வொரு முறையும் இதையே சொல்கிறாய்… பின் போய்விடுகிறாய்.'),
+      B('Arjun','इस बार नहीं। कसम है मुझे।','Not this time. I swear.','ఈసారి కాదు. ప్రమాణం.','இந்த முறை இல்லை. சத்தியம்.'),
+      B('Aanya','तो ये देखो… कल सुबह, सब खत्म।','Then look… tomorrow morning, everything ends.','అయితే చూడు… రేపు ఉదయం, అంతా ముగుస్తుంది.','அப்படியானால் பார்… நாளை காலை, எல்லாம் முடியும்.')] },
+  { n:3, title:'Haveli Ka Raaz', genre:'Family · Mystery', scene:S('haveli'), cliff:'Maa ne kaha: “Aanya is ghar ki beti hai…”',
+    beats:[
+      B('Maa','इस हवेली में झूठ नहीं चलता, आन्या।','Lies do not work in this haveli, Aanya.','ఈ హవేలీలో అబద్ధాలు పనిచేయవు, ఆన్యా.','இந்த மாளிகையில் பொய் செல்லாது, ஆன்யா.'),
+      B('Aanya','तो सच सुनने की हिम्मत भी रखिए, माँ।','Then have the courage to hear the truth, Maa.','అయితే నిజం వినే ధైర్యం కూడా ఉంచండి, అమ్మా.','அப்படியானால் உண்மையைக் கேட்கும் தைரியமும் வைத்திருங்கள், அம்மா.'),
+      B('Arjun','माँ, आन्या ने कभी इस घर का बुरा नहीं चाहा।','Maa, Aanya never wished harm on this house.','అమ్మా, ఆన్యా ఈ ఇంటికి ఎప్పుడూ చెడు కోరలేదు.','அம்மா, ஆன்யா இந்த வீட்டிற்கு ஒருபோதும் தீங்கு நினைக்கவில்லை.'),
+      B('Maa','तुम नहीं जानते… बीस साल पहले क्या हुआ था।','You do not know… what happened twenty years ago.','నీకు తెలియదు… ఇరవై ఏళ్ల క్రితం ఏమైందో.','உனக்குத் தெரியாது… இருபது ஆண்டுகளுக்கு முன் என்ன நடந்தது என்று.'),
+      B('Maa','आन्या… इस घर की बेटी है।','Aanya… is this house’s daughter.','ఆన్యా… ఈ ఇంటి కూతురు.','ஆன்யா… இந்த வீட்டின் மகள்.')] },
+  { n:4, title:'Hospital Mein Sach', genre:'Emotional · Hospital', scene:S('hospital'), cliff:'Doctor bola: “Report badli gayi thi.”',
+    beats:[
+      B('Aanya','माँ, आँखें खोलिए… मैं यहीं हूँ।','Maa, open your eyes… I am here.','అమ్మా, కళ్ళు తెరవండి… నేను ఇక్కడే ఉన్నాను.','அம்மா, கண்களைத் திறங்கள்… நான் இங்கேதான் இருக்கிறேன்.'),
+      B('Maa','मुझे माफ़ कर दे, बेटी… मैंने तुझे पहचाना नहीं।','Forgive me, daughter… I did not recognise you.','నన్ను క్షమించు, బిడ్డా… నిన్ను గుర్తించలేదు.','என்னை மன்னித்துவிடு, மகளே… உன்னை அடையாளம் காணவில்லை.'),
+      B('Arjun','माँ, ये सब किसने किया? नाम बताइए!','Maa, who did all this? Tell me the name!','అమ్మా, ఇదంతా ఎవరు చేశారు? పేరు చెప్పండి!','அம்மா, இதையெல்லாம் யார் செய்தார்கள்? பெயரைச் சொல்லுங்கள்!'),
+      B('Aanya','पहले माँ को ठीक होने दो, अर्जुन।','Let Maa recover first, Arjun.','ముందు అమ్మ కోలుకోనివ్వు, అర్జున్.','முதலில் அம்மா குணமடையட்டும், அர்ஜுன்.'),
+      B('Arjun','डॉक्टर ने कहा — रिपोर्ट बदली गई थी!','The doctor said — the report was changed!','డాక్టర్ చెప్పారు — రిపోర్ట్ మార్చబడింది!','மருத்துவர் சொன்னார் — அறிக்கை மாற்றப்பட்டிருந்தது!')] },
+  { n:5, title:'Hasna Mana Hai?', genre:'Comedy · Family', scene:S('haveli'), cliff:'Hasne ke beech, purani photo gir gayi…',
+    beats:[
+      B('Arjun','माँ, आज आन्या ने खाना बनाया है। बचके रहना!','Maa, Aanya cooked today. Beware!','అమ్మా, ఈరోజు ఆన్యా వంట చేసింది. జాగ్రత్త!','அம்மா, இன்று ஆன்யா சமைத்தாள். கவனம்!'),
+      B('Aanya','अर्जुन! तुमने तो तीन प्लेट खाई थीं!','Arjun! You ate three plates!','అర్జున్! నువ్వు మూడు ప్లేట్లు తిన్నావు!','அர்ஜுன்! நீ மூன்று தட்டுகள் சாப்பிட்டாய்!'),
+      B('Maa','बच्चों, लड़ो मत… हँसो, घर में रौनक आएगी।','Children, do not fight… laugh, the house will shine.','పిల్లలూ, గొడవపడకండి… నవ్వండి, ఇంట్లో వెలుగు వస్తుంది.','பிள்ளைகளே, சண்டை போடாதீர்கள்… சிரியுங்கள், வீடு ஒளிரும்.'),
+      B('Arjun','देखा माँ? आन्या हँसती है तो घर जगमगाता है।','See Maa? When Aanya laughs, the house glows.','చూశావా అమ్మా? ఆన్యా నవ్వితే ఇల్లు వెలిగిపోతుంది.','பார்த்தீர்களா அம்மா? ஆன்யா சிரித்தால் வீடு ஒளிர்கிறது.'),
+      B('Aanya','ये फोटो… इसमें मेरे पापा क्यों हैं?','This photo… why is my father in it?','ఈ ఫోటో… ఇందులో మా నాన్న ఎందుకు ఉన్నారు?','இந்தப் புகைப்படம்… இதில் என் அப்பா ஏன் இருக்கிறார்?')] },
+  { n:6, title:'Badla', genre:'Revenge · Thriller', scene:S('rain'), cliff:'Aanya ne kaha: “Ab khel mera hoga.”',
+    beats:[
+      B('Aanya','जिसने मेरा घर तोड़ा, वो अब नहीं बचेगा।','Whoever broke my home will not escape now.','నా ఇంటిని పగలగొట్టినవాడు ఇక తప్పించుకోడు.','என் வீட்டை உடைத்தவன் இனி தப்ப மாட்டான்.'),
+      B('Arjun','आन्या, बदला तुम्हें भी जला देगा।','Aanya, revenge will burn you too.','ఆన్యా, ప్రతీకారం నిన్నూ కాల్చేస్తుంది.','ஆன்யா, பழிவாங்கல் உன்னையும் எரித்துவிடும்.'),
+      B('Aanya','मैं पहले ही जल चुकी हूँ, अर्जुन।','I have already burned, Arjun.','నేను ఇప్పటికే కాలిపోయాను, అర్జున్.','நான் ஏற்கனவே எரிந்துவிட்டேன், அர்ஜுன்.'),
+      B('Arjun','तो मैं तुम्हारी ढाल बनूँगा।','Then I will be your shield.','అయితే నేను నీ డాలు అవుతాను.','அப்படியானால் நான் உன் கேடயமாக இருப்பேன்.'),
+      B('Aanya','अब खेल मेरा होगा।','Now the game will be mine.','ఇక ఆట నాదే.','இனி ஆட்டம் என்னுடையது.')] },
+  { n:7, title:'Jhoothi Kasam', genre:'Romance · Betrayal', scene:S('wedding'), cliff:'Arjun ke phone mein wahi number tha!',
+    beats:[
+      B('Aanya','तुमने कसम खाई थी, अर्जुन… फिर झूठ क्यों?','You swore, Arjun… then why the lie?','నువ్వు ప్రమాణం చేశావు, అర్జున్… మరి అబద్ధం ఎందుకు?','நீ சத்தியம் செய்தாய், அர்ஜுன்… பின் ஏன் பொய்?'),
+      B('Arjun','मैं तुम्हें बचाना चाहता था, आन्या।','I wanted to protect you, Aanya.','నేను నిన్ను కాపాడాలనుకున్నాను, ఆన్యా.','நான் உன்னைப் பாதுகாக்க விரும்பினேன், ஆன்யா.'),
+      B('Maa','बेटा, सच छुपाना भी झूठ होता है।','Son, hiding the truth is also a lie.','బాబూ, నిజం దాచడం కూడా అబద్ధమే.','மகனே, உண்மையை மறைப்பதும் பொய்தான்.'),
+      B('Aanya','तो सच बोलो — उस रात तुम कहाँ थे?','Then tell the truth — where were you that night?','అయితే నిజం చెప్పు — ఆ రాత్రి నువ్వు ఎక్కడ ఉన్నావు?','அப்படியானால் உண்மையைச் சொல் — அந்த இரவு நீ எங்கே இருந்தாய்?'),
+      B('Arjun','मैं… उसी के साथ था जिसने message भेजा।','I… was with the one who sent the message.','నేను… మెసేజ్ పంపినవాడితోనే ఉన్నాను.','நான்… செய்தி அனுப்பியவனுடன்தான் இருந்தேன்.')] },
+  { n:8, title:'Maa Ka Faisla', genre:'Family · Emotional', scene:S('hospital'), cliff:'Maa ne will badal di — sabke saamne!',
+    beats:[
+      B('Maa','आज मैं अपना फैसला सुनाऊँगी।','Today I will announce my decision.','ఈరోజు నా నిర్ణయం చెప్తాను.','இன்று நான் என் முடிவை அறிவிப்பேன்.'),
+      B('Aanya','माँ, पहले आपकी तबीयत…','Maa, your health first…','అమ్మా, ముందు మీ ఆరోగ్యం…','அம்மா, முதலில் உங்கள் உடல்நலம்…'),
+      B('Maa','नहीं बेटी। सच का वक़्त आ गया है।','No daughter. The time for truth has come.','కాదు బిడ్డా. నిజం చెప్పే సమయం వచ్చింది.','இல்லை மகளே. உண்மைக்கான நேரம் வந்துவிட்டது.'),
+      B('Arjun','माँ, जो भी फैसला हो, हम साथ हैं।','Maa, whatever the decision, we are together.','అమ్మా, నిర్ణయం ఏదైనా, మేము కలిసే ఉన్నాం.','அம்மா, முடிவு எதுவாக இருந்தாலும், நாங்கள் ஒன்றாக இருக்கிறோம்.'),
+      B('Maa','हवेली अब आन्या के नाम होगी।','The haveli will now be in Aanya’s name.','హవేలీ ఇక ఆన్యా పేరు మీద ఉంటుంది.','மாளிகை இனி ஆன்யாவின் பெயரில் இருக்கும்.')] },
+  { n:9, title:'Aakhri Saboot', genre:'Thriller · Mystery', scene:S('rain'), cliff:'Recording chali — awaaz Maa ki thi!',
+    beats:[
+      B('Aanya','ये recording सुनो, अर्जुन। यही सबूत है।','Listen to this recording, Arjun. This is the proof.','ఈ రికార్డింగ్ విను, అర్జున్. ఇదే సాక్ష్యం.','இந்தப் பதிவைக் கேள், அர்ஜுன். இதுதான் சான்று.'),
+      B('Arjun','ये आवाज़… ये तो जानी-पहचानी है।','This voice… it sounds familiar.','ఈ గొంతు… తెలిసినదిలా ఉంది.','இந்தக் குரல்… பழக்கமானதாக இருக்கிறது.'),
+      B('Aanya','हाँ। और नाम सुनकर तुम टूट जाओगे।','Yes. And the name will break you.','అవును. పేరు వింటే నువ్వు కూలిపోతావు.','ஆம். பெயரைக் கேட்டால் நீ உடைந்துவிடுவாய்.'),
+      B('Arjun','बताओ आन्या, कौन है वो?','Tell me Aanya, who is it?','చెప్పు ఆన్యా, ఎవరు అతను?','சொல் ஆன்யா, யார் அவன்?'),
+      B('Aanya','आवाज़… माँ की है।','The voice… is Maa’s.','గొంతు… అమ్మదే.','குரல்… அம்மாவுடையது.')] },
+  { n:10, title:'Sach Ya Shaadi?', genre:'Finale · Wedding Drama', scene:S('wedding'), cliff:'Season 2: Maa ka dusra beta laut aaya!',
+    beats:[
+      B('Maa','आन्या, क्या तुम इस घर को माफ़ करोगी?','Aanya, will you forgive this house?','ఆన్యా, ఈ ఇంటిని క్షమిస్తావా?','ஆன்யா, இந்த வீட்டை மன்னிப்பாயா?'),
+      B('Aanya','माफ़ी सच से मिलती है, माँ। झूठ से नहीं।','Forgiveness comes from truth, Maa. Not lies.','క్షమాపణ నిజం వల్ల వస్తుంది, అమ్మా. అబద్ధం వల్ల కాదు.','மன்னிப்பு உண்மையால் வருகிறது, அம்மா. பொய்யால் அல்ல.'),
+      B('Arjun','आज से कोई राज़ नहीं। वादा है।','No secrets from today. I promise.','ఈరోజు నుంచి రహస్యాలు లేవు. వాగ్దానం.','இன்றிலிருந்து ரகசியங்கள் இல்லை. வாக்குறுதி.'),
+      B('Aanya','तो फिर से शुरू करते हैं… सच्चे दिल से।','Then let us start again… with a true heart.','అయితే మళ్ళీ మొదలుపెడదాం… నిజమైన మనసుతో.','அப்படியானால் மீண்டும் தொடங்குவோம்… உண்மையான இதயத்துடன்.'),
+      B('Maa','रुको! दरवाज़े पर कौन है…?','Wait! Who is at the door…?','ఆగు! తలుపు దగ్గర ఎవరు…?','நில்! கதவில் யார்…?')] },
 ];
-// Trend-matched genres (cat story + stickman + family moment + scary cliffhanger)
-export const EP_GENRES = ['Cat story · mystery','Scary · cliffhanger','Comedy · monkey','Rescue · family','What-if · race','Scary · thieves','Mystery · crack','Family · baby','Emotional · together','Glow-up · finale'];
-EPISODES.forEach((e,i)=>{ e.genre = EP_GENRES[i]; });
 export const EP_SECONDS = 50;
 export const beatAt = (t) => Math.min(4, Math.floor(t / (EP_SECONDS / 5)));

@@ -12,7 +12,7 @@ export default function ShortsFeed({ shorts, onExit, onWatch }) {
   const serials = useMemo(() => buildSerials(shorts), [shorts]);
   const [openId, setOpenId] = useState(null);
   const [origEp, setOrigEp] = useState(null); // null | 'season' | episode index
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState('hi');
   const [ageOk, setAgeOk] = useState(() => sessionStorage.getItem('cw-shorts-18') === '1');
   const [watched, setWatched] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-shorts-watched') || '[]'); } catch { return []; } });
   const [trialStart] = useState(() => {
@@ -56,7 +56,7 @@ export default function ShortsFeed({ shorts, onExit, onWatch }) {
       {langSelect}
       <header className="cws-head"><span className="cws-trial">COGETHER ORIGINAL · OUR OWN CREATION</span>
         <h1>{ORIGINALS.title}</h1><p>{ORIGINALS.season} — {ORIGINALS.hook}</p>
-        <p className="cws-dim">3D animal + stickman serial · 10 episodes · captions + dubbing voice in English / Telugu / Hindi / Tamil · every episode ends on a cliffhanger.</p></header>
+        <p className="cws-dim">Realistic human drama · romance, family, thriller, comedy, wedding, revenge · 10 episodes · Hindi dialogue, captions + dubbing in Hindi / Telugu / Tamil / English · cliffhanger har episode mein.</p></header>
       <div className="cws-grid">{EPISODES.map((ep, i) => (
         <button key={ep.n} className="cws-card" onClick={() => setOrigEp(i)}>
           <EpisodeThumb ep={ep} />
