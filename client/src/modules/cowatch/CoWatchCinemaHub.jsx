@@ -43,6 +43,29 @@ const ROWS = [
   ['Classics', ALL.filter((m) => m.classic)],
 ].filter(([, list]) => list.length >= 3);
 
+// A row scrolls inside its own section only: vertical wheel over a row
+// moves that row sideways and never scrolls the page / rows below it,
+// until the row reaches its end in that direction.
+function RowScroll({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const next = Math.min(max, Math.max(0, el.scrollLeft + e.deltaY));
+      if (next === el.scrollLeft) return; // at the end: let the page scroll
+      e.preventDefault();
+      el.scrollLeft = next;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  return <div className="cw2-rowscroll" ref={ref}>{children}</div>;
+}
+
 export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAuth }) {
   const { user, profile, accessToken } = useAuth();
   const name = profile?.displayName || profile?.username || (user && !user.isGuest ? 'Member' : 'Guest');
@@ -349,29 +372,48 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     <div className="cw2">
       <aside className="cw2-side">
         <div className="cw2-logo">Co<b>Watch</b></div>
-        <h4>SECTIONS</h4>
-        <button className={`cw2-cat ${section === 'movies' ? 'on' : ''}`} onClick={() => setSection('movies')}>🎬 Movies & Series</button>
-        <button className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>🔴 Live TV<em>{LIVE_CHANNELS.length}</em></button>
-        <button className={`cw2-cat ${section === 'retro' ? 'on' : ''}`} onClick={() => setSection('retro')}>📺 Retro TV</button>
-        <button className="cw2-cat" onClick={() => setShorts(true)}>▶ Shorts</button>
+        <div className="cw2-side-group">
+          <h4>SECTIONS</h4>
+          <button className={`cw2-cat ${section === 'movies' ? 'on' : ''}`} onClick={() => setSection('movies')}>🎬 Movies & Series</button>
+          <button className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>🔴 Live TV<em>{LIVE_CHANNELS.length}</em></button>
+          <button className={`cw2-cat ${section === 'retro' ? 'on' : ''}`} onClick={() => setSection('retro')}>📺 Retro TV</button>
+          <button className="cw2-cat" onClick={() => setShorts(true)}>▶ Shorts</button>
+        </div>
+        <div className="cw2-side-group">
+          <h4>CHANNELS</h4>
+          {CHANNEL_GROUPS.map((g) => (
+            <button key={g} className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>
+              Live · {g}<em>{LIVE_CHANNELS.filter((c) => c.group === g).length}</em></button>
+          ))}
+        </div>
         {section === 'movies' && <>
-        <h4>TYPE</h4>
-        {TYPES.map((t) => <button key={t} className={`cw2-cat ${type === t ? 'on' : ''}`} onClick={() => setType(t)}>{t === 'All' ? 'All Types' : t}<em>{t === 'All' ? ALL.length : count((m) => m.types.includes(t))}</em></button>)}
-        <h4>LANGUAGE</h4>
-        {LANGS.map((l) => <button key={l} className={`cw2-cat ${lang === l ? 'on' : ''}`} onClick={() => setLang(l)}>{l === 'All' ? 'All Languages' : l}<em>{l === 'All' ? ALL.length : count((m) => m.lang === l)}</em></button>)}
-        <h4>GENRE</h4>
-        {GENRES.map((g) => <button key={g} className={`cw2-cat ${genre === g ? 'on' : ''}`} onClick={() => setGenre(g)}>{g === 'All' ? 'All Genres' : g}<em>{g === 'All' ? ALL.length : count((m) => m.genres.includes(g))}</em></button>)}
+        <div className="cw2-side-group">
+          <h4>TYPE</h4>
+          {TYPES.map((t) => <button key={t} className={`cw2-cat ${type === t ? 'on' : ''}`} onClick={() => setType(t)}>{t === 'All' ? 'All Types' : t}<em>{t === 'All' ? ALL.length : count((m) => m.types.includes(t))}</em></button>)}
+        </div>
+        <div className="cw2-side-group">
+          <h4>LANGUAGE</h4>
+          {LANGS.map((l) => <button key={l} className={`cw2-cat ${lang === l ? 'on' : ''}`} onClick={() => setLang(l)}>{l === 'All' ? 'All Languages' : l}<em>{l === 'All' ? ALL.length : count((m) => m.lang === l)}</em></button>)}
+        </div>
+        <div className="cw2-side-group">
+          <h4>GENRE</h4>
+          {GENRES.map((g) => <button key={g} className={`cw2-cat ${genre === g ? 'on' : ''}`} onClick={() => setGenre(g)}>{g === 'All' ? 'All Genres' : g}<em>{g === 'All' ? ALL.length : count((m) => m.genres.includes(g))}</em></button>)}
+        </div>
         </>}
-        {section !== 'movies' && <>
-        <h4>{section === 'live' ? 'LIVE CHANNELS' : 'RETRO CHANNELS'}</h4>
-        {LIVE_CHANNELS.map((c) => (
-          <button key={c.id} className="cw2-cat" onClick={() => openLive(c, false, section)}>
-            {c.num}. {c.name}<em>LIVE</em></button>
-        ))}
-        </>}
-        <h4>YOU</h4>
-        <button className="cw2-cat" onClick={onOpenProfile}>{name}</button>
-        <button className="cw2-cat" onClick={onBackToHome}>← Home</button>
+        {section !== 'movies' && (
+        <div className="cw2-side-group">
+          <h4>{section === 'live' ? 'LIVE CHANNELS' : 'RETRO CHANNELS'}</h4>
+          {LIVE_CHANNELS.map((c) => (
+            <button key={c.id} className="cw2-cat" onClick={() => openLive(c, false, section)}>
+              {c.num}. {c.name}<em>LIVE</em></button>
+          ))}
+        </div>
+        )}
+        <div className="cw2-side-group">
+          <h4>YOU</h4>
+          <button className="cw2-cat" onClick={onOpenProfile}>{name}</button>
+          <button className="cw2-cat" onClick={onBackToHome}>← Home</button>
+        </div>
       </aside>
       <main className="cw2-main">
         <div className={`cw2-top cw2-nav ${scrolled ? "scrolled" : ""}`}>
@@ -457,13 +499,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
           </>
         ) : <>
-          {continueList.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">Continue Watching</h2><div className="cw2-rowscroll">{continueList.map(card)}</div></section>}
-          {myListMovies.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">My List</h2><div className="cw2-rowscroll">{myListMovies.map(card)}</div></section>}
-          <section className="cw2-row cw2-top10"><h2 className="cw2-rowtitle">Top 10 Today</h2><div className="cw2-rowscroll">{top10.map((m, i) => <div key={m.id} className="cw2-top10-item"><span className="cw2-top10-num">{i + 1}</span>{card(m)}</div>)}</div></section>
+          {continueList.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">Continue Watching</h2><RowScroll>{continueList.map(card)}</RowScroll></section>}
+          {myListMovies.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">My List</h2><RowScroll>{myListMovies.map(card)}</RowScroll></section>}
+          <section className="cw2-row cw2-top10"><h2 className="cw2-rowtitle">Top 10 Today</h2><RowScroll>{top10.map((m, i) => <div key={m.id} className="cw2-top10-item"><span className="cw2-top10-num" aria-hidden="true">{i + 1}</span>{card(m)}</div>)}</RowScroll></section>
           {ROWS.map(([title, list]) => (
           <section key={title} className="cw2-row">
             <h2 className="cw2-rowtitle">{title}</h2>
-            <div className="cw2-rowscroll">{list.map(card)}</div>
+            <RowScroll>{list.map(card)}</RowScroll>
           </section>
           ))}
         </>}

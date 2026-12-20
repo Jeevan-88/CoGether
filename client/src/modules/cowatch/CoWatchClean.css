@@ -232,3 +232,39 @@
 @media(max-width:860px){.cw2-sections button{padding:8px 7px;font-size:13px}.cw2-full-channels{display:none}.cw2-fullscreen{flex-direction:column}.cw2-fullscreen .cw2-chat{width:auto;flex:none;height:240px;order:2}.cw2-fullscreen:has(.cw2-chat) .cw2-room-top{left:0}.cw2-section-page{padding-top:92px}}
 .cw2-fullscreen .cw2-room{align-items:stretch}
 .cw2-fullscreen .cw2-stage{height:100%}
+/* Premium polish (owner screenshot): no Top10/hero overlap, row-only
+   scrolling, thin-line curved outlines, proper sidebar categories. */
+.cw2-hero{height:min(76vh,720px);min-height:520px}
+.cw2-hero-copy{bottom:11%}
+.cw2-row{margin:30px 0 6px;z-index:auto}
+.cw2-hero+.cw2-row{margin-top:26px}
+.cw2-rowtitle{margin-bottom:12px}
+.cw2-rowscroll{overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scroll-snap-type:x proximity;gap:12px;padding:16px 4px 20px;margin:0;scrollbar-width:thin;scrollbar-color:#4a4a4a transparent}
+.cw2-rowscroll::-webkit-scrollbar{display:block;height:5px}
+.cw2-rowscroll::-webkit-scrollbar-thumb{background:#4a4a4a;border-radius:999px}
+.cw2-rowscroll .cw2-card{scroll-snap-align:start}
+.cw2-card:hover{transform:translateY(-4px) scale(1.13);z-index:20}
+.cw2-card-preview{top:auto;bottom:0;border-radius:0 0 7px 7px;background:linear-gradient(0deg,rgba(12,12,12,.97) 62%,rgba(12,12,12,.72));transform:translateY(8px)}
+.cw2-card:hover .cw2-card-preview{transform:none}
+.cw2-top10 .cw2-rowscroll{align-items:flex-end;gap:20px;padding-left:10px}
+.cw2-top10-item{align-items:flex-end;gap:0;padding-right:4px}
+.cw2-top10-num{flex:0 0 auto;min-width:72px;text-align:right;font-size:148px;line-height:.78;-webkit-text-stroke:3px #8a8a8a;letter-spacing:-.08em;margin:0 6px 2px 0}
+.cw2-top10 .cw2-card{flex-basis:218px}
+.cw2-logo,.cw2-nav-logo{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.38);border-radius:999px;padding:5px 18px 7px;line-height:1.15}
+.cw2-side{padding:18px 14px 22px}
+.cw2-side-group{border:1px solid rgba(255,255,255,.17);border-radius:20px;padding:8px;margin-top:16px;background:rgba(255,255,255,.02)}
+.cw2-side-group h4{margin:6px 10px 8px}
+.cw2-cat{border:1px solid transparent;border-radius:999px;padding:9px 13px}
+.cw2-cat:hover{border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.06)}
+.cw2-cat.on{border:1px solid rgba(255,255,255,.55)}
+.cw2-cat em{border:1px solid rgba(255,255,255,.3)}
+.cw2-search{border:1px solid rgba(255,255,255,.45);border-radius:999px}
+.cw2-sections button{border:1px solid transparent;border-radius:999px}
+.cw2-sections button:hover{border-color:rgba(255,255,255,.38)}
+.cw2-sections button.on{border-color:rgba(255,255,255,.45);box-shadow:inset 0 -2px 0 var(--red)}
+.cw2-hero-btns .cw2-btn{border:1px solid rgba(255,255,255,.5);border-radius:999px}
+.cw2-dots{bottom:26px}
+@media(max-width:860px){.cw2-hero{height:68vh;min-height:460px}.cw2-top10-num{font-size:104px;min-width:42px}.cw2-card:hover{transform:scale(1.05)}}
+
+.cw2-hero-btns{flex-wrap:nowrap}.cw2-hero-btns .cw2-btn{white-space:nowrap;padding:12px 22px}
+@media(max-width:860px){.cw2-hero-btns{flex-wrap:wrap}}
