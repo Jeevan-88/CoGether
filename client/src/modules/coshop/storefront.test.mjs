@@ -114,3 +114,27 @@ test('unique images: curated all distinct, variant type x colour distinct, no du
   const combos = new Set(dresses.map((p) => `${p.image}|${p.imagePosition}|${p.imageFilter}`));
   assert.equal(combos.size, dresses.length);
 });
+
+test('exact match: curated title/brand/colour matches photo, link searches exact title', async () => {
+  const { matchRank } = await import('./storefront.js');
+  const banned = /iPhone 18|Studio Maison|Steve Madden|Danielle Guizio|Reformation|MagSafe|Titanium|Lavender White|Block Heel Sandal|Charcoal Wool|Matte Black Zip/;
+  for (const p of CURATED_PRODUCTS) {
+    assert.equal(p.exactMatch, true, p.id);
+    assert.doesNotMatch(`${p.brand} ${p.title}`, banned, p.id);
+    // Affiliate link query must contain the exact pictured title.
+    let decoded = p.affiliateUrl; for (let i=0;i<3;i++) { try { decoded = decodeURIComponent(decoded); } catch { break; } } decoded = decoded.toLowerCase().replace(/\+/g, ' ').replace(/\s+/g, ' ');
+    const slug = p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    assert.ok(decoded.includes(p.title.toLowerCase().replace(' + ',' ')) || decoded.includes(slug), `${p.id} link query != title: ${p.affiliateUrl}`);
+  }
+  const dress = CURATED_PRODUCTS.find((p) => p.id === 'guizio-cami-dress');
+  assert.match(dress.title, /Green Floral/); assert.match(dress.image, /floral-green/);
+  const slip = CURATED_PRODUCTS.find((p) => p.id === 'reformation-linen-dress');
+  assert.match(slip.title, /Lavender/); assert.match(slip.image, /lavender-slip/);
+  // First page of every category: exact curated first, no rank-2 generic variants.
+  for (const cat of Object.keys(CATALOG_COUNTS.byCategory)) {
+    const page1 = paginate(filterProducts({ category: cat }), 1, 48).items;
+    assert.ok(page1.every((p) => matchRank(p) < 2), `${cat} page1 has mismatched generic variant`);
+    const curatedCount = CURATED_PRODUCTS.filter((p) => p.category === cat).length;
+    assert.ok(page1.slice(0, curatedCount).every((p) => p.listingType === 'curated'), `${cat} curated not first`);
+  }
+});

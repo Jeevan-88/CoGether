@@ -824,9 +824,9 @@ export default function CoShopHub({
           <div className="coshop-sale-side">
             {[
               { brand: 'Beauty of Joseon', img: '/coshop/products/glow-serum-propolis-niacinamide-1-front.webp', price: '₹1,350.00', cat: 'beauty' },
-              { brand: 'Studio Maison', img: '/coshop/products/unique/extra-beige-stiletto-heels.webp', price: '₹12,400.00', cat: 'women' },
-              { brand: 'COS Menswear', img: '/coshop/products/unique/men-wool-blend-jacket.webp', price: '₹16,800.00', cat: 'men' },
-              { brand: 'JBL Audio', img: '/coshop/products/unique/electronics-noise-cancelling-headphones.webp', price: '₹19,999.00', cat: 'electronics' }
+              { brand: 'Beige Stiletto Heels', img: '/coshop/products/unique/extra-beige-stiletto-heels.webp', price: '₹1,999.00', cat: 'women' },
+              { brand: 'Camel Wool Coat', img: '/coshop/products/unique/men-wool-blend-jacket.webp', price: '₹3,499.00', cat: 'men' },
+              { brand: 'ANC Headphones', img: '/coshop/products/unique/electronics-noise-cancelling-headphones.webp', price: '₹5,999.00', cat: 'electronics' }
             ].map((c) => (
               <button key={c.brand} type="button" className="coshop-sale-pick"
                 onClick={() => { setActiveCuratedCategory(c.cat); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>

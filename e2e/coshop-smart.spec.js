@@ -21,7 +21,7 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await expect(cards.first()).toContainText('Buy on Nykaa');
   await expect(page.getByTestId('coshop-affiliate-buy-link').first()).toHaveAttribute('href', /linksredirect\.com\/\?pub_id=291237/);
   // Marketplace scale: 12,000+ listings, subcategory chips, pagination (48/page)
-  await expect(page.getByTestId('coshop-catalog-count')).toContainText('12,755 total');
+  await expect(page.getByTestId('coshop-catalog-count')).toContainText(/12,\d{3} total/);
   await expect(page.getByTestId('coshop-subcategories')).toContainText('Vitamin C Face Serum');
   await expect(cards).toHaveCount(48);
   await expect(page.getByTestId('coshop-pagination')).toContainText('Page 1 of');

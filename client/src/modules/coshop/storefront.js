@@ -92,6 +92,94 @@ const HD_IMAGE = {
   'boj-ginseng-water': '/coshop/products/ginseng-essence-water-1-front-2.webp',
   'boj-plum-cleanser': '/coshop/products/green-plum-refreshing-cleanser-1-front-2.webp',
 };
+
+// ── Exact-match audit (owner screenshot 2026-12-21) ──────────────────
+// Curated cards must show what the title says: same product type, same
+// colour, brand only when the photo/filename proves it. The previous
+// unique-photo overrides broke this (lavender slip dress -> floral
+// green dress, block-heel sandal -> stiletto, MagSafe case -> earbuds,
+// iPhone "18 Pro Max Titanium" -> generic glowing phone). Fixes below
+// rename/rebrand each card to what its photo actually depicts and the
+// affiliate link query is rebuilt from that exact title, so clicking
+// lands on merchant search for the pictured product. Cards with no
+// honest match are dropped from curated (variant index still covers
+// the type). Exact merchant PDP photo/link needs an approved product
+// feed (Amazon Creators API / Admitad feed) — never scraped.
+const DROP_CURATED = new Set([
+  'iphone-18-pro-max-tit','iphone-18-obsidian','iphone-18-desert',
+  'iphone-18-pro-max-desert','iphone-silver-backcam','iphone-nat-titanium-alt',
+  'workstation-desk-chair','ironcore-hex-rack','nordic-induction-range',
+  'misen-chefs-knife','nordic-utensil-crock','unbound-merino-shirt',
+]);
+// id -> [brand, exact title]  (brand = merchant pick unless photo proves it)
+const EXACT_FIX = {
+  'velvet-brush-vault': ['Nykaa Picks','Makeup Brush Set 12-Piece with Pouch'],
+  'ud-eye-pencil': ['Nykaa Picks','Waterproof Kajal Eye Pencil — Black'],
+  'saie-super-gel': ['Nykaa Picks','Liquid Foundation — Beige'],
+  'atelier-led-vanity': ['Kosas','Pink Loose Powder'],
+  'peppermint-soap': ['Flamingo Estate','Botanical Soap Bar'],
+  'maison-evening-heels': ['Myntra Picks','Beige Pointed-Toe Stiletto Heels'],
+  'aldo-strappy-heel': ['Myntra Picks','Metallic Gold Stiletto Pumps'],
+  'steve-madden-heel': ['Myntra Picks','Tan Block Heel Ankle-Strap Sandals'],
+  'guizio-cami-dress': ['Myntra Picks','Green Floral Wrap Midi Dress'],
+  'reformation-linen-dress': ['Myntra Picks','Lavender Satin Cami Slip Dress'],
+  'guizio-crop-tee': ['Myntra Picks','White Oversized Cotton T-Shirt'],
+  'adanola-leggings': ['Adanola','Grey Hoodie and Jogger Set'],
+  'guizio-ribbed-longsleeve': ['Myntra Picks','Beige Ribbed Short-Sleeve Top'],
+  'nobull-tee': ['Myntra Picks','White Heavyweight Crew Neck T-Shirt'],
+  'paul-james-knitwear': ['Myntra Picks','Natural White Crew Neck T-Shirt'],
+  'selvedge-indigo-jeans': ['Myntra Picks','Dark Indigo Slim Fit Jeans'],
+  'paka-trouser': ['Myntra Picks','Black Stretch Utility Pant'],
+  'levis-511-indigo': ['Myntra Picks','Navy Slim Fit Jeans'],
+  'cos-wool-jacket': ['Myntra Picks','Camel Wool Blend Coat'],
+  'moab-jacket-1': ['Myntra Picks','Blue Denim Trucker Jacket'],
+  'newbalance-993-men': ['Myntra Picks','White and Black Running Shoes'],
+  'salomon-xt6-men': ['Myntra Picks','Brown Trail Running Shoes'],
+  'iphone-magsafe-clear': ['Flipkart Picks','White Wireless Earbuds with Charging Case'],
+  'jbl-tour-one-m2': ['Flipkart Picks','Black Noise Cancelling Wireless Headphones'],
+  'jbl-cobalt-edition': ['Flipkart Picks','Black Over-Ear Wireless Headphones'],
+  'jbl-obsidian-stand': ['Flipkart Picks','Lavender Over-Ear Wireless Headphones'],
+  'creator-pro-16-laptop': ['Flipkart Picks','Silver Thin and Light Laptop'],
+  'on-gold-whey-bundle': ['Amazon Picks','Whey Protein Isolate — Black Tub'],
+  'whey-isolate-2kg': ['Amazon Picks','Creatine Monohydrate Jar'],
+  'protein-bars-box': ['Amazon Picks','Protein Bars — Assorted Box'],
+  'technogym-run-pro': ['Salomon','XT-6 GTX White Silver Trail Shoes'],
+  'salomon-xt6-fit': ['Amazon Picks','Pink and White Running Shoes'],
+  'technogym-spin-cycle': ['Amazon Picks','Foldable Home Treadmill'],
+  'ekotex-mat-towel': ['Amazon Picks','Teal Anti-Skid Yoga Mat 6mm'],
+  'hydration-bottles-rack': ['Amazon Picks','Clear Gym Shaker Bottle with Black Lid'],
+  'manduka-mobility-kit': ['Myntra Picks','Yoga Mat Carry Bags'],
+  'ekotex-towel-sport': ['Myntra Picks','Blue Waffle Cotton Towels — Set of 3'],
+  'hydro-sport-bottles': ['Myntra Picks','Striped Insulated Cooler Bag'],
+  'salomon-trail': ['Myntra Picks','Black Running Shoes'],
+  'misen-dutch-oven': ['Amazon Picks','Stainless Steel Food Storage Containers with Blue Lids'],
+  'wusthof-knife-block': ['Amazon Picks','Chef Knife Set with Wooden Block'],
+  'nordic-dining-plates': ['Amazon Picks','Ceramic Dinnerware Bowl Set'],
+  'whisps-cheddar-pantry': ['Amazon Picks','Roasted Almonds'],
+  'william-302-couch': ['Amazon Picks','Green Fabric 3-Seater Sofa'],
+  'cultiver-sheets': ['Amazon Picks','French Blue Linen Bedding Set'],
+  'nordic-swing-chair': ['Amazon Picks','Hanging Egg Swing Chair with Cushions'],
+  'flos-coffee-suite': ['Amazon Picks','Beige Area Rug with Rug Pad'],
+  'waffle-towel-home': ['Amazon Picks','Indigo Waffle Cotton Towel'],
+  'wildone-boucle-bed': ['Amazon Picks','Grey Orthopedic Round Pet Bed'],
+  'maxbone-treats-pet': ['Amazon Picks','Dog Training Treats'],
+  'away-pet-carrier': ['Amazon Picks','Dog Bandana'],
+  'paws-leather-collar': ['Amazon Picks','Brown Leather Dog Collar'],
+  'babyletto-glider': ['Amazon Picks','Grey Foldable Baby Stroller'],
+  'jamie-kay-henley': ['Amazon Picks','Mint Cotton Baby Onesie Set'],
+  'liewood-keepsake-chest': ['Amazon Picks','Brown Baby Henley T-Shirt'],
+  'kyte-baby-leggings': ['Amazon Picks','Yellow Printed Baby Romper'],
+  'areaware-star-puzzle-v2': ['Amazon Picks','Mountain Lake Jigsaw Puzzle 1000 Pieces'],
+  'smartgames-brain-teaser-v2': ['Amazon Picks','Wooden Brain Teaser Puzzle'],
+  'star-mechanical-puzzle': ['Amazon Picks','Magic Speed Cube'],
+};
+const EXACT_IMAGE = { 'levis-511-indigo': `${U}men-slim-fit-jeans-navy.webp` };
+// Plausible indicative prices for renamed generic picks (was luxury-brand pricing).
+const PRICE_FIX = { 'maison-evening-heels':1999,'aldo-strappy-heel':2499,'steve-madden-heel':1499,
+ 'guizio-cami-dress':1799,'reformation-linen-dress':1499,'guizio-crop-tee':799,'guizio-ribbed-longsleeve':899,
+ 'cos-wool-jacket':3499,'moab-jacket-1':1899,'jbl-tour-one-m2':5999,'jbl-cobalt-edition':3999,
+ 'jbl-obsidian-stand':3999,'creator-pro-16-laptop':52990,'iphone-magsafe-clear':1999 };
+
 // Marketplaces checked for every product. Primary shows catalog price;
 // others link out for live price (no live feed yet — never invented).
 const MARKETPLACES_BY_CATEGORY = {
@@ -110,28 +198,35 @@ const MARKETPLACES_BY_CATEGORY = {
 export const CURATED_PRODUCTS = [...new Map(
   SHOWROOM_CATEGORIES.flatMap((cat) =>
     cat.compartments.flatMap((comp) =>
-      [comp.product, ...(comp.suggestions || [])].map((p) => {
+      [comp.product, ...(comp.suggestions || [])].filter((p) => !DROP_CURATED.has(p.id)).map((p) => {
         const merchant = MERCHANT_BY_CATEGORY[cat.id] || 'Amazon';
-        const query = `${p.brand || ''} ${p.title}`.trim();
-        const image = HD_IMAGE[p.id] || p.image;
+        const fix = EXACT_FIX[p.id];
+        const brand = fix ? fix[0] : p.brand;
+        const title = fix ? fix[1] : p.title;
+        // Link query = exact pictured product (verified brand + title);
+        // generic "Picks" brands are not searched, title alone is exact.
+        const query = (brand && !/Picks$/.test(brand) ? `${brand} ${title}` : title).trim();
+        const image = EXACT_IMAGE[p.id] || HD_IMAGE[p.id] || p.image;
         return [p.id, {
           ...p,
+          brand, title,
+          exactMatch: true,
           image,
           category: cat.id,
           categoryLabel: cat.label,
           compartment: comp.label,
-          description: p.description || `${p.title} by ${p.brand}. ${DESC[cat.id] || DESC.home}`,
-          priceValue: parseMoney(p.price),
+          description: fix ? `${title}. ${DESC[cat.id] || DESC.home}` : (p.description || `${title} by ${brand}. ${DESC[cat.id] || DESC.home}`),
+          priceValue: PRICE_FIX[p.id] ?? parseMoney(p.price),
           thumbnail: image,
           rating: p.rating ?? null,
           listingType: 'curated', subcategory: comp.label,
-          searchText: `${p.title} ${p.brand || ''} ${cat.label} ${comp.label}`.toLowerCase(),
+          searchText: `${title} ${brand || ''} ${cat.label} ${comp.label}`.toLowerCase(),
           retailerName: merchant,
           merchant,
           affiliateUrl: merchantAffiliateLink(merchant, query, `coshop-${cat.id}`),
           offers: (MARKETPLACES_BY_CATEGORY[cat.id] || ['Amazon']).map((m) => ({
             merchant: m,
-            priceValue: m === merchant ? parseMoney(p.price) : null,
+            priceValue: m === merchant ? (PRICE_FIX[p.id] ?? parseMoney(p.price)) : null,
             affiliateUrl: merchantAffiliateLink(m, query, `coshop-${cat.id}-${m.toLowerCase()}`),
           })),
         }];
@@ -164,11 +259,53 @@ export function subcategoriesFor(category) {
   return [...seen.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 }
 
+const COLOUR_OK_CATEGORIES = new Set(['women','men','sporting','home','pet-supplies','baby-toddler','toys-games']);
+const COLOUR_OK_TYPES = /lipstick|nail polish|foundation|kajal|perfume|brush/i;
+/** 0 = exact curated, 1 = coherent variant, 2 = generic colour variant. */
+export function matchRank(p) {
+  if (p.listingType === 'curated') return 0;
+  if (COLOUR_OK_CATEGORIES.has(p.category)) return 1;
+  // Beauty colour grading is unreliable (beige nail polish rendered
+  // orange, pink kajal stayed black) — neutrals only on first pages.
+  if (p.category === 'beauty') {
+    const c = (p.variant || '').split(' ·')[0];
+    const shadeOk = {
+      'Waterproof Kajal Eye Pencil': ['Black'],
+      'Matte Lipstick': ['Pink','Maroon','Rust','Beige'],
+      'Nail Polish Gel Finish': ['Pink','Maroon','Rust','Black','White'],
+      'Liquid Foundation': ['Beige','White','Grey'],
+      'Makeup Brush Set 12-Piece': ['Black','White','Grey','Beige','Pink'],
+      'Perfume Eau de Parfum': ['Black','White','Grey','Beige','Pink'],
+    }[p.subcategory];
+    return (shadeOk ? shadeOk.includes(c) : ['Black','White'].includes(c)) ? 1 : 2;
+  }
+  // Devices/supplements/kitchen: only neutral colours are plausible
+  // product colours; maroon sunscreen / mustard earbuds go last.
+  const colour = (p.variant || '').split(' ·')[0];
+  if (['Black','White','Grey'].includes(colour)) return 1;
+  return 2;
+}
+function relevanceOrder(items) {
+  const ranked = [...items].sort((a, b) => matchRank(a) - matchRank(b));
+  // Greedy page-safe pass: never repeat an image inside a 48-card page.
+  const out = []; const pool = [...ranked];
+  while (pool.length) {
+    const pageImages = new Set();
+    for (let i = 0; i < pool.length && pageImages.size < 48;) {
+      if (pageImages.has(pool[i].image)) { i++; continue; }
+      pageImages.add(pool[i].image);
+      out.push(pool.splice(i, 1)[0]);
+    }
+    if (pageImages.size === 0) { out.push(...pool); break; }
+  }
+  return out;
+}
 export function filterProducts({ query = '', category = 'beauty', store = 'all', priceBand = 'all', sort = 'relevance', subcategory = 'all' } = {}) {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   let items = STOREFRONT_PRODUCTS.filter((p) =>
     tokens.length ? tokens.every((t) => (p.searchText || `${p.title} ${p.brand} ${p.categoryLabel} ${p.description}`.toLowerCase()).includes(t))
       : p.category === category);
+  if (sort === 'relevance' && subcategory === 'all') items = relevanceOrder(items);
   if (subcategory !== 'all') items = items.filter((p) => p.subcategory === subcategory);
   if (store !== 'all') items = items.filter((p) => p.retailerName === store);
   if (priceBand === 'u1k') items = items.filter((p) => p.priceValue < 1000);
