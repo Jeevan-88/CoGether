@@ -17,6 +17,7 @@ const SharedCartDrawer = lazy(() => import('./components/SharedCartDrawer.jsx'))
 const CoShopRoom = lazy(() => import('./components/CoShopRoom.jsx'));
 const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'));
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
+const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
 const CoShopCircularShowroom = lazy(() =>
   import('./components/CoShopCircularShowroom.jsx').then((m) => ({ default: m.CoShopCircularShowroom }))
 );
@@ -201,7 +202,8 @@ export default function CoShopHub({
   };
 
   // Cart & Wishlist State
-  const [cartItems, setCartItems] = useState([]);
+  const [cartItems, setCartItems] = useState(() => { try { return JSON.parse(localStorage.getItem('coshop-cart')) || []; } catch { return []; } });
+  useEffect(() => { localStorage.setItem('coshop-cart', JSON.stringify(cartItems)); setCartCount(cartItems.reduce((n,i)=>n+(i.quantity||1),0)); }, [cartItems]);
   const [wishlist, setWishlist] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isBagModalOpen, setIsBagModalOpen] = useState(false);
@@ -278,12 +280,17 @@ export default function CoShopHub({
       retailerName: selectedOffer ? selectedOffer.retailerName : product.retailerName,
       affiliateUrl: selectedOffer ? selectedOffer.affiliateUrl : product.affiliateUrl
     };
-    setCartItems((prev) => [...prev, itemToAdd]);
+    setCartItems((prev) => {
+      const key = itemToAdd.slug || itemToAdd.id;
+      const found = prev.find((i) => (i.slug || i.id) === key);
+      if (found) return prev.map((i) => i === found ? { ...i, quantity: (i.quantity || 1) + 1 } : i);
+      return [...prev, { ...itemToAdd, quantity: 1 }];
+    });
   };
 
   // Remove from Cart
   const handleRemoveFromCart = (item) => {
-    setCartItems((prev) => prev.filter((p) => p !== item));
+    setCartItems((prev) => prev.filter((p) => (p.slug || p.id) !== (item.slug || item.id)));
   };
 
   // Reset all active filters
@@ -893,13 +900,20 @@ export default function CoShopHub({
         ) : activeView === 'cart' ? (
           <Suspense fallback={null}>
           <FullCartPage
-            cartGroups={[]}
+            cartGroups={Object.values(cartItems.reduce((acc, item) => {
+              const store = item.merchant?.name || item.retailerName || 'Amazon India';
+              acc[store] = acc[store] || { storeId: store, storeName: store, storeRating: 'Indicative prices', storeLogo: store[0], items: [] };
+              acc[store].items.push({ id: item.slug || item.id, title: item.title, variant: 'Indicative — verify at merchant',
+                price: item.price?.indicativeMin ?? item.indicativeMin ?? (typeof item.price === 'number' ? item.price : 0),
+                currency: '₹', quantity: item.quantity || 1, thumbnail: item.thumbnail || item.image || '/coshop/products/lskd_thumb_1.png' });
+              return acc;
+            }, {}))}
             onCheckoutGroup={(groupOrStore) => {
               const targetUrl = groupOrStore?.checkoutUrl || groupOrStore?.items?.[0]?.productUrl;
               if (targetUrl) {
                 window.open(targetUrl, '_blank', 'noopener,noreferrer');
               } else {
-                setActiveView('hub');
+                setActiveView('discovery');
               }
             }}
             onAddRecommendation={(rec) => {
@@ -1021,6 +1035,11 @@ export default function CoShopHub({
              otherwise the active category's picks show. Prices are
              indicative ranges, never live; no ratings are shown because
              CoShop has no review data. "View deal" resolves /go/<slug>. */}
+        <Suspense fallback={null}>
+          <SmartShopPanel cartItems={cartItems} onRemoveItem={handleRemoveFromCart}
+            onStartRoom={handleStartSharedRoom}
+            onBrowse={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })} />
+        </Suspense>
         <section id="coshop-curated-products" className="coshop-curation-strip-section">
           <div className="coshop-section-title-wrap coshop-curated-header-row">
             <h2 className="coshop-categories-heading">
@@ -1068,6 +1087,10 @@ export default function CoShopHub({
                       <span className="coshop-ref-price-current">{formatIndicativePrice(prod)}</span>
                     </div>
                     <p className="coshop-ref-prod-desc">{prod.price.note}</p>
+                    <button type="button" className="coshop-curated-room-jump" data-testid="coshop-add-cart-btn"
+                      onClick={(e) => { e.stopPropagation(); handleAddToCart(prod); }}>
+                      <span>Add to Smart Cart</span><ShoppingCart size={14} />
+                    </button>
                     <button
                       type="button"
                       className="coshop-curated-room-jump"
