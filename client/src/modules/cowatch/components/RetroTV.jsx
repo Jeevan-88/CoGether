@@ -9,7 +9,6 @@ export default function RetroTV({ channel, solo, chat, onChannel, onExit, invite
   const [muted, setMuted] = useState(true);
   const [vol, setVol] = useState(60);
   const [showList, setShowList] = useState(false);
-  const [copied, setCopied] = useState(false);
   const stageRef = useRef(null);
   const frameRef = useRef(null);
   const cmd = (func, args = []) => frameRef.current?.contentWindow?.postMessage(
@@ -23,19 +22,16 @@ export default function RetroTV({ channel, solo, chat, onChannel, onExit, invite
     <div className={`cw2-retro era-${era}`}>
       {!solo && chat}
       <div className="cw2-retro-room" ref={stageRef}>
+        {/* Invite / Fullscreen / Camera / Mic live in the chat panel top;
+            only the era toggle sits above the room, nothing over the TV. */}
         <div className="cw2-retro-top">
-          <button className="cw2-btn ghost" onClick={onExit}>← CoWatch</button>
+          {solo && <button className="cw2-btn ghost" onClick={onExit}>← CoWatch</button>}
           <div className="cw2-era" role="group" aria-label="TV era">
             {['1990s', '2010s'].map((e) => (
               <button key={e} className={era === e ? 'on' : ''} onClick={() => setEra(e)}>{e}</button>
             ))}
           </div>
-          {!solo && <>
-            <button className="cw2-btn" onClick={() => { navigator.clipboard?.writeText(inviteLink); setCopied(true); }}>
-              {copied ? '✓ Link copied' : 'Invite friend'}</button>
-            <span>{connected ? '● Live together' : '○ Connecting…'}</span>
-          </>}
-          <button className="cw2-btn ghost" onClick={() => stageRef.current?.requestFullscreen?.()}>⛶ Fullscreen</button>
+          {solo && <button className="cw2-btn ghost" onClick={() => stageRef.current?.requestFullscreen?.()}>⛶ Fullscreen</button>}
         </div>
 
         <div className="cw2-wall cw2-room-photo">

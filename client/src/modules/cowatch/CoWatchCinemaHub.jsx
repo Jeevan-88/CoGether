@@ -7,6 +7,7 @@ import { EXPANSION } from './catalogExpansion.js';
 import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
 import RetroTV from './components/RetroTV.jsx';
+import CoWatchPlayer from './components/CoWatchPlayer.jsx';
 import { LIVE_CHANNELS, CHANNEL_GROUPS, channelById, seriesOf, parseTitle, displayName, fullDisplayTitle, liveEmbedUrl, liveFallbackUrl } from './liveChannels.js';
 import { tmdbPoster } from './tmdb.js';
 import './CoWatchClean.css';
@@ -88,8 +89,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   useEffect(() => { const on = () => setScrolled(window.scrollY > 24); on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on); }, []);
   const toggleList = (id) => setMyList((l) => { const n = l.includes(id) ? l.filter((x) => x !== id) : [id, ...l]; localStorage.setItem('cw-mylist', JSON.stringify(n)); return n; });
   const [chatInput, setChatInput] = useState('');
-  const videoRef = useRef(null);
-  const ytRef = useRef(null);
+  const playerRef = useRef(null);
   const suppressRef = useRef(0);
 
   const params = new URLSearchParams(window.location.search);
@@ -152,16 +152,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     }
     if (!room) return;
     suppressRef.current = Date.now() + 1200;
-    if (videoRef.current) {
-      if (Math.abs(videoRef.current.currentTime - (p.currentTime || 0)) > 2) videoRef.current.currentTime = p.currentTime || 0;
-      if (p.action === 'play') videoRef.current.play().catch(() => {});
-      if (p.action === 'pause') videoRef.current.pause();
-    }
-    const cmd = (func, args = []) => ytRef.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: 'command', func, args }), 'https://www.youtube.com');
-    if (p.action === 'seek') cmd('seekTo', [p.currentTime || 0, true]);
-    if (p.action === 'play') { cmd('seekTo', [p.currentTime || 0, true]); cmd('playVideo'); }
-    if (p.action === 'pause') cmd('pauseVideo');
+    playerRef.current?.applySync(p.action, p.currentTime || 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rtc.videoSyncPayload]);
 
@@ -174,130 +165,134 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     setLive((l) => (l ? { ...l, channel } : l));
     if (live && !live.solo) rtc.sendVideoSync?.({ action: 'channel', url: channel.id, currentTime: 0, isPlaying: true });
   };
-  if (live) {
-    const chat = (
-      <div className="cw2-chat">
-        <b>Chat</b>
-        <div className="cw2-msgs">
-          {(rtc.chatMessages || []).map((msg, i) => (
-            <p key={msg.id || i}><b>{msg.username || msg.sender || 'Friend'}:</b> {msg.text || msg.message}</p>
-          ))}
-        </div>
-        <form onSubmit={(e) => { e.preventDefault(); if (chatInput.trim()) { rtc.sendChatMessage?.(chatInput.trim()); setChatInput(''); } }}>
-          <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Message…" />
-          <button className="cw2-btn" type="submit">Send</button>
-        </form>
+  // Chat panel carries every room button at its top — Invite,
+  // Fullscreen, Camera, Mic — so nothing floats over the video.
+  const cameraLive = Boolean(rtc.localStream || Object.keys(rtc.remoteStreams || {}).length);
+  const camMode = (mode) => window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { mode } }));
+  const roomButtons = ({ backLabel, onBack, title, sub, invite, extra }) => (
+    <div className="cw2-chat-top">
+      <div className="cw2-chat-title">
+        <button className="cw2-btn ghost" onClick={onBack}>{backLabel}</button>
+        <b>{title}</b>
       </div>
-    );
+      {sub && <span className="cw2-chat-sub">{sub}</span>}
+      <div className="cw2-chat-actions">
+        {invite && <button className="cw2-btn ghost" onClick={() => { navigator.clipboard?.writeText(invite); setCopied(true); }}>{copied ? '✓ Link copied' : 'Invite friend'}</button>}
+        <button className="cw2-btn ghost" onClick={() => document.querySelector('.cw2-fullscreen')?.requestFullscreen?.()}>⛶ Fullscreen</button>
+        <button className={`cw2-btn ghost ${rtc.cameraEnabled && cameraLive ? 'on' : ''}`} aria-label="Camera"
+          onClick={() => (cameraLive ? rtc.toggleCamera?.() : rtc.startMedia?.())}>
+          {rtc.cameraEnabled && cameraLive ? '📷 Camera on' : '📷 Camera'}</button>
+        <button className={`cw2-btn ghost ${rtc.micEnabled && cameraLive ? 'on' : ''}`} aria-label="Mic"
+          onClick={() => (cameraLive ? rtc.toggleMic?.() : rtc.startMedia?.())}>
+          {rtc.micEnabled && cameraLive ? '🎙 Mic on' : '🎙 Mic'}</button>
+        {extra}
+      </div>
+      <div className="cw2-chat-cammodes" aria-label="Camera mode">
+        {[['dock', 'Dock'], ['custom', 'Move'], ['merge', 'Merge'], ['studio', 'Studio']].map(([mode, label]) => (
+          <button key={mode} type="button" onClick={() => camMode(mode)}>{label}</button>
+        ))}
+        <span>{rtc.connected ? '● Live' : '○ Connecting…'}</span>
+      </div>
+    </div>
+  );
+  const chatPanel = (header, belowHeader = null) => (
+    <div className="cw2-chat">
+      {header}
+      {belowHeader}
+      <b className="cw2-chat-label">Chat</b>
+      <div className="cw2-msgs">
+        {(rtc.chatMessages || []).map((msg, i) => (
+          <p key={msg.id || i}><b>{msg.username || msg.sender || 'Friend'}:</b> {msg.text || msg.message}</p>
+        ))}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (chatInput.trim()) { rtc.sendChatMessage?.(chatInput.trim()); setChatInput(''); } }}>
+        <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Message…" />
+        <button className="cw2-btn" type="submit">Send</button>
+      </form>
+    </div>
+  );
+  const cameraOverlay = cameraLive && (
+    <DraggableCameraOverlay initialMode="studio" externalControls localStream={rtc.localStream}
+      remoteStreams={rtc.remoteStreams} currentUsername={name}
+      micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
+      onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
+      mediaError={rtc.mediaError} mediaState={rtc.mediaState}
+      onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
+  );
+
+  if (live) {
+    const liveInvite = `${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=${live.mode}`;
     if (live.mode !== 'retro') {
-      // Live TV: modern fullscreen player, edge-to-edge (not the retro room).
+      // Live TV: modern fullscreen player, YouTube controls hidden,
+      // every button in the chat panel top (solo: slim bar above stage).
+      const header = roomButtons({
+        backLabel: '← Live TV', onBack: () => { setLive(null); setSection('live'); },
+        title: `CH ${live.channel.num} · ${live.channel.name}`,
+        sub: `🔴 LIVE · ${live.channel.group} · ${live.channel.lang} · ${live.channel.rights}`,
+        invite: live.solo ? null : liveInvite,
+        extra: <button className="cw2-btn ghost" onClick={() => setLive({ ...live, mode: 'retro' })}>📺 Retro TV</button>,
+      });
+      const channelList = (
+        <div className="cw2-chat-channels" role="menu" aria-label="Live channels">
+          {LIVE_CHANNELS.map((c) => (
+            <button key={c.id} className={c.id === live.channel.id ? 'on' : ''} onClick={() => switchChannel(c)}>
+              <em>{c.num}</em>{c.name}<i>● LIVE</i></button>
+          ))}
+          <p>Not starting? <a href={liveFallbackUrl(live.channel)} target="_blank" rel="noreferrer">open current live on YouTube</a></p>
+        </div>
+      );
       return (
         <div className="cw2 cw2-fullscreen">
-          {!live.solo && chat}
+          {!live.solo && chatPanel(header, channelList)}
           <div className="cw2-full-stage">
-            <iframe key={live.channel.id} title={live.channel.name}
-              allow="autoplay; encrypted-media; fullscreen" allowFullScreen
-              src={liveEmbedUrl(live.channel).replace('controls=0', 'controls=1')} />
-            <div className="cw2-full-top">
-              <button className="cw2-btn ghost" onClick={() => { setLive(null); setSection('live'); }}>← Live TV</button>
-              <b><i className="cw2-live-dot" /> CH {live.channel.num} · {live.channel.name}</b>
-              <span>{live.channel.group} · {live.channel.lang}</span>
-              {!live.solo && <button className="cw2-btn ghost" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=live`); setCopied(true); }}>{copied ? '✓ Link copied' : 'Invite friend'}</button>}
-              <button className="cw2-btn ghost" onClick={() => setLive({ ...live, mode: 'retro' })}>📺 Retro TV</button>
+            {live.solo && <div className="cw2-solo-bar">{header}{channelList}</div>}
+            <div className="cw2-live-frame">
+              <iframe key={live.channel.id} title={live.channel.name}
+                allow="autoplay; encrypted-media; fullscreen" allowFullScreen
+                src={liveEmbedUrl(live.channel)} />
+              <div className="cw-shield top" aria-hidden="true" />
+              <div className="cw-shield bottom" aria-hidden="true" />
             </div>
-            <div className="cw2-full-channels" role="menu" aria-label="Live channels">
-              {LIVE_CHANNELS.map((c) => (
-                <button key={c.id} className={c.id === live.channel.id ? 'on' : ''} onClick={() => switchChannel(c)}>
-                  <em>{c.num}</em>{c.name}<i>● LIVE</i></button>
-              ))}
-            </div>
-            <p className="cw2-full-note">🔴 LIVE · {live.channel.rights}. Not starting? <a href={liveFallbackUrl(live.channel)} target="_blank" rel="noreferrer">open current live on YouTube</a></p>
           </div>
-          {!live.solo && (
-            <DraggableCameraOverlay initialMode="studio" localStream={rtc.localStream}
-              remoteStreams={rtc.remoteStreams} currentUsername={name}
-              micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
-              onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
-              mediaError={rtc.mediaError} mediaState={rtc.mediaState}
-              onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
-          )}
+          {!live.solo && cameraOverlay}
         </div>
       );
     }
+    const chat = chatPanel(roomButtons({
+      backLabel: '← Retro TV', onBack: () => { setLive(null); setSection('retro'); },
+      title: `CH ${live.channel.num} · ${live.channel.name}`,
+      sub: `🔴 LIVE · ${live.channel.group} · ${live.channel.lang}`,
+      invite: live.solo ? null : liveInvite,
+    }));
     return (
       <div className="cw2"><div className="cw2-main">
         <RetroTV channel={live.channel} solo={live.solo} chat={chat}
           onChannel={switchChannel} onExit={() => { setLive(null); setSection('retro'); }}
-          connected={rtc.connected}
-          inviteLink={`${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=retro`} />
-        {!live.solo && (
-          <DraggableCameraOverlay initialMode="studio" localStream={rtc.localStream}
-            remoteStreams={rtc.remoteStreams} currentUsername={name}
-            micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
-            onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
-            mediaError={rtc.mediaError} mediaState={rtc.mediaState}
-            onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
-        )}
+          connected={rtc.connected} inviteLink={liveInvite} />
+        {!live.solo && cameraOverlay}
       </div></div>
     );
   }
   if (room) {
     const m = room.movie;
     const parsed = parseTitle(m.title);
+    const header = roomButtons({
+      backLabel: '← Movies', onBack: () => setRoom(null),
+      title: `${parsed.name}${parsed.episodeLabel ? ` · ${parsed.episodeLabel}` : ''}`,
+      sub: `${fullDisplayTitle(m)} · ${m.rights}`,
+      invite: room.solo ? null : inviteLink,
+    });
     return (
       <div className="cw2 cw2-fullscreen">
-        <div className="cw2-full-top cw2-room-top">
-          <button className="cw2-btn ghost" onClick={() => setRoom(null)}>← Movies</button>
-          <b>{parsed.name}{parsed.episodeLabel && <span> · {parsed.episodeLabel}</span>}</b>
-          {!room.solo && <>
-            <button className="cw2-btn ghost" onClick={() => { navigator.clipboard?.writeText(inviteLink); setCopied(true); }}>
-              {copied ? '✓ Link copied' : 'Invite friend'}</button>
-            <span>{rtc.connected ? '● Live' : '○ Connecting…'}</span>
-          </>}
-          <button className="cw2-btn ghost" onClick={() => document.querySelector('.cw2-room')?.requestFullscreen?.()}>⛶ Fullscreen</button>
-        </div>
         <div className={`cw2-room ${room.solo ? "solo" : ""}`}>
+          {!room.solo && chatPanel(header)}
           <div className="cw2-stage">
-            {m.youtubeId ? (
-              <iframe ref={ytRef} title={fullDisplayTitle(m)} allow="autoplay; encrypted-media; fullscreen" allowFullScreen
-                src={`https://www.youtube-nocookie.com/embed/${m.youtubeId}?enablejsapi=1&rel=0&vq=hd1080&modestbranding=1&iv_load_policy=3&playsinline=1`} />
-            ) : (
-              <video ref={videoRef} src={m.streamUrl} controls preload="auto" playsInline
-                onPlay={(e) => emit('play', e.target.currentTime)}
-                onPause={(e) => emit('pause', e.target.currentTime)}
-                onSeeked={(e) => emit('seek', e.target.currentTime)} />
-            )}
-            {m.youtubeId && !room.solo && (
-              <div className="cw2-syncbar">
-                <button className="cw2-btn ghost" onClick={() => emit('play', 0)}>▶ Sync play</button>
-                <button className="cw2-btn ghost" onClick={() => emit('pause', 0)}>⏸ Sync pause</button>
-              </div>
-            )}
-            <p className="cw2-full-note">{fullDisplayTitle(m)} · {m.rights}</p>
+            {room.solo && <div className="cw2-solo-bar">{header}</div>}
+            <CoWatchPlayer ref={playerRef} movie={m} title={fullDisplayTitle(m)}
+              onSync={room.solo ? undefined : emit} />
           </div>
-          {!room.solo && (
-            <div className="cw2-chat">
-              <b>Chat</b>
-              <div className="cw2-msgs">
-                {(rtc.chatMessages || []).map((msg, i) => (
-                  <p key={msg.id || i}><b>{msg.username || msg.sender || 'Friend'}:</b> {msg.text || msg.message}</p>
-                ))}
-              </div>
-              <form onSubmit={(e) => { e.preventDefault(); if (chatInput.trim()) { rtc.sendChatMessage?.(chatInput.trim()); setChatInput(''); } }}>
-                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Message…" />
-                <button className="cw2-btn" type="submit">Send</button>
-              </form>
-            </div>
-          )}
         </div>
-        {!room.solo && (
-          <DraggableCameraOverlay initialMode="studio" localStream={rtc.localStream}
-            remoteStreams={rtc.remoteStreams} currentUsername={name}
-            micEnabled={rtc.micEnabled} cameraEnabled={rtc.cameraEnabled}
-            onToggleMic={rtc.toggleMic} onToggleCamera={rtc.toggleCamera}
-            mediaError={rtc.mediaError} mediaState={rtc.mediaState}
-            onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} />
-        )}
+        {!room.solo && cameraOverlay}
       </div>
     );
   }

@@ -11,7 +11,7 @@ test('cowatch separate Live TV / Retro TV sections + series names', async ({ pag
   await page.locator('.cw2-live-card', { hasText: 'Aaj Tak' }).getByRole('button', { name: 'Solo' }).click();
   await expect(page.locator('.cw2-full-stage iframe')).toBeVisible();
   const box = await page.locator('.cw2-full-stage').boundingBox();
-  expect(box.width).toBeGreaterThan(1350); expect(box.height).toBeGreaterThan(850);
+  expect(box.width).toBeGreaterThan(1350); expect(box.height).toBeGreaterThan(700); // solo bar above, player fills rest
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-live-fullscreen.png' });
   await page.getByRole('button', { name: '← Live TV' }).click();
   // Retro TV separate section

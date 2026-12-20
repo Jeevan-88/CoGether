@@ -7,7 +7,7 @@ test('cowatch live channels retro tv', async ({ page }) => {
   await page.locator('.cw2-live-card').first().getByRole('button', { name: 'Watch with friend' }).click();
   await expect(page.locator('.cw2-fullscreen')).toBeVisible(); // modern fullscreen, not retro
   await expect(page.locator('.cw2-retro')).toHaveCount(0);
-  await expect(page.getByText(/CH 1 · TV9 Telugu/)).toBeVisible();
+  await expect(page.getByText(/CH 1 · TV9 Telugu/).first()).toBeVisible();
   await expect(page.locator('.cw2-chat')).toBeVisible(); // left chat (friends mode)
   await page.getByRole('button', { name: /Retro TV/ }).click(); // separate retro section from player
   await expect(page.locator('.cw2-retro')).toBeVisible();
@@ -18,9 +18,9 @@ test('cowatch live channels retro tv', async ({ page }) => {
   await expect(page.locator('.cw2-chlist')).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-chlist.png' });
   await page.locator('.cw2-chlist button', { hasText: 'Aaj Tak' }).click();
-  await expect(page.getByText(/CH 4 · Aaj Tak/)).toBeVisible();
+  await expect(page.getByText(/CH 4 · Aaj Tak/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Channel up' }).click();
-  await expect(page.getByText(/CH 5 · News18/)).toBeVisible();
+  await expect(page.getByText(/CH 5 · News18/).first()).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-retro-2010s.png' });
 });
 test('cowatch anime seasons episodes', async ({ page }) => {

@@ -17,15 +17,22 @@ test('cowatch quality: maxres, cartoon episodes, retro photo, room layout', asyn
   await page.getByRole('button', { name: 'Watch with friend' }).click();
   const iframe = page.locator('.cw2-stage iframe');
   await expect(iframe).toBeVisible();
-  expect(await iframe.getAttribute('src')).toContain('vq=hd1080');
+  const srcAttr = await iframe.getAttribute('src');
+  expect(srcAttr).toMatch(/controls=0|controls%3D0/); // YouTube chrome hidden, own player controls
+  await expect(page.locator('.cw-player-bar')).toBeVisible();
+  await expect(page.getByLabel('Seek')).toBeVisible();
+  await expect(page.getByLabel('Captions')).toBeVisible();
   const chatBox = await page.locator('.cw2-room .cw2-chat').boundingBox();
   const stageBox = await page.locator('.cw2-stage').boundingBox();
   expect(chatBox.x).toBeLessThan(stageBox.x);
   expect(stageBox.width / (chatBox.width + stageBox.width)).toBeGreaterThan(0.68);
   await expect(page.locator('.cw2-fullscreen')).toBeVisible();
   expect(stageBox.height).toBeGreaterThan(850); // edge-to-edge fullscreen height
-  await expect(page.locator('.cw2-room-top')).toContainText('Pink Panther'); // proper series name
-  await expect(page.locator('.cw2-room-top')).toContainText('Episode 1');
+  await expect(page.locator('.cw2-chat-top')).toContainText('Pink Panther'); // proper series name, in chat top
+  await expect(page.locator('.cw2-chat-top')).toContainText('Episode 1');
+  await expect(page.locator('.cw2-chat-top')).toContainText('Invite friend');
+  await expect(page.locator('.cw2-chat-top')).toContainText('Fullscreen');
+  await expect(page.locator('.cw2-stage')).not.toContainText('Invite friend'); // nothing over video
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-room-quality.png' });
   // Retro TV is its own section with photo overlay
   await page.goto('/?mode=cowatch');

@@ -268,3 +268,63 @@
 
 .cw2-hero-btns{flex-wrap:nowrap}.cw2-hero-btns .cw2-btn{white-space:nowrap;padding:12px 22px}
 @media(max-width:860px){.cw2-hero-btns{flex-wrap:wrap}}
+
+/* Custom premium player: own controls, YouTube chrome hidden/shielded.
+   Room buttons live in the chat panel top — none over the video. */
+.cw-player{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+.cw-player-host,.cw-player>video{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cw-player-host iframe{width:100%;height:100%;border:0}
+.cw-shield{position:absolute;left:0;right:0;z-index:3;background:transparent;border:0;padding:0;cursor:pointer}
+.cw-shield.top{top:0;height:64px}
+.cw-shield.centre{top:64px;bottom:92px}
+.cw-shield.bottom{bottom:0;height:92px;cursor:default}
+.cw-player-bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:88px;height:88px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.62);backdrop-filter:blur(8px);color:#fff;font-size:34px;cursor:pointer;transition:transform .2s,background .2s}
+.cw-player-bigplay:hover{transform:translate(-50%,-50%) scale(1.08);background:rgba(229,9,20,.85)}
+.cw-player-note{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);z-index:6;margin:0;background:rgba(10,10,10,.88);border:1px solid #444;border-radius:999px;padding:8px 18px;color:#eee;font-size:13.5px;white-space:nowrap;max-width:92%}
+.cw-player-bar{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:26px 22px 14px;background:linear-gradient(0deg,rgba(0,0,0,.92) 55%,transparent);opacity:0;pointer-events:none;transition:opacity .3s}
+.cw-player-bar.show,.cw-player:hover .cw-player-bar{opacity:1;pointer-events:auto}
+.cw-seek{width:100%;appearance:none;height:5px;border-radius:999px;background:linear-gradient(90deg,var(--red) var(--fill,0%),rgba(255,255,255,.32) var(--fill,0%));cursor:pointer}
+.cw-seek::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+.cw-seek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff}
+.cw-player-row{display:flex;align-items:center;gap:6px;margin-top:10px}
+.cw-player-row button,.cw-player-dl{background:none;border:0;color:#fff;font:inherit;font-weight:700;font-size:16px;padding:8px 10px;border-radius:8px;cursor:pointer;text-decoration:none;line-height:1}
+.cw-player-row button:hover:not(:disabled),.cw-player-dl:hover{background:rgba(255,255,255,.16)}
+.cw-player-row button.on{color:#46d369;box-shadow:inset 0 -3px 0 #46d369}
+.cw-player-row button:disabled{opacity:.35;cursor:not-allowed}
+.cw-volume{width:84px;accent-color:var(--red);cursor:pointer}
+.cw-time{color:#ddd;font-size:14px;font-weight:600;margin-left:6px;white-space:nowrap}
+.cw-player-spacer{flex:1}
+.cw-menuwrap{position:relative}
+.cw-menu{position:absolute;bottom:calc(100% + 10px);right:0;display:flex;flex-direction:column;background:rgba(16,16,16,.96);border:1px solid #3a3a3a;border-radius:12px;padding:6px;min-width:96px;box-shadow:0 18px 44px rgba(0,0,0,.7)}
+.cw-menu button{text-align:left;font-size:14.5px;padding:8px 12px}
+.cw-menu button.on{color:#46d369;box-shadow:none}
+/* Chat panel top: every room button here, none over the video */
+.cw2-chat-top{border-bottom:1px solid #2a2a2a;padding-bottom:12px;margin-bottom:10px}
+.cw2-chat-title{display:flex;align-items:center;gap:10px}
+.cw2-chat-title b{font-size:19px;line-height:1.2}
+.cw2-chat-sub{display:block;color:#999;font-size:12.5px;margin:8px 2px 0}
+.cw2-chat-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.cw2-chat-actions .cw2-btn{padding:8px 14px;font-size:13.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px}
+.cw2-chat-actions .cw2-btn.on{background:#fff;color:#000}
+.cw2-chat-cammodes{display:flex;align-items:center;gap:5px;margin-top:10px}
+.cw2-chat-cammodes button{background:none;border:1px solid #3a3a3a;color:#ddd;font:inherit;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;cursor:pointer}
+.cw2-chat-cammodes button:hover{border-color:#fff;color:#fff}
+.cw2-chat-cammodes span{margin-left:auto;color:#999;font-size:12px}
+.cw2-chat-label{margin-top:4px}
+.cw2-chat-channels{max-height:38vh;overflow:auto;border-bottom:1px solid #2a2a2a;padding-bottom:10px;margin-bottom:10px}
+.cw2-chat-channels button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#eee;font:inherit;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}
+.cw2-chat-channels button:hover,.cw2-chat-channels button.on{background:rgba(229,9,20,.22)}
+.cw2-chat-channels em{font-style:normal;color:#aaa;width:22px}
+.cw2-chat-channels i{margin-left:auto;color:#ff4d4d;font-style:normal;font-size:11px;font-weight:800}
+.cw2-chat-channels p{color:#999;font-size:12.5px;margin:8px 4px 0}
+.cw2-chat-channels a{color:#fff}
+.cw2-solo-bar{background:#101010;padding:14px 20px;border-bottom:1px solid #2a2a2a}
+.cw2-solo-bar .cw2-chat-top{border:0;padding:0;margin:0}
+.cw2-solo-bar .cw2-chat-channels{display:flex;flex-wrap:wrap;gap:4px;max-height:none;border:0;margin:10px 0 0;padding:0}
+.cw2-solo-bar .cw2-chat-channels button{width:auto}
+.cw2-fullscreen .cw2-stage{display:flex;flex-direction:column}
+@media(max-width:860px){.cw-volume{display:none}.cw-player-row{gap:2px}.cw-player-row button{padding:8px 7px;font-size:15px}}
+.cw2-full-stage{display:flex;flex-direction:column}
+.cw2-live-frame{position:relative;flex:1;min-height:0}
+.cw2-live-frame>iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cw2-chat-cammodes{flex-wrap:wrap}.cw2-chat-cammodes span{margin-left:2px}
