@@ -815,18 +815,18 @@ export default function CoShopHub({
               </div>
             </div>
             <div className="coshop-sale-photos" aria-hidden="true">
-              <img src="/coshop/products/hd/dress.jpg" alt="" />
-              <img src="/coshop/products/hd/heels.jpg" alt="" />
-              <img src="/coshop/products/hd/headphones.jpg" alt="" />
-              <img src="/coshop/products/hd/jacket.jpg" alt="" />
+              <img src="/coshop/products/unique/extra-pink-dress.webp" alt="" />
+              <img src="/coshop/products/unique/extra-red-heels.webp" alt="" />
+              <img src="/coshop/products/unique/electronics-noise-cancelling-headphones-black.webp" alt="" />
+              <img src="/coshop/products/unique/men-wool-blend-jacket-navy.webp" alt="" />
             </div>
           </div>
           <div className="coshop-sale-side">
             {[
               { brand: 'Beauty of Joseon', img: '/coshop/products/glow-serum-propolis-niacinamide-1-front.webp', price: '₹1,350.00', cat: 'beauty' },
-              { brand: 'Studio Maison', img: '/coshop/products/hd/heels.jpg', price: '₹12,400.00', cat: 'women' },
-              { brand: 'COS Menswear', img: '/coshop/products/hd/jacket.jpg', price: '₹16,800.00', cat: 'men' },
-              { brand: 'JBL Audio', img: '/coshop/products/hd/headphones.jpg', price: '₹19,999.00', cat: 'electronics' }
+              { brand: 'Studio Maison', img: '/coshop/products/unique/extra-beige-stiletto-heels.webp', price: '₹12,400.00', cat: 'women' },
+              { brand: 'COS Menswear', img: '/coshop/products/unique/men-wool-blend-jacket.webp', price: '₹16,800.00', cat: 'men' },
+              { brand: 'JBL Audio', img: '/coshop/products/unique/electronics-noise-cancelling-headphones.webp', price: '₹19,999.00', cat: 'electronics' }
             ].map((c) => (
               <button key={c.brand} type="button" className="coshop-sale-pick"
                 onClick={() => { setActiveCuratedCategory(c.cat); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
@@ -838,7 +838,7 @@ export default function CoShopHub({
           </div>
           <button type="button" className="coshop-sale-fashion"
             onClick={() => { setActiveCuratedCategory('women'); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
-            <img src="/coshop/products/hd/dress.jpg" alt="Women's dresses" loading="lazy" />
+            <img src="/coshop/products/unique/extra-floral-green-dress.webp" alt="Women's dresses" loading="lazy" />
             <span><strong>Polished fits</strong><small>Dresses, heels &amp; more.</small></span>
           </button>
         </section>
@@ -1041,7 +1041,7 @@ export default function CoShopHub({
               <article key={prod.id} className="coshop-shop-card" data-testid="coshop-catalog-card"
                 onClick={() => openProductDetailPage(prod)}>
                 <div className="coshop-shop-card-img">
-                  <img src={prod.image} alt={prod.title} loading="lazy" style={prod.imagePosition ? { objectPosition: prod.imagePosition } : undefined} />
+                  <img src={prod.image} alt={prod.title} loading="lazy" style={{ objectPosition: prod.imagePosition, filter: prod.imageFilter }} />
                   <button type="button" className="coshop-shop-heart" aria-label="Save to wishlist"
                     onClick={(e) => { e.stopPropagation(); handleToggleWishlist(prod); }}>
                     <Heart size={16} fill={wishlist.some((w) => w.id === prod.id) ? '#111' : 'none'} />

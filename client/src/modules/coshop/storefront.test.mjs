@@ -85,3 +85,32 @@ test('pagination + subcategory + multi-token search over 12k', () => {
   assert.ok(hit.length >= 1 && hit.every((p) => p.title.toLowerCase().includes('black')));
   const t0 = Date.now(); filterProducts({ query: 'wireless earbuds' }); assert.ok(Date.now() - t0 < 500);
 });
+
+test('unique images: curated all distinct, variant type x colour distinct, no dup on any page', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFileSync } = await import('node:fs');
+  // Curated: 83 products, 83 different image files (same-heels bug).
+  assert.equal(new Set(CURATED_PRODUCTS.map((p) => p.image)).size, CURATED_PRODUCTS.length);
+  // Variants: one image file per product type x colour (176 x 12).
+  const variantImages = new Set(VARIANT_PRODUCTS.map((p) => p.image));
+  assert.equal(variantImages.size, 176 * 12);
+  // Hash detection: every unique-library file has a distinct SHA-256.
+  const hashes = new Set();
+  for (const img of variantImages) {
+    const digest = createHash('sha256').update(readFileSync(new URL(`../../../public${img}`, import.meta.url))).digest('hex');
+    assert.ok(!hashes.has(digest), `duplicate image hash: ${img}`);
+    hashes.add(digest);
+  }
+  // No duplicate image on any 48-card page of any category.
+  for (const cat of Object.keys(CATALOG_COUNTS.byCategory)) {
+    const items = filterProducts({ category: cat });
+    for (let page = 1; page <= Math.ceil(items.length / 48); page++) {
+      const slice = paginate(items, page, 48).items;
+      assert.equal(new Set(slice.map((p) => p.image)).size, slice.length, `${cat} page ${page}`);
+    }
+  }
+  // Subcategory page: rendered image+framing+grade combo never repeats.
+  const dresses = filterProducts({ category: 'women', subcategory: 'Floral Midi Dress' });
+  const combos = new Set(dresses.map((p) => `${p.image}|${p.imagePosition}|${p.imageFilter}`));
+  assert.equal(combos.size, dresses.length);
+});
