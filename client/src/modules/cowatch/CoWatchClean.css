@@ -541,5 +541,5 @@
 /* Video mapped inside the curved IMAX geometry: player quad corners sit
    on the curve edges, edges bow with the screen, curvature shading
    wraps the picture - no flat rectangle floating over the room. */
-.cw2-theater-player{clip-path:polygon(0 0,12% 1.1%,28% 2%,50% 2.6%,72% 2%,88% 1.1%,100% 0,100% 100%,88% 98.9%,72% 98%,50% 97.4%,28% 98%,12% 98.9%,0 100%)}
-.cw2-curved-shade{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.34),transparent 16%,rgba(255,255,255,.05) 50%,transparent 84%,rgba(0,0,0,.34)),linear-gradient(180deg,rgba(0,0,0,.22),transparent 12%,transparent 88%,rgba(0,0,0,.26))}
+.cw2-theater-player{clip-path:polygon(0 0,12% 1.9%,28% 3.4%,50% 4.4%,72% 3.4%,88% 1.9%,100% 0,100% 100%,88% 98.1%,72% 96.6%,50% 95.6%,28% 96.6%,12% 98.1%,0 100%)}
+.cw2-curved-shade{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.52),transparent 18%,rgba(255,255,255,.06) 50%,transparent 82%,rgba(0,0,0,.52)),linear-gradient(180deg,rgba(0,0,0,.34),transparent 12%,transparent 88%,rgba(0,0,0,.38))}

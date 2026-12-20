@@ -72,6 +72,15 @@ ok(theater.includes('r * 0.8'), 'stepped rows');
 { const eye=0.8*3+1.74, aheadTop=0.8*2+1.8; ok(eye>aheadTop+0.3,'seated sightline over seat ahead'); }
 // IMAX big curved screen, video mapped inside curved geometry
 ok(theater.includes('curveGeo') && theater.includes('SCREEN.curve') && theater.includes('IMAX'), 'IMAX curved screen geometry');
+// Owner: even bigger + more curved IMAX, even darker hall
+{ const m = theater.match(/const SCREEN = \{ w: ([\d.]+), h: ([\d.]+), cy: ([\d.]+), z: (-?[\d.]+), curve: ([\d.]+) \}/);
+  ok(m && +m[1] >= 20 && +m[2] >= 10 && +m[5] >= 2.3, 'IMAX screen >=20x10 with >=2.3 curve wrap');
+  ok(m && +m[3] + +m[2] / 2 <= 10.6 && +m[3] - +m[2] / 2 >= 0.4, 'screen floor-to-ceiling inside hall');
+  ok(m && +m[1] / 2 < 12.8, 'screen edges inside side walls'); }
+ok(theater.includes('lerp(430, 34, dim)') && theater.includes('lerp(0.68, 0.1, dim)')
+  && theater.includes('lerp(1.24, 0.9, dim)'), 'dim mode true cinema darkness');
+ok(theater.includes('lerp(430, 780, dim)'), 'screen is the main light source when dim');
+ok(theater.includes("player.mode === 'seated' ? 58 : 66"), 'seated FOV fits bigger screen');
 ok(css.includes('.cw2-theater-player{clip-path:polygon') && theater.includes('cw2-curved-shade'), 'video bowed + shaded inside curve');
 ok(!theater.includes('cw2-theater-fgseat'), 'no seat silhouette drawn over movie');
 // Controls auto-hide

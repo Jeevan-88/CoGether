@@ -23,7 +23,7 @@ const rowZ = (r) => -4.6 + r * 2.2;
 const rowY = (r) => r * 0.8; // stepped rows: each row sits high enough to see over the seat ahead
 const tierOfRow = (r) => (r <= 1 ? 'front' : r <= 4 ? 'middle' : 'back');
 const PRESET_ROW = { front: 1, middle: 3, back: 5 };
-const SCREEN = { w: 17.2, h: 8.6, cy: 5.65, z: -13.82, curve: 1.15 }; // IMAX: wall-to-wall curved
+const SCREEN = { w: 20.4, h: 10.0, cy: 5.5, z: -13.82, curve: 2.3 }; // true IMAX: floor-to-ceiling, edges wrap 2.3 toward the seats
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
@@ -124,16 +124,16 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050507);
-    scene.fog = new THREE.Fog(0x050507, 34, 58);
+    scene.background = new THREE.Color(0x020203);
+    scene.fog = new THREE.Fog(0x020203, 26, 52);
     const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 90);
     camera.rotation.order = 'YXZ';
 
     // ---------- textures / materials ----------
     const carpetTex = canvasTexture((g, w, h) => {
-      g.fillStyle = '#17121f'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#0d0a14'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 2600; i++) {
-        g.fillStyle = ['#241a33', '#2b1430', '#1d2440', '#3a1530'][i % 4];
+        g.fillStyle = ['#171126', '#1c0e20', '#121830', '#260f20'][i % 4];
         g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
       }
       g.strokeStyle = 'rgba(150,90,60,.35)'; g.lineWidth = 2;
@@ -141,7 +141,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     }, 512, 512, [8, 8]);
     const wallTex = canvasTexture((g, w, h) => {
       const grad = g.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#2a2430'); grad.addColorStop(0.7, '#1c1822'); grad.addColorStop(1, '#120f16');
+      grad.addColorStop(0, '#1a1620'); grad.addColorStop(0.7, '#100d16'); grad.addColorStop(1, '#08060c');
       g.fillStyle = grad; g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(214,178,120,.5)'; g.lineWidth = 3;
       g.strokeRect(26, 26, w - 52, h - 52);
@@ -155,16 +155,16 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     }, 256, 96);
     const mat = {
       carpet: new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.96 }),
-      tier: new THREE.MeshStandardMaterial({ color: 0x1a1522, roughness: 0.94 }),
+      tier: new THREE.MeshStandardMaterial({ color: 0x100c16, roughness: 0.94 }),
       wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }),
-      darkWall: new THREE.MeshStandardMaterial({ color: 0x141118, roughness: 0.95 }),
-      ceiling: new THREE.MeshStandardMaterial({ color: 0x0b0b14, roughness: 1 }),
+      darkWall: new THREE.MeshStandardMaterial({ color: 0x0a080e, roughness: 0.95 }),
+      ceiling: new THREE.MeshStandardMaterial({ color: 0x05050a, roughness: 1 }),
       gold: new THREE.MeshStandardMaterial({ color: 0xc9a15c, roughness: 0.35, metalness: 0.75 }),
       black: new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.85 }),
-      curtain: new THREE.MeshStandardMaterial({ color: 0x141830, roughness: 0.95 }),
+      curtain: new THREE.MeshStandardMaterial({ color: 0x0a0d20, roughness: 0.95 }),
       seatRed: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
       seatDark: new THREE.MeshStandardMaterial({ color: 0x3d1116, roughness: 0.9 }),
-      screenFrame: new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.4, emissive: 0x554a33, emissiveIntensity: 0.35 }),
+      screenFrame: new THREE.MeshStandardMaterial({ color: 0x8f8570, roughness: 0.5, emissive: 0x2a2416, emissiveIntensity: 0.18 }),
       screenGlow: new THREE.MeshBasicMaterial({ color: 0x1a2030 }),
       cove: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
       sconce: new THREE.MeshBasicMaterial({ color: 0xffc98a }),
@@ -278,10 +278,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       sconces.push(box(0.12, 0.34, 0.18, mat.sconce, sx * 0.992, 5.6, z));
     }
     // ---------- screen + stage + curtains ----------
-    box(19.6, 0.55, 3.4, mat.black, 0, 0.27, -12.2).receiveShadow = true; // stage
+    box(22.4, 0.55, 3.4, mat.black, 0, 0.27, -12.2).receiveShadow = true; // stage
     // true IMAX: huge curved screen wrapping toward the audience
     const curveGeo = (w, h) => {
-      const geo = new THREE.PlaneGeometry(w, h, 64, 1);
+      const geo = new THREE.PlaneGeometry(w, h, 96, 1);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
@@ -298,8 +298,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       g.fillStyle = '#7dd3fc'; g.textAlign = 'center'; g.font = '900 74px Arial';
       g.fillText('IMAX', w / 2, h / 2 + 26);
     }, 512, 128);
-    const imaxSign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: imaxTex }));
-    imaxSign.position.set(0, SCREEN.cy + SCREEN.h / 2 + 0.62, SCREEN.z + 0.1); scene.add(imaxSign);
+    // Screen now runs floor-to-ceiling, so the IMAX sign sits on the
+    // stage front below it, like a real IMAX auditorium.
+    const imaxSign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), new THREE.MeshBasicMaterial({ map: imaxTex }));
+    imaxSign.position.set(0, 0.28, -10.46); scene.add(imaxSign);
     const curtain = (x, w, h, y) => {
       const geo = new THREE.PlaneGeometry(w, h, 72, 1);
       const pos = geo.attributes.position;
@@ -308,14 +310,14 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const m = new THREE.Mesh(geo, mat.curtain);
       m.position.set(x, y, -13.55); scene.add(m); return m;
     };
-    curtain(-11.2, 3.2, 10.8, 5.4); curtain(11.2, 3.2, 10.8, 5.4);
-    curtain(0, 25.6, 1.4, 10.25); // valance
-    // speaker towers
-    for (const sx of [-10.1, 10.1]) {
-      box(0.85, 4.6, 0.7, mat.black, sx, 2.3, -13.2);
+    curtain(-11.75, 2.0, 10.8, 5.4); curtain(11.75, 2.0, 10.8, 5.4);
+    curtain(0, 25.6, 0.55, 10.68); // slim valance above the taller screen
+    // speaker towers flanking the wrapped screen edges
+    for (const sx of [-11.05, 11.05]) {
+      box(0.85, 4.6, 0.7, mat.black, sx, 2.3, -10.95);
       for (let i = 0; i < 3; i++) {
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.3 - i * 0.05, 0.3 - i * 0.05, 0.08, 24), mat.seatDark);
-        cone.rotation.x = Math.PI / 2; cone.position.set(sx, 3.7 - i * 1.05, -12.82); scene.add(cone);
+        cone.rotation.x = Math.PI / 2; cone.position.set(sx, 3.7 - i * 1.05, -10.57); scene.add(cone);
       }
     }
     // ---------- Screen 1 lobby OUTSIDE the theater (spawn point) ----------
@@ -855,26 +857,30 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const near = zone === 'lobby' && Math.abs(player.pos.x - 3.2) < 3.6 && player.pos.z < 21.6;
       setNearCounter((prev) => (prev === near ? prev : near));
       camera.rotation.set(player.pitch, player.yaw, player.roll);
-      const targetFov = player.mode === 'seated' ? 53 : 66;
+      const targetFov = player.mode === 'seated' ? 58 : 66; // wider seated view so the bigger IMAX screen fills it
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = lerp(camera.fov, targetFov, dt * 3.2);
         camera.updateProjectionMatrix();
       }
 
-      // lights dim/bright crossfade (dark mode)
+      // lights dim/bright crossfade: dim is now true cinema darkness —
+      // the screen is the light source, hall fittings barely glow.
+      // The lobby outside stays lit so spawn/shop remain welcoming.
       lightMix += ((lightsRef.current ? 1 : 0) - lightMix) * Math.min(1, dt * 2.6);
       const dim = lightMix;
-      hemi.intensity = lerp(0.68, 0.3, dim);
-      coveLight.intensity = lerp(430, 130, dim);
-      coveLight2.intensity = lerp(240, 75, dim);
-      screenLight.intensity = lerp(430, 640, dim);
-      doorLight.intensity = lerp(70, 34, dim);
+      hemi.intensity = lerp(0.68, 0.1, dim);
+      coveLight.intensity = lerp(430, 34, dim);
+      coveLight2.intensity = lerp(240, 18, dim);
+      screenLight.intensity = lerp(430, 780, dim);
+      doorLight.intensity = lerp(70, 16, dim);
       foyerLight.intensity = lerp(460, 330, dim); // lobby stays lit
       counterLight.intensity = lerp(150, 115, dim);
-      mat.cove.color.setHex(0xffd9a0).multiplyScalar(lerp(1, 0.45, dim));
-      mat.sconce.color.setHex(0xffc98a).multiplyScalar(lerp(1, 0.4, dim));
-      starMat.opacity = lerp(0.45, 0.95, dim) * (0.86 + Math.sin(now * 2.2) * 0.14);
-      renderer.toneMappingExposure = lerp(1.24, 1.1, dim);
+      mat.cove.color.setHex(0xffd9a0).multiplyScalar(lerp(1, 0.08, dim));
+      mat.sconce.color.setHex(0xffc98a).multiplyScalar(lerp(1, 0.14, dim));
+      mat.stepLight.color.setHex(0xffb46b).multiplyScalar(lerp(1, 0.5, dim));
+      imaxStrip.color.setHex(0x38bdf8).multiplyScalar(lerp(1, 0.35, dim));
+      starMat.opacity = lerp(0.45, 1, dim) * (0.86 + Math.sin(now * 2.2) * 0.14);
+      renderer.toneMappingExposure = lerp(1.24, 0.9, dim);
 
       beamMat.opacity = lerp(0.02, 0.065, dim) * (0.92 + Math.sin(now * 23) * 0.08);
       dust.rotation.y = Math.sin(now * 0.05) * 0.01;
