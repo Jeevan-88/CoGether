@@ -30,6 +30,30 @@ export const liveEmbedUrl = (ch) =>
   `https://www.youtube-nocookie.com/embed/${ch.youtubeId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&enablejsapi=1&playsinline=1`;
 export const liveFallbackUrl = (ch) => `https://www.youtube.com/@${ch.handle}/live`;
 
+// Proper display names: series title separate from episode tag, so cards,
+// detail and the player show "Pink Panther" + "Season 1 · Episode 3"
+// instead of the raw catalog string "Pink Panther S1 Ep 3".
+export function parseTitle(title = '') {
+  const season = (title.match(/\bS(\d+)\b/) || [])[1];
+  const episode = (title.match(/\bEp (\d+)\b/) || [])[1];
+  const marathon = /\bMarathon\b/i.test(title);
+  const name = title
+    .replace(/\s*\bS\d+\s+Ep \d+\b.*$/i, '')
+    .replace(/\s*\bEp \d+\b.*$/i, '')
+    .replace(/\s*\bMarathon\b.*$/i, '')
+    .replace(/\s*\((Hindi|Telugu|Tamil|English)\)\s*$/i, '')
+    .trim() || title;
+  const episodeLabel = marathon ? 'Marathon'
+    : episode ? `${season ? `Season ${season} · ` : ''}Episode ${episode}` : '';
+  return { name, season: season ? Number(season) : null,
+    episode: episode ? Number(episode) : null, marathon, episodeLabel };
+}
+export const displayName = (item) => parseTitle(item?.title).name;
+export const fullDisplayTitle = (item) => {
+  const p = parseTitle(item?.title);
+  return p.episodeLabel ? `${p.name} — ${p.episodeLabel}` : p.name;
+};
+
 // Seasons/episodes for anime & series already in the legal catalog.
 // Only verified episodes we actually have are listed — no invented episodes.
 export function seriesOf(all, item) {

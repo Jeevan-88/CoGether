@@ -1,11 +1,16 @@
 import { test, expect } from '@playwright/test';
 test('cowatch live channels retro tv', async ({ page }) => {
   await page.goto('/?mode=cowatch');
-  await expect(page.getByRole('button', { name: /LIVE TV/ })).toBeVisible({ timeout: 15000 });
-  await page.getByRole('button', { name: /LIVE TV/ }).click();
-  await expect(page.locator('.cw2-retro')).toBeVisible();
+  await page.getByRole('button', { name: /Live TV/ }).first().click();
+  await expect(page.locator('.cw2-section-page[aria-label="Live TV"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.cw2-live-card')).toHaveCount(12);
+  await page.locator('.cw2-live-card').first().getByRole('button', { name: 'Watch with friend' }).click();
+  await expect(page.locator('.cw2-fullscreen')).toBeVisible(); // modern fullscreen, not retro
+  await expect(page.locator('.cw2-retro')).toHaveCount(0);
   await expect(page.getByText(/CH 1 · TV9 Telugu/)).toBeVisible();
   await expect(page.locator('.cw2-chat')).toBeVisible(); // left chat (friends mode)
+  await page.getByRole('button', { name: /Retro TV/ }).click(); // separate retro section from player
+  await expect(page.locator('.cw2-retro')).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-retro-1990s.png' });
   await page.getByRole('button', { name: '2010s' }).click();
   await expect(page.locator('.era-2010s')).toBeVisible();

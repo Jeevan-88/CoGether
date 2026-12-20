@@ -22,10 +22,16 @@ test('cowatch quality: maxres, cartoon episodes, retro photo, room layout', asyn
   const stageBox = await page.locator('.cw2-stage').boundingBox();
   expect(chatBox.x).toBeLessThan(stageBox.x);
   expect(stageBox.width / (chatBox.width + stageBox.width)).toBeGreaterThan(0.68);
+  await expect(page.locator('.cw2-fullscreen')).toBeVisible();
+  expect(stageBox.height).toBeGreaterThan(850); // edge-to-edge fullscreen height
+  await expect(page.locator('.cw2-room-top')).toContainText('Pink Panther'); // proper series name
+  await expect(page.locator('.cw2-room-top')).toContainText('Episode 1');
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-room-quality.png' });
-  // Retro TV photo overlay
+  // Retro TV is its own section with photo overlay
   await page.goto('/?mode=cowatch');
-  await page.getByRole('button', { name: /LIVE TV/ }).click();
+  await page.locator('.cw2-sections button', { hasText: 'Retro TV' }).click();
+  await expect(page.locator('.cw2-retro-page')).toBeVisible();
+  await page.getByRole('button', { name: 'Enter with friend' }).click();
   await expect(page.locator('.cw2-room-img')).toBeVisible();
   await expect(page.locator('.cw2-tv-screen-overlay iframe')).toBeVisible();
   await page.getByRole('button', { name: 'Channel up' }).click();

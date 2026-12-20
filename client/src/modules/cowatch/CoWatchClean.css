@@ -178,3 +178,57 @@
 .cw2-ext{margin:40px 4vw 0;border:1px solid #333;border-radius:10px;background:#181818}
 .cw2-detail img{border:0;border-radius:10px}
 @media(max-width:860px){.cw2-nav{left:0}.cw2-nav-logo{display:none}.cw2-hero{height:72vh;min-height:480px}.cw2-card:hover{transform:scale(1.08)}.cw2-top10-num{font-size:130px}}
+/* Separate sections: Movies / Live TV / Retro TV + fullscreen player */
+.cw2-sections{display:flex;gap:4px;margin-left:8px}
+.cw2-sections button{background:none;border:0;color:#e5e5e5;font:inherit;font-size:15px;font-weight:600;padding:9px 13px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.cw2-sections button:hover{color:#fff;background:rgba(255,255,255,.12)}
+.cw2-sections button.on{color:#fff;box-shadow:inset 0 -3px 0 var(--red)}
+.cw2-section-page{padding:110px 4vw 20px}
+.cw2-section-page>h1{font-size:clamp(36px,4.5vw,58px);font-weight:800;letter-spacing:-.03em;margin:0 0 8px}
+.cw2-section-page>p{color:#bcbcbc;font-size:17px;margin:0 0 30px}
+.cw2-live-dot{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(229,9,20,.7);animation:cwpulse 1.6s infinite;vertical-align:middle}
+@keyframes cwpulse{70%{box-shadow:0 0 0 11px rgba(229,9,20,0)}100%{box-shadow:0 0 0 0 rgba(229,9,20,0)}}
+.cw2-live-group h2,.cw2-retro-page>h2{font-size:24px;margin:28px 0 14px}
+.cw2-live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.cw2-live-card{position:relative;background:linear-gradient(150deg,#232323,#161616);border:1px solid #333;border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:7px;transition:transform .25s,border-color .25s}
+.cw2-live-card:hover{transform:translateY(-4px) scale(1.02);border-color:#666}
+.cw2-live-card b{font-size:21px}
+.cw2-live-card>span{color:#aaa}
+.cw2-live-card>div{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}
+.cw2-live-card .cw2-btn{padding:10px 18px;font-size:15px}
+.cw2-live-badge{align-self:flex-start;color:#ff4d4d;font-size:12px;font-weight:800;letter-spacing:.12em}
+.cw2-live-card.retro{background:linear-gradient(150deg,#3a2a18,#1d150c);border-color:#6b4d26}
+.cw2-live-card.retro .cw2-live-badge{color:#7CFC00;font-family:monospace}
+.cw2-retro-hero{position:relative;border-radius:14px;overflow:hidden;min-height:460px;display:flex;align-items:flex-end}
+.cw2-retro-hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cw2-retro-hero-copy{position:relative;z-index:2;padding:44px;background:linear-gradient(90deg,rgba(0,0,0,.88),rgba(0,0,0,.35) 65%,transparent);width:100%}
+.cw2-retro-hero-copy h1{font-size:clamp(40px,5.5vw,72px);font-weight:800;letter-spacing:-.03em;margin:0 0 10px;text-shadow:0 4px 26px #000}
+.cw2-retro-hero-copy p{font-size:18px;color:#eee;max-width:560px;text-shadow:0 2px 12px #000}
+.cw2-retro-hero-copy>div{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+/* Fullscreen movie/live interface: edge-to-edge, no page padding/frame */
+.cw2-fullscreen{position:fixed;inset:0;z-index:55;background:#000;display:flex;min-height:100dvh}
+.cw2-fullscreen .cw2-room{flex:1;height:100dvh;min-width:0}
+.cw2-fullscreen .cw2-stage{position:relative}
+.cw2-fullscreen .cw2-stage iframe,.cw2-fullscreen .cw2-stage video{position:absolute;inset:0;width:100%;height:100%}
+.cw2-full-stage{position:relative;flex:1;min-width:0;background:#000}
+.cw2-full-stage>iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cw2-full-top{position:absolute;top:0;left:0;right:0;z-index:8;display:flex;gap:14px;align-items:center;padding:18px 26px;background:linear-gradient(180deg,rgba(0,0,0,.82),transparent);color:#fff;flex-wrap:wrap}
+.cw2-full-top b{font-size:clamp(19px,2.2vw,28px);font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 14px #000}
+.cw2-full-top b span{color:#ddd;font-weight:600}
+.cw2-full-top .cw2-btn{padding:9px 20px;font-size:15px}
+.cw2-room-top{left:auto}
+.cw2-fullscreen:has(.cw2-chat) .cw2-room-top{left:min(25vw,340px)}
+.cw2-syncbar{position:absolute;left:26px;bottom:44px;z-index:8;display:flex;gap:9px}
+.cw2-syncbar .cw2-btn{padding:9px 18px;font-size:14px}
+.cw2-full-note{position:absolute;left:26px;bottom:12px;z-index:7;margin:0;color:rgba(255,255,255,.72);font-size:12.5px;text-shadow:0 1px 8px #000}
+.cw2-full-note a{color:#fff}
+.cw2-full-channels{position:absolute;right:18px;top:84px;z-index:8;width:238px;max-height:calc(100dvh - 150px);overflow:auto;background:rgba(10,10,10,.82);backdrop-filter:blur(10px);border:1px solid #3a3a3a;border-radius:12px;padding:10px;opacity:.28;transition:opacity .25s}
+.cw2-full-channels:hover{opacity:1}
+.cw2-full-channels button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#eee;font:inherit;font-weight:600;padding:9px 10px;border-radius:8px;cursor:pointer}
+.cw2-full-channels button:hover,.cw2-full-channels button.on{background:rgba(229,9,20,.22)}
+.cw2-full-channels em{font-style:normal;color:#aaa;width:22px}
+.cw2-full-channels i{margin-left:auto;color:#ff4d4d;font-style:normal;font-size:11px;font-weight:800}
+.cw2-fullscreen .cw2-chat{width:min(25vw,340px);flex:0 0 min(25vw,340px);height:100dvh;border:0;border-radius:0;background:#101010}
+@media(max-width:860px){.cw2-sections button{padding:8px 7px;font-size:13px}.cw2-full-channels{display:none}.cw2-fullscreen{flex-direction:column}.cw2-fullscreen .cw2-chat{width:auto;flex:none;height:240px;order:2}.cw2-fullscreen:has(.cw2-chat) .cw2-room-top{left:0}.cw2-section-page{padding-top:92px}}
+.cw2-fullscreen .cw2-room{align-items:stretch}
+.cw2-fullscreen .cw2-stage{height:100%}
