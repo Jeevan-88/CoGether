@@ -417,3 +417,27 @@
 .cw-player.controls-hidden{cursor:none}
 .cw2-fullscreen:fullscreen{background:#000}
 .cw2-fullscreen:fullscreen .cw2-chat{height:100dvh}
+
+/* Solo fix (owner screenshot): player edge-to-edge full viewport; the
+   top controls are a small top-left overlay pill that auto-hides when
+   the cursor is idle — never an in-flow bar cropping the film. */
+.cw2-fullscreen .cw2-stage,.cw2-full-stage{position:relative;height:100dvh}
+.cw2-room.solo .cw2-stage>.cw-player,.cw2-full-stage>.cw2-live-frame{position:absolute;inset:0;height:100%}
+.cw2-solo-bar{position:absolute;top:14px;left:14px;z-index:30;width:auto;max-width:min(620px,calc(100% - 28px));padding:8px 10px;border:1px solid rgba(255,255,255,.28);border-radius:22px;background:rgba(8,8,8,.72);backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(0,0,0,.55);transition:opacity .35s,transform .35s}
+.cw2-solo-bar.hide{opacity:0;pointer-events:none;transform:translateY(-10px)}
+.cw2-solo-bar.show{opacity:1;pointer-events:auto;transform:none}
+.cw2-solo-bar .cw2-chat-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cw2-solo-bar .cw2-chat-title{gap:8px;min-width:0}
+.cw2-solo-bar .cw2-chat-title b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.cw2-solo-bar .cw2-chat-sub{display:none}
+.cw2-solo-bar .cw2-chat-actions{margin:0}
+.cw2-solo-bar .cw2-chat-actions .cw2-btn{padding:6px 12px;font-size:12.5px}
+.cw2-solo-bar .cw2-back-btn{padding:6px 12px;font-size:12.5px}
+.cw2-solo-bar .cw2-viewmodes{margin:8px 0 0;padding:3px;gap:2px;width:max-content;max-width:100%}
+.cw2-solo-bar .cw2-viewmodes button{font-size:12px;padding:5px 11px}
+.cw2-solo-bar .cw2-seats{flex-basis:auto;border-top:0;padding-top:0}
+.cw2-solo-bar .cw2-chat-channels{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;max-width:560px;margin:8px 0 0;padding:0 0 2px;scrollbar-width:none}
+.cw2-solo-bar .cw2-chat-channels::-webkit-scrollbar{display:none}
+.cw2-solo-bar .cw2-chat-channels button{flex:none;width:auto;padding:5px 10px;font-size:12px;white-space:nowrap}
+.cw2-solo-bar .cw2-chat-channels p{display:none}
+@media(max-width:860px){.cw2-solo-bar{top:10px;left:10px;max-width:calc(100% - 20px)}.cw2-solo-bar .cw2-chat-title b{max-width:130px}}

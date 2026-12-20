@@ -92,6 +92,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [soundMenu, setSoundMenu] = useState(false);
   const [camModeState, setCamModeState] = useState('studio');
   const [chatHidden, setChatHidden] = useState(false);
+  const [soloUi, setSoloUi] = useState(true); // solo top-left overlay, auto-hides when idle
+  const soloTimer = useRef(null);
+  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 3500); };
+  const holdSolo = () => { clearTimeout(soloTimer.current); setSoloUi(true); };
+  useEffect(() => () => clearTimeout(soloTimer.current), []);
   const [soundVol, setSoundVol] = useState(90);
   const [soundMuted, setSoundMuted] = useState(false);
   const [spatialOn, setSpatialOn] = useState(false);
@@ -144,7 +149,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     setContinueWatching((l) => { const n = [movie.id, ...l.filter((x) => x !== movie.id)].slice(0, 12); localStorage.setItem('cw-continue', JSON.stringify(n)); return n; });
     const code = Math.random().toString(36).slice(2, 8);
     setDetail(null);
-    setRoom({ movie, code, solo });
+    setRoom({ movie, code, solo }); if (solo) wakeSolo();
     if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&movie=${movie.id}`);
   };
   const inviteLink = room ? `${window.location.origin}/?mode=cowatch&room=${room.code}&movie=${room.movie.id}` : '';
@@ -170,7 +175,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   const openLive = (channel, solo) => {
     const code = Math.random().toString(36).slice(2, 8);
-    setLive({ channel, code, solo });
+    setLive({ channel, code, solo }); if (solo) wakeSolo();
     if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&channel=${channel.id}&view=live`);
   };
   const chooseViewMode = (mode) => { setViewMode(mode); localStorage.setItem('cw-view-mode', mode); };
@@ -329,6 +334,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>}
     </div>
   );
+  const soloBar = (header, extra = null) => (
+    <div className={`cw2-solo-bar ${soloUi ? 'show' : 'hide'}`} data-testid="cowatch-solo-bar"
+      onMouseEnter={holdSolo} onMouseLeave={wakeSolo} onFocus={holdSolo} onBlur={wakeSolo}>
+      {header}{viewModePicker}{extra}
+    </div>
+  );
   const chatPanel = (header, belowHeader = null) => (chatHidden ? (
     <button type="button" className="cw2-chat-show" data-testid="cowatch-chat-show"
       aria-label="Show chat" title="Show chat" onClick={() => setChatHidden(false)}>
@@ -392,10 +403,10 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       </div>
     );
     return (
-      <div className="cw2 cw2-fullscreen">
+      <div className="cw2 cw2-fullscreen" onMouseMove={live.solo ? wakeSolo : undefined} onTouchStart={live.solo ? wakeSolo : undefined}>
         {!live.solo && chatPanel(header, <>{viewModePicker}{channelList}</>)}
         <div className="cw2-full-stage">
-          {live.solo && <div className="cw2-solo-bar">{header}{viewModePicker}{channelList}</div>}
+          {live.solo && soloBar(header, channelList)}
           {viewingStage(livePlayer)}
         </div>
         {!live.solo && cameraOverlay}
@@ -412,11 +423,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       invite: room.solo ? null : inviteLink, solo: room.solo,
     });
     return (
-      <div className="cw2 cw2-fullscreen">
+      <div className="cw2 cw2-fullscreen" onMouseMove={room.solo ? wakeSolo : undefined} onTouchStart={room.solo ? wakeSolo : undefined}>
         <div className={`cw2-room ${room.solo || chatHidden ? "solo" : ""}`}>
           {!room.solo && chatPanel(header, viewModePicker)}
           <div className="cw2-stage">
-            {room.solo && <div className="cw2-solo-bar">{header}{viewModePicker}</div>}
+            {room.solo && soloBar(header)}
             {viewingStage(<CoWatchPlayer ref={playerRef} movie={m} title={fullDisplayTitle(m)}
               onSync={room.solo ? undefined : emit} />)}
           </div>
