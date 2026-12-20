@@ -17,9 +17,9 @@
 export const AFFILIATE_CONFIG = {
   // TODO(Jeevan): replace placeholders after program approval.
   amazonAssociateTag: null, // e.g. 'yourtag-21' once approved
-  cuelinksPublisherId: null,
-  earnkaroId: null,
-  admitadPublisherId: null,
+  cuelinksPublisherId: 291237, // verified channel cogether.tech
+  earnkaroId: 5871621,
+  admitadPublisherId: 'PID2628886',
   // Server /go/<slug> exists; showroom direct links stay off it (above).
   goRedirectReady: false
 };
@@ -29,14 +29,14 @@ export const AFFILIATE_CONFIG = {
  * never submit those for him). Fill id only after approval.
  */
 export const AFFILIATE_PROGRAMS = [
-  { id: 'cuelinks', name: 'Cuelinks', signupUrl: 'https://www.cuelinks.com/', status: 'not-joined', configKey: 'cuelinksPublisherId', note: 'Amazon/Myntra/Nykaa via one network — join first' },
-  { id: 'earnkaro', name: 'EarnKaro', signupUrl: 'https://earnkaro.com/', status: 'not-joined', configKey: 'earnkaroId', note: 'Fashion/beauty deals — join first' },
-  { id: 'admitad', name: 'Admitad', signupUrl: 'https://www.admitad.com/in/', status: 'not-joined', configKey: 'admitadPublisherId', note: 'AJIO/Myntra programs' },
+  { id: 'cuelinks', name: 'Cuelinks', signupUrl: 'https://www.cuelinks.com/', status: 'joined', configKey: 'cuelinksPublisherId', note: 'Amazon/Myntra/Nykaa via one network — join first' },
+  { id: 'earnkaro', name: 'EarnKaro', signupUrl: 'https://earnkaro.com/', status: 'joined', configKey: 'earnkaroId', note: 'Fashion/beauty deals — join first' },
+  { id: 'admitad', name: 'Admitad', signupUrl: 'https://www.admitad.com/in/', status: 'joined', configKey: 'admitadPublisherId', note: 'AJIO/Myntra programs' },
   { id: 'amazon', name: 'Amazon Associates India', signupUrl: 'https://affiliate-program.amazon.in/', status: 'not-joined', configKey: 'amazonAssociateTag', note: 'Direct later — 3 sales in 180 days clock' },
 ];
 
 export const AFFILIATE_DISCLOSURE =
-  'Affiliate disclosure: CoGether has not joined an affiliate program yet, so CoShop links currently earn no commission. Once a program is active, links marked as affiliate links may earn CoGether a commission at no extra cost to you. Prices shown are indicative — the retailer sets the live price and availability, so check them on the retailer site. Checkout happens on the retailer, not on CoShop.';
+  'Affiliate links may earn CoGether a commission at no extra cost to you.';
 
 export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 

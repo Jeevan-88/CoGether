@@ -3046,3 +3046,118 @@
 .coshop-smart-save-badge{position:absolute;left:32%;bottom:2px;z-index:4;padding:12px 20px;border-radius:18px;background:#047857;color:#ecfdf5;text-align:center;box-shadow:0 18px 36px rgba(4,120,87,.45);transform:rotate(-2deg)}
 @media(max-width:900px){.coshop-smart-hero{grid-template-columns:1fr;margin:14px;padding:26px 22px}.coshop-smart-hero-cards{min-height:270px}}
 @media(max-width:520px){.coshop-smart-store-card{width:142px;padding:13px}.coshop-smart-store-art{height:70px}.coshop-smart-store-art svg{width:66px;height:66px}.coshop-smart-save-badge{left:24%}}
+
+/* ── STOREFRONT REDO (shop.com quality) ── */
+.coshop-top-links{display:flex;gap:26px;align-items:center}
+.coshop-top-links button{background:none;border:0;font:inherit;font-weight:600;font-size:16px;cursor:pointer;color:#111}
+.coshop-top-links button:hover{text-decoration:underline}
+.coshop-ask-btn{display:inline-flex;gap:6px;align-items:center;border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;margin-right:6px}
+.coshop-ask-btn:hover{background:#111;color:#fff}
+.coshop-header-icon-btn{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #e5e7eb;background:#fff;display:grid;place-items:center;cursor:pointer;color:#111}
+.coshop-header-icon-btn:hover{background:#f3f4f6}
+.coshop-header-cart-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:999px;background:#6d28d9;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.coshop-sale-hero{max-width:1280px;margin:14px auto 0;padding:0 18px;display:grid;grid-template-columns:1.9fr .95fr .72fr;gap:14px}
+.coshop-sale-hero-main{position:relative;overflow:hidden;border-radius:26px;min-height:430px;padding:44px;color:#fff;background:linear-gradient(180deg,#b8c9d9 0%,#d9c8bd 55%,#e8d5c4 100%)}
+.coshop-sale-hero-main h1{position:relative;z-index:2;margin:120px 0 10px;font-size:clamp(44px,5.4vw,76px);line-height:1.02;letter-spacing:-.03em;text-shadow:0 2px 24px rgba(0,0,0,.25)}
+.coshop-sale-hero-main p{position:relative;z-index:2;margin:0;font-size:18px;font-weight:600;text-shadow:0 1px 12px rgba(0,0,0,.3)}
+.coshop-sale-scene{position:absolute;inset:0}
+.coshop-sale-float{position:absolute;border-radius:18px;object-fit:cover;box-shadow:0 24px 44px rgba(60,40,20,.35);animation:coshopFloat 5s ease-in-out infinite}
+.coshop-sale-float.f1{width:150px;height:190px;left:6%;top:8%}
+.coshop-sale-float.f2{width:170px;height:130px;left:34%;top:5%;animation-delay:.7s}
+.coshop-sale-float.f3{width:130px;height:160px;right:22%;top:10%;animation-delay:1.3s}
+.coshop-sale-float.f4{width:150px;height:150px;right:5%;top:6%;animation-delay:2s}
+@keyframes coshopFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+.coshop-sale-shop-btn{padding:14px 30px;border:0;border-radius:999px;background:#6d28d9;color:#fff;font-weight:800;font-size:16px;cursor:pointer;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
+.coshop-sale-shop-btn:hover{transform:translateY(-3px) scale(1.04)}
+.coshop-sale-dots{position:relative;z-index:2;display:flex;gap:7px;margin-top:26px}
+.coshop-sale-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55)}
+.coshop-sale-dots i.on{background:#fff}
+.coshop-sale-side{background:#111;border-radius:26px;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+.coshop-sale-pick{position:relative;border:0;padding:0;border-radius:18px;overflow:hidden;cursor:pointer;background:#fff;aspect-ratio:1}
+.coshop-sale-pick img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+.coshop-sale-pick:hover img{transform:scale(1.08)}
+.coshop-sale-pick-price{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;color:#111}
+.coshop-sale-pick-brand{grid-column:1/-1;color:#fff;font-weight:800;font-size:18px;padding:2px 4px}
+.coshop-sale-fashion{position:relative;border:0;padding:0;border-radius:26px;overflow:hidden;cursor:pointer;text-align:left;min-height:430px}
+.coshop-sale-fashion img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.coshop-sale-fashion:hover img{transform:scale(1.06)}
+.coshop-sale-fashion span{position:absolute;left:20px;top:20px;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.55)}
+.coshop-sale-fashion strong{display:block;font-size:26px;letter-spacing:-.02em}
+.coshop-sale-fashion small{font-weight:600}
+.coshop-storefront{max-width:1280px;margin:0 auto;padding:26px 18px 8px}
+.coshop-huge-title{position:relative;display:flex;gap:44px;align-items:center;overflow:hidden;padding:38px 0 30px;white-space:nowrap}
+.coshop-huge-title button{background:none;border:0;font:inherit;font-size:clamp(52px,7.5vw,104px);font-weight:800;letter-spacing:-.04em;color:#c9c9c9;cursor:pointer;padding:0;transition:color .25s,transform .25s}
+.coshop-huge-title button:hover{color:#777;transform:translateY(-3px)}
+.coshop-huge-title button.on{color:#111}
+.coshop-huge-float{position:absolute;left:47%;top:50%;width:110px;height:150px;object-fit:cover;border-radius:16px;transform:translate(-50%,-50%) rotate(-7deg);box-shadow:0 26px 44px rgba(0,0,0,.28);pointer-events:none;animation:coshopFloat 4.5s ease-in-out infinite}
+.coshop-filter-bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;padding:6px 0 20px}
+.coshop-filter-label{display:inline-flex;gap:6px;align-items:center;font-weight:800;margin-right:4px}
+.coshop-filter-bar button{border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:9px 17px;font-weight:700;cursor:pointer;color:#111}
+.coshop-filter-bar button:hover{border-color:#111}
+.coshop-filter-bar button.on{background:#111;color:#fff;border-color:#111}
+.coshop-filter-sep{width:1px;height:24px;background:#e5e7eb;margin:0 5px}
+.coshop-filter-bar select{margin-left:auto;border:1px solid #e5e7eb;border-radius:999px;padding:9px 14px;font-weight:700;background:#fff;cursor:pointer}
+.coshop-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:26px 20px}
+.coshop-shop-card{cursor:pointer}
+.coshop-shop-card-img{position:relative;border-radius:20px;overflow:hidden;background:#f4f4f2;aspect-ratio:1}
+.coshop-shop-card-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .45s cubic-bezier(.2,.9,.3,1)}
+.coshop-shop-card:hover .coshop-shop-card-img img{transform:scale(1.07)}
+.coshop-shop-heart{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.coshop-shop-card-info{padding:13px 2px 0}
+.coshop-shop-brand{font-size:13px;color:#555;font-weight:600}
+.coshop-shop-card-info h3{margin:3px 0 6px;font-size:15.5px;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.coshop-shop-stars{display:flex;gap:2px;align-items:center}
+.coshop-shop-stars em{font-style:normal;font-size:13px;color:#444;margin-left:5px}
+.coshop-shop-price-row{display:flex;gap:10px;align-items:baseline;margin:7px 0 11px}
+.coshop-shop-price-row strong{font-size:16px}
+.coshop-shop-price-row span{font-size:12.5px;color:#888;font-weight:600}
+.coshop-shop-add{display:inline-flex;gap:7px;align-items:center;border:0;border-radius:999px;background:#111;color:#fff;padding:10px 19px;font-weight:800;cursor:pointer;transition:transform .22s cubic-bezier(.2,.9,.3,1.4),background .2s}
+.coshop-shop-add:hover{background:#6d28d9;transform:translateY(-2px)}
+.coshop-shop-empty{grid-column:1/-1;text-align:center;color:#777;font-weight:600;padding:34px 0}
+.coshop-footer-disclosure{text-align:center;font-size:11.5px;color:#9ca3af;margin:18px auto 0}
+@media(max-width:1000px){.coshop-sale-hero{grid-template-columns:1fr}.coshop-sale-fashion{min-height:300px}.coshop-top-links{display:none}}
+@media(max-width:560px){.coshop-sale-hero-main{padding:28px;min-height:360px}.coshop-sale-hero-main h1{margin-top:90px}.coshop-product-grid{grid-template-columns:repeat(2,1fr);gap:18px 12px}.coshop-huge-float{width:76px;height:104px}}
+@media(prefers-reduced-motion:reduce){.coshop-sale-float,.coshop-huge-float{animation:none}}
+/* header flow layout: logo | Explore Deals | search Ask | heart cart */
+.coshop-header-top-row{justify-content:flex-start;gap:26px;padding:0 6px}
+.coshop-brand-logo-btn{position:static;transform:none;flex-shrink:0}
+.coshop-brand-logo-btn:hover{transform:scale(1.04)}
+.coshop-search-pill-container{position:relative;left:auto;transform:none;flex:1;max-width:600px;margin:0 auto}
+.coshop-header-right-actions{display:flex;gap:10px;align-items:center;margin-left:auto;flex-shrink:0}
+.coshop-category-nav-bar{justify-content:flex-start;padding-left:58px}
+.coshop-category-track{overflow-x:auto;scrollbar-width:none;padding:4px 2px}
+.coshop-category-track::-webkit-scrollbar{display:none}
+.coshop-sale-hero-main{background:linear-gradient(90deg,rgba(30,27,40,.55),rgba(30,27,40,.05) 65%),url('/coshop/editorial/Home.jpeg') center/cover}
+.coshop-sale-float{border:6px solid rgba(255,255,255,.9)}
+.coshop-sale-float.f2,.coshop-sale-float.f3{display:none}
+.coshop-sale-float.f1{left:auto;right:24%;top:7%}
+.coshop-sale-float.f4{right:5%}
+@media(max-width:1100px){.coshop-top-links{display:none}}
+/* ── Green CoGether motion: shop.com smoothness, our colour ── */
+.coshop-sale-hero-main{background:radial-gradient(760px 420px at 82% 0%,#bbf7d0 0%,transparent 55%),linear-gradient(160deg,#ecfccb 0%,#d9f99d 38%,#a3e635 130%);color:#14532d}
+.coshop-sale-hero-main h1{text-shadow:none;color:#14532d}
+.coshop-sale-hero-main p{color:#166534;text-shadow:none}
+.coshop-sale-float{border:0;mix-blend-mode:multiply;filter:drop-shadow(0 22px 22px rgba(20,83,45,.35))}
+.coshop-sale-shop-btn{background:#65a30d;box-shadow:0 14px 28px rgba(101,163,13,.45)}
+.coshop-sale-shop-btn:hover{background:#4d7c0f}
+.coshop-smart-cta-ghost{background:rgba(255,255,255,.55);border-color:rgba(20,83,45,.35);color:#14532d}
+.coshop-smart-cart-count{color:#166534}
+.coshop-sale-dots i{background:rgba(20,83,45,.3)} .coshop-sale-dots i.on{background:#14532d}
+.coshop-header-cart-badge{background:#65a30d}
+.coshop-ask-btn:hover{background:#65a30d;border-color:#65a30d}
+.coshop-filter-bar button.on{background:#3f6212;border-color:#3f6212}
+.coshop-shop-add:hover{background:#65a30d}
+.coshop-shop-card{animation:coshopRise .55s cubic-bezier(.2,.9,.3,1) both}
+.coshop-shop-card:nth-child(2n){animation-delay:.05s}.coshop-shop-card:nth-child(3n){animation-delay:.1s}.coshop-shop-card:nth-child(4n){animation-delay:.15s}
+@keyframes coshopRise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+.coshop-sale-hero-main,.coshop-sale-side,.coshop-sale-fashion{animation:coshopRise .6s cubic-bezier(.2,.9,.3,1) both}
+.coshop-sale-side{animation-delay:.08s}.coshop-sale-fashion{animation-delay:.16s}
+/* 3D room-type category cards: floor, walls, art pops out of the room */
+.coshop-categories-grid{perspective:1100px}
+.coshop-cat-grid-card{transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.9,.3,1.25),box-shadow .45s;box-shadow:inset 0 -34px 0 rgba(0,0,0,.22),inset 22px 0 34px rgba(255,255,255,.14),0 14px 26px rgba(0,0,0,.16)}
+.coshop-cat-grid-card:hover{transform:rotateX(7deg) rotateY(-7deg) translateY(-8px);box-shadow:inset 0 -34px 0 rgba(0,0,0,.22),inset 22px 0 34px rgba(255,255,255,.14),0 30px 44px rgba(20,83,45,.35)}
+.coshop-cat-grid-card .coshop-cat-art-inner{transition:transform .45s cubic-bezier(.2,.9,.3,1.4)}
+.coshop-cat-grid-card:hover .coshop-cat-art-inner{transform:translateZ(46px) translateY(-10px) rotate(-4deg) scale(1.08)}
+.coshop-huge-title button.on{color:#14532d}
+.coshop-huge-float{box-shadow:0 26px 44px rgba(20,83,45,.4)}
+@media(prefers-reduced-motion:reduce){.coshop-shop-card,.coshop-sale-hero-main,.coshop-sale-side,.coshop-sale-fashion{animation:none}.coshop-cat-grid-card:hover{transform:none}}

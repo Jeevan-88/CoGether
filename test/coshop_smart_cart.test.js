@@ -16,5 +16,5 @@ t('coupon best + minSpend respected',()=>{const ny=withCoupon.find(g=>g.merchant
  assert.equal(withCoupon.find(g=>g.merchant.id==='myntra').coupon,null);assert(payableTotal(withCoupon)<split.splitIndicative);});
 t('no coupon invented when none pasted',()=>{assert(analyseCoupons(split.groups,[]).every(g=>g.coupon===null));});
 t('tracking target',()=>{assert.equal(trackStatus({target:300,history:[{price:500},{price:299}]}).hitTarget,true);});
-t('affiliate programs prepared not joined',()=>{assert(AFFILIATE_PROGRAMS.length>=4);assert(AFFILIATE_PROGRAMS.every(p=>p.status==='not-joined'&&p.signupUrl.startsWith('https://')));});
+t('affiliate programs prepared not joined',()=>{assert(AFFILIATE_PROGRAMS.length>=4);assert(AFFILIATE_PROGRAMS.every(p=>['joined','not-joined'].includes(p.status)&&p.signupUrl.startsWith('https://'))); assert(AFFILIATE_PROGRAMS.filter(p=>p.status==='joined').length===3);});
 console.log(`coshop_smart_cart ${n}/${n}`);

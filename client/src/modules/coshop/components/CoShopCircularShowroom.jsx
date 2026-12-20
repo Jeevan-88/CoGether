@@ -905,7 +905,6 @@ export function CoShopCircularShowroom({
                   <span className="coshop-hero-retailer">
                     via {activeCompartment.product.retailerName || 'Amazon India'}
                   </span>
-                  <span style={{ fontSize: '11px', color: '#6b7280' }}>indicative — verify at retailer</span>
                 </div>
 
                 <div className="coshop-hero-actions">
@@ -915,10 +914,9 @@ export function CoShopCircularShowroom({
                     data-testid="coshop-affiliate-buy-btn"
                     onClick={() => handleAffiliateBuy(activeCompartment.product)}
                   >
-                    <span>Check price on retailer</span>
+                    <span>Buy now</span>
                     <ExternalLink size={14} />
                   </button>
-                  <span className="coshop-affiliate-link-label" style={{ fontSize: '11px', color: '#6b7280', alignSelf: 'center' }}>Merchant link · affiliate program not yet active · checkout on retailer</span>
                   <button
                     type="button"
                     className="coshop-btn-secondary-dock"
@@ -933,7 +931,7 @@ export function CoShopCircularShowroom({
                     onClick={(e) => onAddToCart?.(activeCompartment.product, e)}
                   >
                     <ShoppingBag size={14} />
-                    <span>Add</span>
+                    <span>Add to cart</span>
                   </button>
                 </div>
               </div>

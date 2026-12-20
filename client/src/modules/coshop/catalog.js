@@ -42,7 +42,7 @@ export const CATALOG_CATEGORIES = [
   { id: 'pet-supplies', name: 'Pet supplies', color: '#6C98BA' }
 ];
 
-const PRICE_NOTE = 'Indicative range only — verify the live price at the merchant.';
+const PRICE_NOTE = 'Price at merchant may vary.';
 const MERCHANT = 'Amazon India';
 
 function entry(slug, title, description, category, indicativeMin, indicativeMax, searchQuery, keywords) {
@@ -260,11 +260,7 @@ export function resolveGoLink(slug, config = AFFILIATE_CONFIG) {
     return {
       status: 'not-active', product, href: null, plainMerchantUrl,
       disclosure: AFFILIATE_DISCLOSURE,
-      message:
-        'This affiliate link is not yet active — CoGether has not joined ' +
-        'the merchant\u2019s affiliate program yet, so no commission is earned. ' +
-        'You can still search for this product on the merchant site using ' +
-        'the plain (untagged) link below.'
+      message: `Continue to ${product.merchant.name} to buy.`
     };
   }
   return {

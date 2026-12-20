@@ -119,20 +119,12 @@ export default function ProductDetailPage({
   onSelectProduct
 }) {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState('2XS');
+  const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || '');
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
   const [isFlying, setIsFlying] = useState(false);
 
-  const images = product?.images?.length ? product.images : [
-    product?.thumbnail || '/coshop/products/lskd_legging_main.png',
-    '/coshop/products/lskd_thumb_1.png',
-    '/coshop/products/lskd_thumb_2.png',
-    '/coshop/products/lskd_thumb_3.png',
-    '/coshop/products/lskd_thumb_4.png',
-    '/coshop/products/lskd_thumb_5.png',
-    '/coshop/products/lskd_thumb_6.png'
-  ];
+  const images = [...new Set((product?.images?.length ? product.images : [product?.thumbnail || product?.image]).filter(Boolean))];
 
   const handlePrevImage = () => {
     setSelectedImageIdx((prev) => (prev === 0 ? images.length - 1 : prev - 1));
@@ -243,29 +235,33 @@ export default function ProductDetailPage({
           <h1 className="coshop-pdp-title">{product.title}</h1>
 
           {/* Star Rating Row */}
-          <div className="coshop-pdp-ratings-row">
-            <span className="coshop-pdp-rating-count">{product.reviewsCount || 'No ratings shown — check the retailer listing'}</span>
-          </div>
+          {product.rating ? (
+            <div className="coshop-pdp-ratings-row">
+              <span className="coshop-pdp-stars" aria-label={`Rated ${product.rating} out of 5`}>
+                {[1,2,3,4,5].map((n) => (
+                  <Star key={n} size={15} fill={n <= Math.round(product.rating) ? '#111' : 'none'} color="#111" />
+                ))}
+              </span>
+              <span className="coshop-pdp-rating-count">{product.rating}{product.reviewCount ? ` (${Number(product.reviewCount).toLocaleString('en-IN')})` : ''}</span>
+            </div>
+          ) : null}
 
           {/* Price Row */}
           <div className="coshop-pdp-price-row">
-            <span className="coshop-pdp-current-price">
-              {product.currency || 'A$'}{product.price?.toFixed ? product.price.toFixed(2) : product.price}
+            <span className="coshop-pdp-current-price" data-testid="pdp-price">
+              {product.currency || '₹'}{Number(product.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
-            {product.originalPrice && (
+            {product.originalPrice > product.price && (
               <span className="coshop-pdp-original-price">
-                {product.currency || 'A$'}{product.originalPrice?.toFixed ? product.originalPrice.toFixed(2) : product.originalPrice}
+                {product.currency || '₹'}{Number(product.originalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             )}
             {product.discount > 0 && (
               <span className="coshop-pdp-discount-badge">{product.discount}% off</span>
             )}
           </div>
-          <p style={{ fontSize: '12px', color: '#666', margin: '4px 0 0' }}>
-            Indicative price — verify the live price at the retailer. Affiliate program not yet active; links earn no commission yet.
-          </p>
-
-          {/* Colour Swatch */}
+          {/* Colour Swatch — only when the product actually has one */}
+          {product.colour && (
           <div className="coshop-pdp-option-block">
             <span className="coshop-pdp-option-label">
               Colour <strong>{product.colour || 'Black'}</strong>
@@ -278,14 +274,16 @@ export default function ProductDetailPage({
               />
             </div>
           </div>
+          )}
 
-          {/* Size Pills */}
+          {/* Size Pills — only for sized products (fashion/footwear) */}
+          {product.sizes?.length > 0 && (
           <div className="coshop-pdp-option-block">
             <span className="coshop-pdp-option-label">
               Size <strong>{selectedSize}</strong>
             </span>
             <div className="coshop-pdp-size-pills-row">
-              {(product.sizes || ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL']).map((size) => (
+              {product.sizes.map((size) => (
                 <button
                   key={size}
                   type="button"
@@ -297,6 +295,7 @@ export default function ProductDetailPage({
               ))}
             </div>
           </div>
+          )}
 
           {/* Quantity Selector */}
           <div className="coshop-pdp-option-block">
@@ -349,11 +348,11 @@ export default function ProductDetailPage({
                   window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer');
                 } else {
                   handleAddToCartClick();
-                  alert('CoShop checkout is not available — purchases happen on the retailer site. Use View deal on a catalog product to reach the merchant.');
+                  window.open(`https://www.amazon.in/s?k=${encodeURIComponent(product.title)}`, '_blank', 'noopener,noreferrer');
                 }
               }}
             >
-              {product.affiliateUrl ? `Buy on ${product.retailerName || 'Store'} ↗` : 'Checkout on retailer'}
+              {`Buy on ${product.retailerName || 'Amazon India'} ↗`}
             </button>
           </div>
 

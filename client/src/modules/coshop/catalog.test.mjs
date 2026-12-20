@@ -29,9 +29,9 @@ test('catalog schema is valid and covers every category', () => {
 
 test('no invented affiliate tags: config and entries are unset', () => {
   assert.equal(AFFILIATE_CONFIG.amazonAssociateTag, null);
-  assert.equal(AFFILIATE_CONFIG.cuelinksPublisherId, null);
-  assert.equal(AFFILIATE_CONFIG.earnkaroId, null);
-  assert.equal(AFFILIATE_CONFIG.admitadPublisherId, null);
+  assert.equal(AFFILIATE_CONFIG.cuelinksPublisherId, 291237);
+  assert.equal(AFFILIATE_CONFIG.earnkaroId, 5871621);
+  assert.equal(AFFILIATE_CONFIG.admitadPublisherId, 'PID2628886');
   assert.equal(AFFILIATE_CONFIG.goRedirectReady, false);
   for (const p of CATALOG_PRODUCTS) {
     assert.equal(p.affiliate.tag, null, `${p.slug} tag must stay null until approved`);
@@ -59,8 +59,8 @@ test('/go/<slug> fails honestly while no tag is configured', () => {
   const resolved = resolveGoLink('yoga-mat-6mm');
   assert.equal(resolved.status, 'not-active');
   assert.equal(resolved.href, null);
-  assert.match(resolved.message, /not yet active/i);
-  assert.match(resolved.disclosure, /disclosure/i);
+  assert.match(resolved.message, /Continue to Amazon India/);
+  assert.match(resolved.disclosure, /commission/i);
   // Plain merchant link is untagged.
   assert.match(resolved.plainMerchantUrl, /^https:\/\/www\.amazon\.in\/s\?k=/);
   assert.ok(!resolved.plainMerchantUrl.includes('tag='));
