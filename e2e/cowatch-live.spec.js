@@ -5,6 +5,7 @@ test('cowatch live channels retro tv', async ({ page }) => {
   await expect(page.locator('.cw2-section-page[aria-label="Live TV"]')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.cw2-live-card')).toHaveCount(12);
   await page.locator('.cw2-live-card').first().getByRole('button', { name: 'Watch with friend' }).click();
+  await page.getByTestId('cowatch-experience-normal').click();
   await expect(page.locator('.cw2-fullscreen')).toBeVisible(); // modern fullscreen, not retro
   await expect(page.locator('.cw2-retro')).toHaveCount(0);
   await expect(page.getByText(/CH 1 · TV9 Telugu/).first()).toBeVisible();

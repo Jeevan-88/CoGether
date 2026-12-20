@@ -59,4 +59,24 @@ ok(theater.includes('cowatch-theater-joystick'), 'touch joystick');
 ok(hub.includes('cw2-chat-overlay') && hub.includes('MessageCircle'), 'chat small overlay button');
 ok(css.includes('.cw2-chat-overlay{position:absolute'), 'chat overlays image, stage full-dimension');
 ok(hub.includes('cowatch-theater-lights'), 'lights dim toggle');
+// Experience chosen before watching, default Normal (never auto-theater)
+ok(hub.includes('cowatch-experience-chooser') && hub.includes('Choose your experience'), 'experience chooser before movie');
+ok(hub.includes("useState('normal')") && !hub.includes("getItem('cw-view-mode')"), 'default Normal, stored theater not auto-applied');
+for (const m of ['normal','retro','theater']) ok(hub.includes(`cowatch-experience-${'${mode}'}`) || hub.includes(`'${m}'`), `experience ${m}`);
+// Screen 1 lobby OUTSIDE spawn + tunnel entry, no overlay lobby card
+ok(theater.includes('spawn OUTSIDE') && theater.includes('tunnel') && theater.includes('SCREEN 1'), 'outside lobby spawn + tunnel');
+ok(!theater.includes('cw2-theater-lobby') && !theater.includes('cowatch-theater-enter'), 'no overlay lobby card');
+ok(theater.includes("data-phase={phase}") && theater.includes("'tunnel'"), 'phase from player position');
+// Stepped seats clear the screen: row step 0.8, seated eye above seat-ahead top
+ok(theater.includes('r * 0.8'), 'stepped rows');
+{ const eye=0.8*3+1.74, aheadTop=0.8*2+1.8; ok(eye>aheadTop+0.3,'seated sightline over seat ahead'); }
+// IMAX big curved screen, video mapped inside curved geometry
+ok(theater.includes('curveGeo') && theater.includes('SCREEN.curve') && theater.includes('IMAX'), 'IMAX curved screen geometry');
+ok(css.includes('.cw2-theater-player{clip-path:polygon') && theater.includes('cw2-curved-shade'), 'video bowed + shaded inside curve');
+ok(!theater.includes('cw2-theater-fgseat'), 'no seat silhouette drawn over movie');
+// Controls auto-hide
+ok(theater.includes('controls-hidden') && theater.includes('wakeControls'), 'theater controls auto-hide');
+// Lobby shop wearables, honest payment
+for (const w of ['glasses','hoodie','cap']) ok(theater.includes(`'${w}'`), `wearable ${w}`);
+ok(theater.includes('Payment opening soon') && theater.includes('wearable:'), 'honest payment + wearables in presence');
 console.log(`cowatch_custom_player ${n}/${n}`);

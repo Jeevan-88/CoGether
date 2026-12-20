@@ -84,7 +84,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [live, setLive] = useState(null);
   const [shorts, setShorts] = useState(false);
   const [section, setSection] = useState('movies'); // movies | live (Retro/Theater are viewing modes in the player)
-  const [viewMode, setViewMode] = useState(() => localStorage.getItem('cw-view-mode') || 'normal'); // normal | retro | theater
+  const [viewMode, setViewMode] = useState('normal'); // default Normal: experience is chosen before every movie, never auto-theater
+  const [pending, setPending] = useState(null); // {kind:'room'|'live', movie?, channel?, code, solo} awaiting experience choice
   const [seat, setSeat] = useState(() => localStorage.getItem('cw-seat') || 'middle'); // front | middle | back
   const [pokeSeason, setPokeSeason] = useState(null);
   const [watched, setWatched] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-pokemon-watched') || '[]'); } catch { return []; } });
@@ -98,7 +99,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [lightsDim, setLightsDim] = useState(() => localStorage.getItem('cw-theater-lights') !== 'bright');
   const [soloUi, setSoloUi] = useState(true); // solo top-left overlay, auto-hides when idle
   const soloTimer = useRef(null);
-  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 5000); };
+  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 3500); };
   const holdSolo = () => { clearTimeout(soloTimer.current); setSoloUi(true); };
   useEffect(() => () => clearTimeout(soloTimer.current), []);
   const [soundVol, setSoundVol] = useState(90);
@@ -127,11 +128,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   useEffect(() => {
     if (inviteRoom && inviteMovie && !room) {
       const movie = ALL.find((m) => m.id === inviteMovie);
-      if (movie) setRoom({ movie, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
+      if (movie) setPending({ kind: 'room', movie, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
     }
     if (inviteRoom && inviteChannel && !live) {
       const channel = channelById(inviteChannel);
-      if (channel) { setLive({ channel, code: inviteRoom.replace(/^cowatch-/, ''), solo: false }); if (inviteView === 'retro') setViewMode('retro'); }
+      if (channel) setPending({ kind: 'live', channel, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -153,8 +154,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     setContinueWatching((l) => { const n = [movie.id, ...l.filter((x) => x !== movie.id)].slice(0, 12); localStorage.setItem('cw-continue', JSON.stringify(n)); return n; });
     const code = Math.random().toString(36).slice(2, 8);
     setDetail(null);
-    setRoom({ movie, code, solo }); if (solo) wakeSolo();
-    if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&movie=${movie.id}`);
+    setPending({ kind: 'room', movie, code, solo });
   };
   const inviteLink = room ? `${window.location.origin}/?mode=cowatch&room=${room.code}&movie=${room.movie.id}` : '';
 
@@ -179,16 +179,30 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   const openLive = (channel, solo) => {
     const code = Math.random().toString(36).slice(2, 8);
-    setLive({ channel, code, solo }); if (solo) wakeSolo();
-    if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&channel=${channel.id}&view=live`);
+    setPending({ kind: 'live', channel, code, solo });
   };
-  const chooseViewMode = (mode) => { setViewMode(mode); localStorage.setItem('cw-view-mode', mode); };
+  // Experience is chosen before watching, every time. Default is
+  // Normal - nobody is dropped straight into the theater.
+  const startExperience = (mode) => {
+    if (!pending) return;
+    setViewMode(mode); localStorage.removeItem('cw-view-mode');
+    if (pending.kind === 'room') {
+      setRoom({ movie: pending.movie, code: pending.code, solo: pending.solo });
+      if (!pending.solo) window.history.pushState({}, '', `?mode=cowatch&room=${pending.code}&movie=${pending.movie.id}`);
+    } else {
+      setLive({ channel: pending.channel, code: pending.code, solo: pending.solo });
+      if (!pending.solo) window.history.pushState({}, '', `?mode=cowatch&room=${pending.code}&channel=${pending.channel.id}&view=live`);
+    }
+    setPending(null); wakeSolo();
+  };
+  const chooseViewMode = (mode) => { setViewMode(mode); };
   const chooseSeat = (next) => {
     setSeat(next); localStorage.setItem('cw-seat', next);
     // Theatrical sound per seat: front = loud + wide spatial, back = softer.
     const conf = { front: { volume: 100, spatial: true }, middle: { volume: 85, spatial: true }, back: { volume: 62, spatial: false } }[next];
     setSoundVol(conf.volume); setSpatialOn(conf.spatial);
     window.dispatchEvent(new CustomEvent('cogether:player-sound', { detail: conf }));
+    window.dispatchEvent(new CustomEvent('cogether:theater-seat', { detail: { tier: next } }));
   };
   const viewModePicker = (
     <div className="cw2-viewmodes" role="group" aria-label="Viewing mode">
@@ -389,6 +403,38 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       mediaError={rtc.mediaError} mediaState={rtc.mediaState}
       onRequestCamera={() => rtc.startMedia?.()} socket={rtc.socket} hideOffPlaceholder />
   );
+
+  if (pending) {
+    const title = pending.kind === 'room' ? fullDisplayTitle(pending.movie) : pending.channel.name;
+    const poster = pending.kind === 'room' ? pending.movie.poster : null;
+    const options = [
+      ['normal', 'Normal', 'Full screen, just the movie', poster],
+      ['retro', 'Retro TV', 'Old CRT room, nostalgic', '/cowatch/retro-room.webp'],
+      ['theater', 'Theater 3D', 'Lobby, tunnel, pick your seat', '/cowatch/theater-room.webp'],
+    ];
+    return (
+      <div className="cw2 cw2-experience" data-testid="cowatch-experience-chooser">
+        {poster && <img className="cw2-experience-bg" src={poster} alt="" onError={ytPosterFallback} />}
+        <div className="cw2-experience-shade" />
+        <div className="cw2-experience-box">
+          <span className="cw2-experience-kicker">{pending.solo ? 'Solo' : 'Watch together'}</span>
+          <h1>{title}</h1>
+          <p>Choose your experience</p>
+          <div className="cw2-experience-grid">
+            {options.map(([mode, label, sub, img]) => (
+              <button key={mode} type="button" className="cw2-experience-card"
+                data-testid={`cowatch-experience-${mode}`}
+                onClick={() => startExperience(mode)}>
+                {img ? <img src={img} alt="" onError={ytPosterFallback} /> : <span className="cw2-experience-blank" />}
+                <b>{label}</b><span>{sub}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="cw2-btn ghost" onClick={() => setPending(null)}>Back</button>
+        </div>
+      </div>
+    );
+  }
 
   if (live) {
     const liveInvite = `${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=live`;

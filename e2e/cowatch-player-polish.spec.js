@@ -8,6 +8,7 @@ test('cowatch player polish: circles, dropdowns, title cover, chat arrow', async
   await page.goto('/?mode=cowatch');
   await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
   await page.locator('.cw2-hero-btns button', { hasText: 'Watch with friend' }).click();
+  await page.getByTestId('cowatch-experience-normal').click();
   await expect(page.locator('.cw-player-bar')).toBeVisible();
   await expect(page.locator('.cw2-stage iframe')).toBeVisible();
 

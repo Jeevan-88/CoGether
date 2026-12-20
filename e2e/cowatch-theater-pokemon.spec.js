@@ -16,9 +16,10 @@ test('cowatch viewing modes + Pokemon seasons/episodes', async ({ page }) => {
   await expect(page.locator('[data-testid="pokemon-ep-1"] .cw2-pokemon-epnum')).toHaveText('1');
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-pokemon-episodes.png' });
   await page.locator('[data-testid="pokemon-ep-1"]').click();
-  // Player: viewing modes Normal / Retro / Theater + seats + language
+  // Experience chosen before watching; default is not theater
+  await expect(page.getByTestId('cowatch-experience-chooser')).toContainText('Choose your experience');
+  await page.getByTestId('cowatch-experience-theater').click();
   await expect(page.locator('[data-testid="cowatch-view-normal"]')).toBeVisible();
-  await page.locator('[data-testid="cowatch-view-theater"]').click();
   await expect(page.locator('[data-testid="cowatch-stage-theater"]')).toBeVisible();
   await page.locator('[data-testid="cowatch-seat-front"]').click();
   await expect(page.locator('.cw2-viewstage.theater.seat-front')).toBeVisible();

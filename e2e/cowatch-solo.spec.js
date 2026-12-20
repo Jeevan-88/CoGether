@@ -4,6 +4,8 @@ test('cowatch solo: fullscreen player, compact top-left overlay auto-hides', asy
   await page.goto('/?mode=cowatch');
   await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
   await page.locator('.cw2-hero-btns button', { hasText: 'Solo' }).click();
+  await expect(page.getByTestId('cowatch-experience-chooser')).toContainText('Choose your experience');
+  await page.getByTestId('cowatch-experience-normal').click();
   const player = page.locator('.cw-player');
   await expect(player).toBeVisible();
   const box = await player.boundingBox();

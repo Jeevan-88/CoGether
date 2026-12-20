@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Armchair, Cookie, DoorOpen, Footprints, Popcorn, Sparkles, Ticket, X } from 'lucide-react';
+import { Armchair, Cookie, DoorOpen, Footprints, Glasses, Popcorn, Shirt, Sparkles } from 'lucide-react';
 
 const SNACKS=[['popcorn','Popcorn',149],['samosa','Samosa (2 pc)',79],['kachori','Kachori (2 pc)',69],['coke','Coke',99],['cookie','Cookie',59]];
+const WEARABLES=[['glasses','3D Glasses',99],['hoodie','CoWatch Hoodie',799],['cap','CoWatch Cap',399]];
+const SHOP=[...SNACKS,...WEARABLES];
 const ENHANCE={off:'none',vivid:'saturate(1.35) contrast(1.12) brightness(1.04)',cinema:'contrast(1.18) saturate(1.08) brightness(.97) sepia(.12)',bright:'brightness(1.18) contrast(1.05) saturate(1.12)',sharp:'contrast(1.28) saturate(1.18) brightness(1.02)'};
 const skinHex=(id='')=>id.includes('deep')?0x6b4423:id.includes('tan')||id.includes('medium')?0xb07a4f:id.includes('warm')?0xd9a066:0xf1c9a5;
 const clothHex=(id='')=>id.includes('crimson')||id.includes('red')?0xb91c1c:id.includes('blue')?0x2563eb:id.includes('green')?0x16a34a:id.includes('yellow')?0xeab308:id.includes('pink')?0xec4899:id.includes('purple')?0x7c3aed:0x334155;
@@ -16,12 +18,12 @@ const clothHex=(id='')=>id.includes('crimson')||id.includes('red')?0xb91c1c:id.i
 // perspective-projected onto the 3D screen every frame (homography),
 // so it stays glued to the screen while you walk and sit.
 const ROWS = 7;
-const SEAT_X = [-7.75, -6.2, -4.65, -3.1, -1.55, 0, 1.55, 3.1, 4.65, 6.2, 7.75];
+const SEAT_X = [-8.75, -7, -5.25, -3.5, -1.75, 0, 1.75, 3.5, 5.25, 7, 8.75];
 const rowZ = (r) => -4.6 + r * 2.2;
-const rowY = (r) => r * 0.55;
+const rowY = (r) => r * 0.8; // stepped rows: each row sits high enough to see over the seat ahead
 const tierOfRow = (r) => (r <= 1 ? 'front' : r <= 4 ? 'middle' : 'back');
 const PRESET_ROW = { front: 1, middle: 3, back: 5 };
-const SCREEN = { w: 13.6, h: 7.65, cy: 4.62, z: -13.82 };
+const SCREEN = { w: 17.2, h: 8.6, cy: 5.65, z: -13.82, curve: 1.15 }; // IMAX: wall-to-wall curved
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
@@ -68,8 +70,16 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [seatLabel, setSeatLabel] = useState('');
   const [hoverLabel, setHoverLabel] = useState('');
   const [failed, setFailed] = useState(false);
-  const [phase, setPhase] = useState('lobby'); // lobby (PVR entrance) -> hall
+  const [phase, setPhase] = useState('lobby'); // lobby (outside spawn) -> tunnel -> hall, from player position
   const [counterOpen, setCounterOpen] = useState(false);
+  const [nearCounter, setNearCounter] = useState(false);
+  const [controlsOn, setControlsOn] = useState(true);
+  const controlsTimer = useRef(null);
+  const wakeControls = () => {
+    setControlsOn(true); clearTimeout(controlsTimer.current);
+    controlsTimer.current = setTimeout(() => setControlsOn(false), 3500);
+  };
+  useEffect(() => { wakeControls(); return () => clearTimeout(controlsTimer.current); }, []);
   const [tray, setTray] = useState({});
   const [enhance, setEnhance] = useState(() => localStorage.getItem('cw-enhance') || 'vivid');
   const [peerCount, setPeerCount] = useState(0);
@@ -77,7 +87,6 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const trayRef = useRef({}); trayRef.current = tray;
   const socketRef = useRef(socket); socketRef.current = socket;
   const selfRef = useRef({ selfName, avatarConfig }); selfRef.current = { selfName, avatarConfig };
-  const fgRefs = useRef([]);
   const seatPropRef = useRef(seat);
   const lightsRef = useRef(lightsDim);
   lightsRef.current = lightsDim;
@@ -87,6 +96,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   // Seat preset buttons (Front/Middle/Back in the top bar) sit you in
   // the centre seat of that tier. Picking a seat by hand updates the
   // tier without re-sitting (guarded inside the scene api).
+  useEffect(() => { apiRef.current?.emitPresence?.(); }, [tray]);
   useEffect(() => {
     if (seatPropRef.current !== seat) {
       seatPropRef.current = seat;
@@ -115,8 +125,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x050507);
-    scene.fog = new THREE.Fog(0x050507, 26, 46);
-    const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 80);
+    scene.fog = new THREE.Fog(0x050507, 34, 58);
+    const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 90);
     camera.rotation.order = 'YXZ';
 
     // ---------- textures / materials ----------
@@ -167,37 +177,76 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     };
 
     // ---------- room shell ----------
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 29), mat.carpet);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(25.6, 29), mat.carpet);
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0); floor.receiveShadow = true; scene.add(floor);
     // raked tiers under seat rows
     for (let r = 0; r < ROWS; r++) {
-      const tier = box(19.6, Math.max(0.12, rowY(r)), 2.2, mat.tier, 0, rowY(r) / 2, rowZ(r));
+      const tier = box(22.6, Math.max(0.12, rowY(r)), 2.2, mat.tier, 0, rowY(r) / 2, rowZ(r));
       tier.receiveShadow = true;
-      const carpetTop = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 2.2), mat.carpet);
+      const carpetTop = new THREE.Mesh(new THREE.PlaneGeometry(22.6, 2.2), mat.carpet);
       carpetTop.rotation.x = -Math.PI / 2; carpetTop.position.set(0, rowY(r) + 0.006, rowZ(r));
       carpetTop.receiveShadow = true; scene.add(carpetTop);
       // aisle step lights on tier edge
-      for (const ax of [-3.88, 3.88]) box(0.9, 0.045, 0.06, mat.stepLight, ax, rowY(r) + 0.03, rowZ(r) - 1.08);
+      for (const ax of [-4.38, 4.38]) box(0.9, 0.045, 0.06, mat.stepLight, ax, rowY(r) + 0.03, rowZ(r) - 1.08);
     }
     // walls + ceiling
-    const wallL = box(0.4, 9.4, 29, mat.wall, -11.2, 4.7, 0);
-    const wallR = box(0.4, 9.4, 29, mat.wall, 11.2, 4.7, 0);
-    box(22.8, 9.4, 0.4, mat.darkWall, 0, 4.7, -14.2);
-    box(22.8, 9.4, 0.4, mat.wall, 0, 4.7, 14.2);
-    box(22.8, 0.4, 29, mat.ceiling, 0, 9.35, 0);
+    const wallL = box(0.4, 11, 29, mat.wall, -12.8, 5.5, 0);
+    const wallR = box(0.4, 11, 29, mat.wall, 12.8, 5.5, 0);
+    box(26, 11, 0.4, mat.darkWall, 0, 5.5, -14.2);
+    // Hall back wall with a real tunnel gap on the left (x -10.4..-7.2):
+    // Screen 1 lobby is OUTSIDE the theater, you spawn there and walk
+    // through the tunnel into the hall. No overlay lobby card.
+    const LOBBY_Y = rowY(6);
+    box(2.4, 11, 0.4, mat.wall, -11.6, 5.5, 14.2);
+    box(20, 11, 0.4, mat.wall, 2.8, 5.5, 14.2);
+    box(3.2, 11 - (LOBBY_Y + 3.5), 0.4, mat.wall, -8.8, (11 + LOBBY_Y + 3.5) / 2, 14.2);
+    box(26, 0.4, 29, mat.ceiling, 0, 10.95, 0);
+    // back walkway platform behind the last row, level with the lobby
+    box(25.6, LOBBY_Y, 4.6, mat.tier, 0, LOBBY_Y / 2, 11.95);
+    const walkCarpet = new THREE.Mesh(new THREE.PlaneGeometry(25.6, 4.6), mat.carpet);
+    walkCarpet.rotation.x = -Math.PI / 2; walkCarpet.position.set(0, LOBBY_Y + 0.006, 11.95); scene.add(walkCarpet);
+    // ---- foyer (outside spawn): floor, walls, ceiling ----
+    box(25.6, LOBBY_Y, 8.8, mat.tier, 0, LOBBY_Y / 2, 22.4);
+    const foyerCarpet = new THREE.Mesh(new THREE.PlaneGeometry(25.6, 8.8), mat.carpet);
+    foyerCarpet.rotation.x = -Math.PI / 2; foyerCarpet.position.set(0, LOBBY_Y + 0.006, 22.4); scene.add(foyerCarpet);
+    box(0.4, 11, 8.8, mat.wall, -12.8, 5.5, 22.4);
+    box(0.4, 11, 8.8, mat.wall, 12.8, 5.5, 22.4);
+    box(26, 11, 0.4, mat.wall, 0, 5.5, 26.8);
+    box(26, 0.4, 8.8, mat.ceiling, 0, 10.95, 22.4);
+    // foyer front wall (z=18) with the tunnel mouth gap on the left
+    box(2.4, 11, 0.4, mat.wall, -11.6, 5.5, 18);
+    box(20, 11, 0.4, mat.wall, 2.8, 5.5, 18);
+    box(3.2, 11 - (LOBBY_Y + 3.5), 0.4, mat.wall, -8.8, (11 + LOBBY_Y + 3.5) / 2, 18);
+    // ---- tunnel: enclosed corridor foyer -> hall ----
+    const tunnelWall = new THREE.MeshStandardMaterial({ color: 0x1d1726, roughness: 0.92 });
+    box(0.35, 3.5, 5.6, tunnelWall, -10.38, LOBBY_Y + 1.75, 15.4);
+    box(0.35, 3.5, 5.6, tunnelWall, -7.22, LOBBY_Y + 1.75, 15.4);
+    box(3.5, 0.3, 5.6, mat.ceiling, -8.8, LOBBY_Y + 3.65, 15.4);
+    box(3.2, LOBBY_Y, 5.6, mat.tier, -8.8, LOBBY_Y / 2, 15.4);
+    const tunnelCarpet = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.6), mat.carpet);
+    tunnelCarpet.rotation.x = -Math.PI / 2; tunnelCarpet.position.set(-8.8, LOBBY_Y + 0.006, 15.4); scene.add(tunnelCarpet);
+    // tunnel arch ribs + floor guide lights, like a PVR entry passage
+    for (let i = 0; i < 5; i++) {
+      const z = 13.1 + i * 1.15;
+      box(0.14, 3.5, 0.14, mat.gold, -10.18, LOBBY_Y + 1.75, z);
+      box(0.14, 3.5, 0.14, mat.gold, -7.42, LOBBY_Y + 1.75, z);
+      box(2.9, 0.14, 0.14, mat.gold, -8.8, LOBBY_Y + 3.42, z);
+      box(0.07, 0.05, 0.9, mat.stepLight, -10.05, LOBBY_Y + 0.04, z);
+      box(0.07, 0.05, 0.9, mat.stepLight, -7.55, LOBBY_Y + 0.04, z);
+    }
     wallL.receiveShadow = wallR.receiveShadow = true;
     // gold wall trim + columns
-    for (const sx of [-10.95, 10.95]) {
-      box(0.12, 0.09, 28, mat.gold, sx, 6.9, 0);
+    for (const sx of [-12.55, 12.55]) {
+      box(0.12, 0.09, 28, mat.gold, sx, 8.2, 0);
       box(0.12, 0.09, 28, mat.gold, sx, 1.1, 0);
-      for (let i = 0; i < 5; i++) box(0.34, 9.2, 0.6, mat.darkWall, sx * 0.995, 4.6, -10 + i * 5.2);
+      for (let i = 0; i < 5; i++) box(0.34, 10.8, 0.6, mat.darkWall, sx * 0.995, 5.4, -10 + i * 5.2);
     }
     // star ceiling
     const starCount = lowEnd ? 450 : 1100;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      starPos[i * 3] = (Math.random() - 0.5) * 20.5;
-      starPos[i * 3 + 1] = 9.12;
+      starPos[i * 3] = (Math.random() - 0.5) * 23.5;
+      starPos[i * 3 + 1] = 10.72;
       starPos[i * 3 + 2] = (Math.random() - 0.5) * 26.5;
     }
     const starGeo = new THREE.BufferGeometry();
@@ -212,20 +261,45 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       coveStrips.push(box(0.1, 0.05, d, mat.cove, -w / 2, y, zc));
       coveStrips.push(box(0.1, 0.05, d, mat.cove, w / 2, y, zc));
     };
-    coveRect(18.6, 23, 8.92, 0.6);
-    coveRect(15.4, 18.4, 9.08, 0.6);
+    coveRect(21.6, 23, 10.5, 0.6);
+    coveRect(18.2, 18.4, 10.66, 0.6);
+    coveRect(21.6, 6.4, 10.5, 22.4); // foyer cove
+    // IMAX blue accent strips down both side walls
+    const imaxStrip = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (const sx of [-12.52, 12.52]) {
+      coveStrips.push(box(0.08, 0.07, 26, imaxStrip, sx, 7.4, 0));
+      coveStrips.push(box(0.08, 0.07, 26, imaxStrip, sx, 2.2, 0));
+    }
     // wall sconces
     const sconces = [];
-    for (const sx of [-10.9, 10.9]) for (let i = 0; i < 4; i++) {
+    for (const sx of [-12.5, 12.5]) for (let i = 0; i < 4; i++) {
       const z = -8.5 + i * 5.6;
-      box(0.08, 0.7, 0.16, mat.gold, sx, 4.6, z);
-      sconces.push(box(0.12, 0.34, 0.18, mat.sconce, sx * 0.992, 4.6, z));
+      box(0.08, 0.7, 0.16, mat.gold, sx, 5.6, z);
+      sconces.push(box(0.12, 0.34, 0.18, mat.sconce, sx * 0.992, 5.6, z));
     }
     // ---------- screen + stage + curtains ----------
-    box(16.4, 0.55, 3.4, mat.black, 0, 0.27, -12.2).receiveShadow = true; // stage
-    box(SCREEN.w + 0.55, SCREEN.h + 0.55, 0.18, mat.screenFrame, 0, SCREEN.cy, SCREEN.z - 0.12);
-    const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), mat.screenGlow);
+    box(19.6, 0.55, 3.4, mat.black, 0, 0.27, -12.2).receiveShadow = true; // stage
+    // true IMAX: huge curved screen wrapping toward the audience
+    const curveGeo = (w, h) => {
+      const geo = new THREE.PlaneGeometry(w, h, 64, 1);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        pos.setZ(i, SCREEN.curve * (x / (SCREEN.w / 2)) ** 2);
+      }
+      geo.computeVertexNormals(); return geo;
+    };
+    const screenFrameMesh = new THREE.Mesh(curveGeo(SCREEN.w + 0.6, SCREEN.h + 0.6), mat.screenFrame);
+    screenFrameMesh.position.set(0, SCREEN.cy, SCREEN.z - 0.14); scene.add(screenFrameMesh);
+    const screenMesh = new THREE.Mesh(curveGeo(SCREEN.w, SCREEN.h), mat.screenGlow);
     screenMesh.position.set(0, SCREEN.cy, SCREEN.z - 0.02); scene.add(screenMesh);
+    const imaxTex = canvasTexture((g, w, h) => {
+      g.fillStyle = '#05070d'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#7dd3fc'; g.textAlign = 'center'; g.font = '900 74px Arial';
+      g.fillText('IMAX', w / 2, h / 2 + 26);
+    }, 512, 128);
+    const imaxSign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: imaxTex }));
+    imaxSign.position.set(0, SCREEN.cy + SCREEN.h / 2 + 0.62, SCREEN.z + 0.1); scene.add(imaxSign);
     const curtain = (x, w, h, y) => {
       const geo = new THREE.PlaneGeometry(w, h, 72, 1);
       const pos = geo.attributes.position;
@@ -234,26 +308,23 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const m = new THREE.Mesh(geo, mat.curtain);
       m.position.set(x, y, -13.55); scene.add(m); return m;
     };
-    curtain(-8.9, 4.4, 9.2, 4.6); curtain(8.9, 4.4, 9.2, 4.6);
-    curtain(0, 22, 1.5, 8.75); // valance
+    curtain(-11.2, 3.2, 10.8, 5.4); curtain(11.2, 3.2, 10.8, 5.4);
+    curtain(0, 25.6, 1.4, 10.25); // valance
     // speaker towers
-    for (const sx of [-7.6, 7.6]) {
+    for (const sx of [-10.1, 10.1]) {
       box(0.85, 4.6, 0.7, mat.black, sx, 2.3, -13.2);
       for (let i = 0; i < 3; i++) {
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.3 - i * 0.05, 0.3 - i * 0.05, 0.08, 24), mat.seatDark);
         cone.rotation.x = Math.PI / 2; cone.position.set(sx, 3.7 - i * 1.05, -12.82); scene.add(cone);
       }
     }
-    // ---------- entrance LEFT (PVR feel): door, ticket checker, Screen 1, snack counter ----------
-    box(2.0, 3.6, 0.24, mat.gold, -8.8, 1.8 + rowY(6), 13.95);
-    const doorGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 3.35), mat.doorGlow);
-    doorGlowPlane.position.set(-8.8, 1.72 + rowY(6), 13.9); doorGlowPlane.rotation.y = Math.PI; scene.add(doorGlowPlane);
-    const door = box(1.62, 3.3, 0.09, new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.7 }), 0, 0, 0);
-    door.geometry.translate(0.81, 0, 0);
-    door.position.set(-9.58, 1.68 + rowY(6), 13.86); door.rotation.y = 0.85;
+    // ---------- Screen 1 lobby OUTSIDE the theater (spawn point) ----------
+    // You spawn in this foyer: snack + wearable shop counter on the
+    // right, ticket checker + tunnel mouth on the left under the
+    // SCREEN 1 sign. Walk through the tunnel to enter the hall.
     const exitSign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.43),
       new THREE.MeshBasicMaterial({ map: exitTex }));
-    exitSign.position.set(-8.8, 3.95 + rowY(6), 13.92); exitSign.rotation.y = Math.PI; scene.add(exitSign);
+    exitSign.position.set(-8.8, LOBBY_Y + 3.85, 12.62); exitSign.rotation.y = Math.PI; scene.add(exitSign);
     const screen1Tex = canvasTexture((g, w, h) => {
       g.fillStyle = '#0b0b10'; g.fillRect(0, 0, w, h);
       g.strokeStyle = '#c9a15c'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
@@ -261,53 +332,124 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       g.fillText('CoWatch', w / 2, 62); g.fillStyle = '#e50914'; g.font = '900 64px Arial';
       g.fillText('SCREEN 1', w / 2, 132);
     }, 512, 160);
-    const screen1 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.06), new THREE.MeshBasicMaterial({ map: screen1Tex }));
-    screen1.position.set(-5.6, 4.6 + rowY(6), 13.9); screen1.rotation.y = Math.PI; scene.add(screen1);
-    // snack counter along back-left wall: counter, warm display, menu board
+    const screen1 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.12), new THREE.MeshBasicMaterial({ map: screen1Tex }));
+    screen1.position.set(-8.8, LOBBY_Y + 4.05, 18.26); scene.add(screen1);
+    // gold frame around the tunnel mouth (foyer side)
+    box(0.16, 3.6, 0.16, mat.gold, -10.42, LOBBY_Y + 1.8, 17.8);
+    box(0.16, 3.6, 0.16, mat.gold, -7.18, LOBBY_Y + 1.8, 17.8);
+    box(3.4, 0.16, 0.16, mat.gold, -8.8, LOBBY_Y + 3.58, 17.8);
+    // warm light spilling from the tunnel mouth
+    const tunnelGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.4),
+      new THREE.MeshBasicMaterial({ color: 0xffdfae, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
+    tunnelGlow.position.set(-8.8, LOBBY_Y + 1.7, 17.86); scene.add(tunnelGlow);
+    // shop counter in the foyer: snacks + wearables, warm display, menu
     const counterMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.55 });
-    box(4.6, 1.08, 0.85, counterMat, -5.4, rowY(6) + 0.54, 12.9);
-    box(4.7, 0.07, 0.95, mat.gold, -5.4, rowY(6) + 1.12, 12.9);
-    const display = box(4.2, 0.62, 0.55, new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xcc8833, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 }), -5.4, rowY(6) + 1.48, 13.05);
+    const counterMesh = box(5.4, 1.08, 0.9, counterMat, 3.2, LOBBY_Y + 0.54, 19.1);
+    box(5.5, 0.07, 1.0, mat.gold, 3.2, LOBBY_Y + 1.12, 19.1);
+    const display = box(5.0, 0.62, 0.55, new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xcc8833, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 }), 3.2, LOBBY_Y + 1.48, 18.85);
     void display;
+    // wearable display stand: 3D glasses, hoodie, cap on the counter
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.4, metalness: 0.4 });
+    const glasses3d = new THREE.Group();
+    for (const gx of [-0.14, 0.14]) {
+      const lens = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.16, 0.03, 2, 0.05),
+        new THREE.MeshStandardMaterial({ color: gx < 0 ? 0x7c3aed : 0x0ea5e9, roughness: 0.15, transparent: true, opacity: 0.75 }));
+      lens.position.x = gx; glasses3d.add(lens);
+    }
+    box(0.1, 0.03, 0.03, standMat, 0, 0.03, 0, glasses3d);
+    glasses3d.position.set(1.2, LOBBY_Y + 1.28, 19.35); scene.add(glasses3d);
+    const hoodieStand = new THREE.Group();
+    const hoodieBody = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.8, 0.3, 3, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.95 }));
+    hoodieBody.position.y = 0.42; hoodieStand.add(hoodieBody);
+    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.09, 10, 20),
+      hoodieBody.material);
+    hood.position.set(0, 0.88, -0.05); hood.rotation.x = 0.5; hoodieStand.add(hood);
+    hoodieStand.position.set(3.2, LOBBY_Y + 1.16, 19.3); scene.add(hoodieStand);
+    const capStand = new THREE.Group();
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }));
+    capStand.add(capDome);
+    const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20, 1, false, -0.7, 1.4),
+      capDome.material);
+    capBrim.position.set(0, -0.01, 0.16); capStand.add(capBrim);
+    capStand.position.set(5.1, LOBBY_Y + 1.32, 19.35); scene.add(capStand);
     const menuTex = canvasTexture((g, w, h) => {
       g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.textAlign = 'left';
-      g.fillStyle = '#ffd9a0'; g.font = '900 40px Arial'; g.fillText('SNACKS', 28, 52);
-      g.fillStyle = '#fff'; g.font = '600 30px Arial';
-      ['Popcorn  ₹149', 'Samosa  ₹79', 'Kachori  ₹69', 'Coke  ₹99', 'Cookie  ₹59'].forEach((t, i) => g.fillText(t, 28, 104 + i * 40));
-    }, 384, 320);
-    const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.42), new THREE.MeshBasicMaterial({ map: menuTex }));
-    menu.position.set(-5.4, 3.1 + rowY(6), 13.9); menu.rotation.y = Math.PI; scene.add(menu);
-    // ticket checker figure by the door
-    const person = (x, y, z, skin, cloth, scale = 1) => {
+      g.fillStyle = '#ffd9a0'; g.font = '900 38px Arial'; g.fillText('SNACKS + WEAR', 24, 48);
+      g.fillStyle = '#fff'; g.font = '600 27px Arial';
+      ['Popcorn ₹149 · Samosa ₹79', 'Kachori ₹69 · Coke ₹99', 'Cookie ₹59 · 3D Glasses ₹99', 'Hoodie ₹799 · Cap ₹399'].forEach((t, i) => g.fillText(t, 24, 96 + i * 38));
+    }, 512, 280);
+    const menu = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.48), new THREE.MeshBasicMaterial({ map: menuTex }));
+    menu.position.set(3.2, LOBBY_Y + 3.15, 18.26); scene.add(menu);
+    // now-showing posters on the foyer back wall
+    for (let i = 0; i < 3; i++) {
+      const posterTex = canvasTexture((g, w, h) => {
+        const grad = g.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, ['#7f1d1d', '#1e3a5f', '#3b0764'][i]); grad.addColorStop(1, '#0b0b10');
+        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#c9a15c'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16);
+        g.fillStyle = '#ffd9a0'; g.textAlign = 'center'; g.font = '900 34px Arial';
+        g.fillText(i === 1 ? 'NOW SHOWING' : 'CoWatch', w / 2, 64);
+        g.fillStyle = '#fff'; g.font = '700 25px Arial';
+        const words = String(title || 'Now Showing').split(' ');
+        words.slice(0, 4).forEach((word, wi) => g.fillText(word, w / 2, 130 + wi * 34));
+      }, 256, 384);
+      const poster = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.55), new THREE.MeshBasicMaterial({ map: posterTex }));
+      poster.position.set(-5.5 + i * 5.5, LOBBY_Y + 2.6, 26.55); poster.rotation.y = Math.PI; scene.add(poster);
+      box(1.84, 2.69, 0.06, mat.gold, -5.5 + i * 5.5, LOBBY_Y + 2.6, 26.6);
+    }
+    // person figure (ticket checker + seated friends), wearables included
+    const person = (x, y, z, skin, cloth, scale = 1, wearable = []) => {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.78, 0.3, 3, 0.12), new THREE.MeshStandardMaterial({ color: cloth, roughness: 0.85 }));
+      const worn = Array.isArray(wearable) ? wearable : [wearable].filter(Boolean);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: worn.includes('hoodie') ? 0xb91c1c : cloth, roughness: 0.85 });
+      const body = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.78, 0.3, 3, 0.12), bodyMat);
       body.position.y = 0.95; g.add(body);
+      if (worn.includes('hoodie')) {
+        const hoodRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.09, 10, 20), bodyMat);
+        hoodRing.position.set(0, 1.42, -0.08); hoodRing.rotation.x = 0.6; g.add(hoodRing);
+      }
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), new THREE.MeshStandardMaterial({ color: skin, roughness: 0.65 }));
       head.position.y = 1.58; g.add(head);
       const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.9 }));
       hair.position.y = 1.62; g.add(hair);
+      if (worn.includes('cap')) {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }));
+        cap.position.y = 1.64; g.add(cap);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 20, 1, false, -0.7, 1.4), cap.material);
+        brim.position.set(0, 1.63, 0.15); g.add(brim);
+      }
+      if (worn.includes('glasses')) {
+        for (const gx of [-0.1, 0.1]) {
+          const lens = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.12, 0.03, 2, 0.04),
+            new THREE.MeshStandardMaterial({ color: gx < 0 ? 0x7c3aed : 0x0ea5e9, roughness: 0.15, transparent: true, opacity: 0.8 }));
+          lens.position.set(gx, 1.6, 0.2); g.add(lens);
+        }
+      }
       for (const sx of [-0.34, 0.34]) {
-        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.62, 0.14, 2, 0.06), body.material);
+        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.62, 0.14, 2, 0.06), bodyMat);
         arm.position.set(sx, 0.98, 0); arm.rotation.z = sx < 0 ? 0.18 : -0.18; g.add(arm);
       }
       g.position.set(x, y, z); g.scale.setScalar(scale); scene.add(g); return g;
     };
-    const checker = person(-7.15, rowY(6), 12.55, 0xb07a4f, 0x7f1d1d);
-    checker.rotation.y = Math.PI + 0.5;
-    const stub = box(0.3, 0.18, 0.02, new THREE.MeshBasicMaterial({ color: 0xffffff }), -6.78, rowY(6) + 1.05, 12.3);
-    stub.rotation.y = 0.5;
+    const checker = person(-6.55, LOBBY_Y, 17.15, 0xb07a4f, 0x7f1d1d);
+    checker.rotation.y = 0.45;
+    const stub = box(0.3, 0.18, 0.02, new THREE.MeshBasicMaterial({ color: 0xffffff }), -6.2, LOBBY_Y + 1.05, 17.42);
+    stub.rotation.y = 0.45;
     // projector booth window + beam to screen (dust in the light)
-    box(1.5, 0.8, 0.15, mat.black, 0, 7.9, 13.95);
+    box(1.5, 0.8, 0.15, mat.black, 0, 9.3, 13.95);
     const beamGeo = new THREE.ConeGeometry(3.4, 27.5, 32, 1, true);
     const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2d8, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.position.set(0, 6.15, 0.1); beam.rotation.x = -Math.PI / 2 + 0.125; scene.add(beam);
+    beam.position.set(0, 7.45, 0.1); beam.rotation.x = -Math.PI / 2 + 0.135; scene.add(beam);
     const dustCount = lowEnd ? 120 : 320;
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
       const t = Math.random(); const rad = 0.25 + t * 2.6;
       dustPos[i * 3] = (Math.random() - 0.5) * rad;
-      dustPos[i * 3 + 1] = 7.75 - t * 3.1 + (Math.random() - 0.5) * rad * 0.55;
+      dustPos[i * 3 + 1] = 9.15 - t * 3.5 + (Math.random() - 0.5) * rad * 0.55;
       dustPos[i * 3 + 2] = 13.6 - t * 27.2;
     }
     const dustGeo = new THREE.BufferGeometry();
@@ -323,7 +465,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
     cup.position.set(0.3, 0.1, 0.05); trayGroup.add(cup);
     trayGroup.visible = false; scene.add(trayGroup);
-    const exitSign2 = exitSign.clone(); exitSign2.position.set(-10.92, 3.6, -11.5); exitSign2.rotation.y = Math.PI / 2; scene.add(exitSign2);
+    const exitSign2 = exitSign.clone(); exitSign2.position.set(-12.52, 3.6, -11.5); exitSign2.rotation.y = Math.PI / 2; scene.add(exitSign2);
 
     // ---------- seats (instanced recliners, click any to sit) ----------
     const seats = [];
@@ -332,8 +474,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     });
     const parts = [
       { geo: new RoundedBoxGeometry(1.06, 0.3, 1.02, 3, 0.11), m: mat.seatRed, p: [0, 0.6, 0.02], rx: -0.07, shadow: true },
-      { geo: new RoundedBoxGeometry(1.06, 1.3, 0.3, 3, 0.13), m: mat.seatRed, p: [0, 1.22, 0.5], rx: 0.17, shadow: true },
-      { geo: new RoundedBoxGeometry(0.8, 0.44, 0.26, 3, 0.11), m: mat.seatRed, p: [0, 1.8, 0.62], rx: 0.17 },
+      { geo: new RoundedBoxGeometry(1.06, 1.14, 0.3, 3, 0.13), m: mat.seatRed, p: [0, 1.12, 0.5], rx: 0.17, shadow: true },
+      { geo: new RoundedBoxGeometry(0.8, 0.36, 0.26, 3, 0.11), m: mat.seatRed, p: [0, 1.62, 0.6], rx: 0.17 },
       { geo: new RoundedBoxGeometry(0.24, 0.24, 1.08, 3, 0.09), m: mat.seatRed, p: [-0.66, 0.86, 0] },
       { geo: new RoundedBoxGeometry(0.24, 0.24, 1.08, 3, 0.09), m: mat.seatRed, p: [0.66, 0.86, 0] },
       { geo: new THREE.BoxGeometry(0.2, 0.62, 0.85), m: mat.seatDark, p: [-0.66, 0.42, 0.05] },
@@ -342,7 +484,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       { geo: new THREE.BoxGeometry(0.9, 0.42, 0.9), m: mat.seatDark, p: [0, 0.21, 0.08] },
       { geo: new THREE.CylinderGeometry(0.115, 0.115, 0.05, 20), m: mat.black, p: [-0.66, 0.99, -0.34] },
       { geo: new THREE.CylinderGeometry(0.115, 0.115, 0.05, 20), m: mat.black, p: [0.66, 0.99, -0.34] },
-      { geo: new RoundedBoxGeometry(0.82, 0.92, 0.09, 3, 0.05), m: mat.seatDark, p: [0, 1.16, 0.68], rx: 0.17 },
+      { geo: new RoundedBoxGeometry(0.82, 0.82, 0.09, 3, 0.05), m: mat.seatDark, p: [0, 1.06, 0.68], rx: 0.17 },
       { geo: new RoundedBoxGeometry(0.9, 0.16, 0.1, 2, 0.04), m: mat.seatDark, p: [0, 0.78, 0.62], rx: 0.17 },
     ];
     const dummy = new THREE.Object3D();
@@ -373,20 +515,24 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
 
     // ---------- lights ----------
     const hemi = new THREE.HemisphereLight(0x8a7a66, 0x14101c, 0.55); scene.add(hemi);
-    const coveLight = new THREE.PointLight(0xffd2a0, 260, 34, 1.9); coveLight.position.set(0, 8.4, 2); scene.add(coveLight);
-    const coveLight2 = new THREE.PointLight(0xffd2a0, 130, 30, 1.9); coveLight2.position.set(0, 8.4, -9); scene.add(coveLight2);
-    const screenLight = new THREE.SpotLight(0xdfe8ff, 420, 40, 0.85, 0.9, 1.6);
-    screenLight.position.set(0, 4.8, -13.2);
+    const coveLight = new THREE.PointLight(0xffd2a0, 380, 42, 1.9); coveLight.position.set(0, 10, 2); scene.add(coveLight);
+    const coveLight2 = new THREE.PointLight(0xffd2a0, 200, 38, 1.9); coveLight2.position.set(0, 10, -9); scene.add(coveLight2);
+    const screenLight = new THREE.SpotLight(0xdfe8ff, 620, 48, 0.95, 0.9, 1.6);
+    screenLight.position.set(0, 5.6, -13.2);
     screenLight.target.position.set(0, 1.6, 6);
     screenLight.castShadow = true;
     screenLight.shadow.mapSize.set(lowEnd ? 512 : 1024, lowEnd ? 512 : 1024);
     screenLight.shadow.bias = -0.0004;
     scene.add(screenLight, screenLight.target);
+    const foyerLight = new THREE.PointLight(0xffd9a8, 420, 34, 1.85);
+    foyerLight.position.set(0, 9.6, 22.6); scene.add(foyerLight);
+    const counterLight = new THREE.PointLight(0xffc98a, 130, 15, 1.8);
+    counterLight.position.set(3.2, LOBBY_Y + 3.4, 20.6); scene.add(counterLight);
     const doorLight = new THREE.PointLight(0xffc98a, 60, 12, 1.8);
-    doorLight.position.set(-8.8, 3.4 + rowY(6), 12.8); scene.add(doorLight);
+    doorLight.position.set(-8.8, LOBBY_Y + 3.2, 16.6); scene.add(doorLight);
 
     // ---------- player state: walk physics / sit tween ----------
-    const START = { pos: new THREE.Vector3(-9.3, rowY(6) + 1.68, 11.9), yaw: -0.42, pitch: -0.02 };
+    const START = { pos: new THREE.Vector3(-0.6, LOBBY_Y + 1.68, 24.6), yaw: 0.16, pitch: 0.03 }; // spawn OUTSIDE, in the Screen 1 lobby
     const player = {
       pos: START.pos.clone(), vel: new THREE.Vector3(),
       yaw: START.yaw, pitch: START.pitch, bob: 0, roll: 0,
@@ -396,17 +542,34 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const joy = { x: 0, y: 0, active: false };
     const floorYAt = (z) => {
       if (z < rowZ(0) - 1.1) return 0;
+      if (z > 9.7) return LOBBY_Y; // back walkway, tunnel and foyer
       const r = clamp(Math.round((z - rowZ(0)) / 2.2), 0, ROWS - 1);
       return rowY(r);
     };
+    // solid walls as AABBs [x0,x1,z0,z1]; tunnel gap stays walkable
+    const WALLS = [
+      [-11.2, -10.4, 13.9, 14.5], [-7.2, 11.2, 13.9, 14.5], // hall back wall
+      [-10.75, -10.2, 12.55, 18.2], [-7.4, -6.85, 12.55, 18.2], // tunnel sides
+      [-11.2, -10.4, 17.8, 18.2], [-7.2, 11.2, 17.8, 18.2], // foyer front wall
+      [0.2, 6.2, 18.45, 19.65], // shop counter
+      [-7.0, -6.1, 16.7, 17.6], // ticket checker
+    ];
     const collide = (p) => {
-      p.x = clamp(p.x, -10.3, 10.3);
-      p.z = clamp(p.z, -10.6, 13.3);
+      p.x = clamp(p.x, -12.15, 12.15);
+      p.z = clamp(p.z, -10.6, 26.05);
+      for (const [x0, x1, z0, z1] of WALLS) {
+        if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) continue;
+        const pushL = p.x - x0; const pushR = x1 - p.x;
+        const pushB = p.z - z0; const pushF = z1 - p.z;
+        const m = Math.min(pushL, pushR, pushB, pushF);
+        if (m === pushL) p.x = x0; else if (m === pushR) p.x = x1;
+        else if (m === pushB) p.z = z0; else p.z = z1;
+      }
       // seat blocks (left / centre / right per row) push you into aisles
       for (let r = 0; r < ROWS; r++) {
         const z0 = rowZ(r) - 0.95; const z1 = rowZ(r) + 1.0;
         if (p.z < z0 || p.z > z1) continue;
-        for (const [x0, x1] of [[-8.6, -3.95], [-3.8, 3.8], [3.95, 8.6]]) {
+        for (const [x0, x1] of [[-9.65, -4.5], [-4.25, 4.25], [4.5, 9.65]]) {
           if (p.x > x0 && p.x < x1) {
             const pushL = p.x - x0; const pushR = x1 - p.x;
             const pushB = p.z - z0; const pushF = z1 - p.z;
@@ -429,7 +592,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const sitInSeat = (index, announce = true) => {
       const s = seats[index];
       player.seatIndex = index;
-      const eye = new THREE.Vector3(s.x, s.y + 1.6, s.z + 0.48);
+      const eye = new THREE.Vector3(s.x, s.y + 1.74, s.z + 0.48);
       const lookYaw = Math.atan2(-(0 - eye.x), -(SCREEN.z - eye.z)) + Math.PI;
       const yawToScreen = Math.atan2(eye.x - 0, eye.z - SCREEN.z);
       const pitchToScreen = Math.atan2(SCREEN.cy - eye.y,
@@ -443,7 +606,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const standUp = () => {
       const s = seats[player.seatIndex];
       if (!s) return;
-      const aisleX = s.x < -3.8 ? -3.88 : s.x > 3.8 ? 3.88 : (s.x <= 0 ? -3.88 : 3.88);
+      const aisleX = s.x < -4.25 ? -4.38 : s.x > 4.25 ? 4.38 : (s.x <= 0 ? -4.38 : 4.38);
       setModeBoth('sitting');
       tweenTo(new THREE.Vector3(aisleX, s.y + 1.68, s.z + 0.4), 0, -0.03, 1.1,
         () => { player.seatIndex = -1; setModeBoth('walk'); setSeatLabel(''); emitPresence(); });
@@ -452,8 +615,13 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       sitPreset: (tier) => {
         const row = PRESET_ROW[tier] ?? 3;
         const idx = seats.findIndex((s) => s.row === row && s.num === 6);
-        if (idx >= 0 && idx !== player.seatIndex) sitInSeat(idx, false);
+        if (idx < 0 || idx === player.seatIndex) return;
+        if (player.pos.z > 12.55) { // still in lobby/tunnel: come through first
+          setModeBoth('sitting');
+          tweenTo(new THREE.Vector3(-8.8, LOBBY_Y + 1.68, 11.6), 0, -0.03, 1.6, () => sitInSeat(idx, false));
+        } else sitInSeat(idx, false);
       },
+      emitPresence: () => emitPresence(),
       standUp,
       toDoor: () => {
         player.seatIndex = -1; setSeatLabel('');
@@ -478,7 +646,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const s = seats[player.seatIndex];
       socketRef.current?.emit?.('theater-presence', {
         seatIndex: player.seatIndex, row: s?.row ?? -1, num: s?.num ?? 0,
-        name: selfRef.current.selfName, avatarConfig: selfRef.current.avatarConfig || null,
+        name: selfRef.current.selfName,
+        avatarConfig: { ...(selfRef.current.avatarConfig || {}),
+          wearable: WEARABLES.map(([id]) => id).filter((id) => (trayRef.current[id] || 0) > 0) },
         state: player.mode,
       });
     };
@@ -489,7 +659,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (data.seatIndex < 0 || !seats[data.seatIndex]) { setPeerCount(peerFigures.size); return; }
       const s = seats[data.seatIndex];
       const cfg = data.avatarConfig || {};
-      const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92);
+      const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92, cfg.wearable || []);
       g.rotation.y = Math.PI; // face the screen, like a real audience member
       const label = nameSprite(data.name || 'Friend'); label.position.set(0, 2.05, 0); g.add(label);
       peerFigures.set(id, { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend' });
@@ -505,6 +675,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     sock?.on?.('theater-presence-leave', onPresenceLeave);
     sock?.emit?.('theater-presence-request');
     const presenceTimer = setInterval(emitPresence, 8000);
+    const onSeatEvent = (e) => apiRef.current?.sitPreset(e.detail?.tier);
+    window.addEventListener('cogether:theater-seat', onSeatEvent);
 
     // ---------- input: drag look, click seat, keys, joystick ----------
     const raycaster = new THREE.Raycaster();
@@ -558,6 +730,13 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (!drag || e.pointerId !== drag.id) return;
       const wasClick = drag.moved < 10 && performance.now() - drag.t < 1000;
       drag = null;
+      if (wasClick && player.mode !== 'sitting' && phaseRef.current === 'lobby') {
+        const rect = el.getBoundingClientRect();
+        pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(pointerNdc, camera);
+        if (raycaster.intersectObject(counterMesh, false).length) setCounterOpen(true);
+      }
       if (wasClick && player.mode !== 'sitting' && phaseRef.current === 'hall') {
         const idx = pickSeat(e);
         if (idx >= 0 && idx !== player.seatIndex && !occupied.has(idx)) sitInSeat(idx);
@@ -572,8 +751,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const onKey = (down) => (e) => {
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
       const k = e.key.toLowerCase();
-      if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) return;
+      if (!['w', 'a', 's', 'd', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) return;
       if (down) {
+        if (k === 'e' && player.pos.z > 18 && Math.abs(player.pos.x - 3.2) < 3.4 && player.pos.z < 21.5) setCounterOpen((v) => !v);
         keys.add(k);
         if (player.mode === 'seated' && (k === 'w' || k === 'arrowup')) standUp();
       } else keys.delete(k);
@@ -611,10 +791,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
 
     // ---------- main loop: physics + projection ----------
     const screenCorners = [
-      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z),
-      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z),
-      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z),
-      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z),
+      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z + SCREEN.curve),
+      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z + SCREEN.curve),
+      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z + SCREEN.curve),
+      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z + SCREEN.curve),
     ];
     const clock = new THREE.Clock();
     let raf; let lightMix = lightsRef.current ? 1 : 0; // 1 = dim
@@ -670,6 +850,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const bobY = player.mode === 'walk' ? Math.sin(player.bob * 2) * 0.028 * clamp(player.vel.length() / 4, 0, 1) : 0;
       const breathe = player.mode === 'seated' ? Math.sin(now * 1.15) * 0.008 : 0;
       camera.position.set(player.pos.x, player.pos.y + bobY + breathe, player.pos.z);
+      const zone = player.pos.z > 18.2 ? 'lobby' : player.pos.z > 12.55 ? 'tunnel' : 'hall';
+      if (zone !== phaseRef.current) setPhase(zone);
+      const near = zone === 'lobby' && Math.abs(player.pos.x - 3.2) < 3.6 && player.pos.z < 21.6;
+      setNearCounter((prev) => (prev === near ? prev : near));
       camera.rotation.set(player.pitch, player.yaw, player.roll);
       const targetFov = player.mode === 'seated' ? 53 : 66;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -681,10 +865,12 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       lightMix += ((lightsRef.current ? 1 : 0) - lightMix) * Math.min(1, dt * 2.6);
       const dim = lightMix;
       hemi.intensity = lerp(0.68, 0.3, dim);
-      coveLight.intensity = lerp(300, 95, dim);
-      coveLight2.intensity = lerp(160, 55, dim);
-      screenLight.intensity = lerp(300, 430, dim);
+      coveLight.intensity = lerp(430, 130, dim);
+      coveLight2.intensity = lerp(240, 75, dim);
+      screenLight.intensity = lerp(430, 640, dim);
       doorLight.intensity = lerp(70, 34, dim);
+      foyerLight.intensity = lerp(460, 330, dim); // lobby stays lit
+      counterLight.intensity = lerp(150, 115, dim);
       mat.cove.color.setHex(0xffd9a0).multiplyScalar(lerp(1, 0.45, dim));
       mat.sconce.color.setHex(0xffc98a).multiplyScalar(lerp(1, 0.4, dim));
       starMat.opacity = lerp(0.45, 0.95, dim) * (0.86 + Math.sin(now * 2.2) * 0.14);
@@ -698,24 +884,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       trayGroup.visible = Boolean(mySeat && hasSnacks && player.mode === 'seated');
       if (trayGroup.visible) trayGroup.position.set(mySeat.x + 0.66, mySeat.y + 1.0, mySeat.z - 0.3);
       renderer.render(scene, camera);
-      // Foreground occlusion: seat backs in the row ahead must cover the
-      // movie (DOM player is above canvas) — project them as silhouettes.
-      fgRefs.current.forEach((fg, i) => {
-        if (!fg) return;
-        const ahead = mySeat && player.mode === 'seated' && mySeat.row > 0
-          ? seats.filter((x) => x.row === mySeat.row - 1 && Math.abs(x.x - mySeat.x) <= 3.2)[i] : null;
-        if (!ahead) { fg.style.opacity = '0'; return; }
-        const top = new THREE.Vector3(ahead.x, ahead.y + 2.02, ahead.z + 0.55).project(camera);
-        const bot = new THREE.Vector3(ahead.x, ahead.y + 0.4, ahead.z + 0.55).project(camera);
-        const w = mount.clientWidth; const h = mount.clientHeight;
-        if (top.z > 1 || bot.z > 1) { fg.style.opacity = '0'; return; }
-        const cx = (top.x * 0.5 + 0.5) * w; const ty = (-top.y * 0.5 + 0.5) * h;
-        const by = (-bot.y * 0.5 + 0.5) * h;
-        const width = Math.max(54, (by - ty) * 0.64);
-        fg.style.opacity = '1';
-        fg.style.transform = `translate(${cx - width / 2}px, ${ty}px)`;
-        fg.style.width = `${width}px`; fg.style.height = `${Math.max(40, by - ty)}px`;
-      });
+      // Stepped rows: the seat ahead sits below your sightline, so
+      // nothing is drawn over the movie.
 
       // project the movie player onto the screen quad
       const wrap = playerWrapRef.current;
@@ -729,7 +899,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
           const p = c.clone().project(camera);
           return [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h];
         });
-        const m = visible && phaseRef.current === 'hall' ? homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], pts) : null;
+        const m = visible && player.pos.z < 14.6 ? homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], pts) : null;
         if (m) {
           wrap.style.transform = m;
           wrap.style.opacity = '1';
@@ -745,6 +915,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(presenceTimer);
+      window.removeEventListener('cogether:theater-seat', onSeatEvent);
       sock?.off?.('theater-presence', onPresence);
       sock?.off?.('theater-presence-request', onPresenceRequest);
       sock?.off?.('theater-presence-leave', onPresenceLeave);
@@ -782,73 +953,78 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       </div>
     );
   }
+  const worn = WEARABLES.map(([id]) => id).filter((id) => (tray[id] || 0) > 0);
+  const shopRow = ([id, label, price], wearable) => (
+    <div key={id} className="cw2-snack-row">
+      <span>{label}{wearable && (tray[id] || 0) > 0 ? ' · wearing' : ''}</span><em>₹{price}</em>
+      <button type="button" aria-label={`Remove ${label}`}
+        onClick={() => setTray((t) => ({ ...t, [id]: Math.max(0, (t[id] || 0) - 1) }))}>−</button>
+      <b>{tray[id] || 0}</b>
+      <button type="button" aria-label={`Add ${label}`} data-testid={`cowatch-snack-${id}`}
+        onClick={() => setTray((t) => ({ ...t, [id]: wearable ? 1 : (t[id] || 0) + 1 }))}>+</button>
+    </div>
+  );
+  const hudText = mode === 'seated' ? seatLabel
+    : mode === 'sitting' ? (seatLabel || 'Walking…')
+      : phase === 'lobby' ? (nearCounter ? 'E · shop counter' : `Screen 1 lobby · ${title} · tunnel on your left`)
+        : phase === 'tunnel' ? 'Tunnel → Screen 1'
+          : (hoverLabel || 'WASD walk · drag look · click any seat to sit');
   return (
-    <div className={`cw2-viewstage theater-3d seat-${seat} ${lightsDim ? 'lights-dim' : 'lights-bright'}`}
-      data-testid="cowatch-stage-theater">
+    <div className={`cw2-viewstage theater-3d seat-${seat} ${lightsDim ? 'lights-dim' : 'lights-bright'} ${controlsOn || counterOpen ? 'controls-on' : 'controls-hidden'}`}
+      data-testid="cowatch-stage-theater" data-phase={phase}
+      onMouseMove={wakeControls} onTouchStart={wakeControls} onKeyDown={wakeControls}>
       <div className="cw2-theater-mount" ref={mountRef} />
       <div className="cw2-theater-player" ref={playerWrapRef} data-testid="cowatch-theater-player"
-        style={{ filter: ENHANCE[enhance] || 'none' }}>
+        style={{ filter: ENHANCE[enhance] || 'none', opacity: 0, pointerEvents: 'none' }}>
         {children}
+        <div className="cw2-curved-shade" aria-hidden="true" />
       </div>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="cw2-theater-fgseat" aria-hidden="true"
-          ref={(el) => { fgRefs.current[i] = el; }} />
-      ))}
-      {phase === 'lobby' && (
-        <div className="cw2-theater-lobby" data-testid="cowatch-theater-lobby">
-          <span className="cw2-lobby-brand">Co<b>Watch</b> · SCREEN 1</span>
-          <b className="cw2-lobby-title">{title}</b>
-          <span className="cw2-lobby-sub"><Ticket size={14} strokeWidth={1.5} /> Ticket checked · Row any · Seat any{peerCount ? ` · ${peerCount} friend${peerCount > 1 ? 's' : ''} inside` : ''}</span>
-          <div className="cw2-lobby-btns">
-            <button type="button" className="primary" data-testid="cowatch-theater-enter"
-              onClick={() => setPhase('hall')}>Enter Screen 1</button>
-            <button type="button" data-testid="cowatch-theater-counter"
-              onClick={() => setCounterOpen((v) => !v)}><Popcorn size={14} strokeWidth={1.5} /> Snack counter</button>
+      {/* wearable experience, first person: glasses frame / cap brim / hoodie edge */}
+      {worn.includes('glasses') && <div className="cw2-wear-glasses" data-testid="cowatch-wear-glasses" aria-hidden="true"><span /><span /></div>}
+      {worn.includes('cap') && <div className="cw2-wear-cap" data-testid="cowatch-wear-cap" aria-hidden="true" />}
+      {worn.includes('hoodie') && <div className="cw2-wear-hoodie" data-testid="cowatch-wear-hoodie" aria-hidden="true" />}
+      {/* shop panel only when you walk to the counter and open it (E / click) */}
+      {counterOpen && (
+        <div className="cw2-theater-shop" data-testid="cowatch-snack-counter">
+          <div className="cw2-shop-head">
+            <b><Popcorn size={15} strokeWidth={1.5} /> Lobby shop</b>
+            <button type="button" aria-label="Close shop" onClick={() => setCounterOpen(false)}>×</button>
           </div>
-          {counterOpen && (
-            <div className="cw2-snack-counter" data-testid="cowatch-snack-counter">
-              {SNACKS.map(([id, label, price]) => (
-                <div key={id} className="cw2-snack-row">
-                  <span>{label}</span><em>₹{price}</em>
-                  <button type="button" aria-label={`Remove ${label}`}
-                    onClick={() => setTray((t) => ({ ...t, [id]: Math.max(0, (t[id] || 0) - 1) }))}>−</button>
-                  <b>{tray[id] || 0}</b>
-                  <button type="button" aria-label={`Add ${label}`} data-testid={`cowatch-snack-${id}`}
-                    onClick={() => setTray((t) => ({ ...t, [id]: (t[id] || 0) + 1 }))}>+</button>
-                </div>
-              ))}
-              <div className="cw2-snack-total">
-                <span>Tray total ₹{SNACKS.reduce((sum, [id, , price]) => sum + (tray[id] || 0) * price, 0)}</span>
-                <span className="cw2-snack-note"><Cookie size={13} strokeWidth={1.5} /> Counter payment opening soon — tray rides to your seat, no charge yet.</span>
-              </div>
-            </div>
-          )}
+          <span className="cw2-shop-group">Snacks</span>
+          {SNACKS.map((item) => shopRow(item, false))}
+          <span className="cw2-shop-group"><Shirt size={13} strokeWidth={1.5} /> Wear it <Glasses size={13} strokeWidth={1.5} /></span>
+          {WEARABLES.map((item) => shopRow(item, true))}
+          <div className="cw2-snack-total">
+            <span>Tray total ₹{SHOP.reduce((sum, [id, , price]) => sum + (tray[id] || 0) * price, 0)}</span>
+            <span className="cw2-snack-note"><Cookie size={13} strokeWidth={1.5} /> Payment opening soon — no charge yet. Snacks ride to your seat, wearables go on you.</span>
+          </div>
         </div>
       )}
       <div className="cw2-theater-crosshair" aria-hidden="true" />
       <div className="cw2-theater-joystick" data-testid="cowatch-theater-joystick" aria-hidden="true">
         <span />
       </div>
-      <div className="cw2-theater-hud">
-        {mode === 'seated' ? (
-          <>
-            <span className="cw2-theater-hud-label"><Armchair size={14} strokeWidth={1.5} /> {seatLabel}</span>
-            <button type="button" data-testid="cowatch-theater-stand"
-              onClick={() => apiRef.current?.standUp()}>Stand up</button>
-          </>
-        ) : mode === 'sitting' ? (
-          <span className="cw2-theater-hud-label"><Armchair size={14} strokeWidth={1.5} /> {seatLabel || 'Walking…'}</span>
-        ) : (
-          <>
-            <span className="cw2-theater-hud-label">
-              <Footprints size={14} strokeWidth={1.5} />
-              {hoverLabel || 'WASD walk · drag look · click any seat to sit'}
-            </span>
-            <button type="button" data-testid="cowatch-theater-door"
-              onClick={() => apiRef.current?.toDoor()}>
-              <DoorOpen size={13} strokeWidth={1.5} /> Entrance
-            </button>
-          </>
+      <div className="cw2-theater-hud" data-testid="cowatch-theater-hud">
+        <span className="cw2-theater-hud-label">
+          {mode === 'seated' || mode === 'sitting'
+            ? <Armchair size={14} strokeWidth={1.5} /> : <Footprints size={14} strokeWidth={1.5} />}
+          {hudText}
+        </span>
+        {mode === 'seated' && (
+          <button type="button" data-testid="cowatch-theater-stand"
+            onClick={() => apiRef.current?.standUp()}>Stand up</button>
+        )}
+        {mode === 'walk' && phase === 'lobby' && (
+          <button type="button" data-testid="cowatch-theater-counter"
+            onClick={() => setCounterOpen((v) => !v)}>
+            <Popcorn size={13} strokeWidth={1.5} /> Shop
+          </button>
+        )}
+        {mode === 'walk' && phase !== 'lobby' && (
+          <button type="button" data-testid="cowatch-theater-door"
+            onClick={() => apiRef.current?.toDoor()}>
+            <DoorOpen size={13} strokeWidth={1.5} /> Lobby
+          </button>
         )}
       </div>
       <div className="cw2-theater-enhance" role="group" aria-label="Picture enhance">
@@ -860,13 +1036,11 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
             {id === 'off' ? 'Original' : id[0].toUpperCase() + id.slice(1)}
           </button>
         ))}
-        <button type="button" data-testid="cowatch-theater-snacks" aria-label="Snack counter"
-          onClick={() => { setPhase('lobby'); setCounterOpen(true); }}>
-          <Popcorn size={13} strokeWidth={1.5} /> Snacks
-        </button>
       </div>
       <span className="cw2-seat-label">
-        {mode === 'seated' ? seatLabel : `${seat} seat`} · theatrical sound{lightsDim ? ' · lights dim' : ''}{peerCount ? ` · ${peerCount} inside` : ''}
+        {phase === 'lobby' ? 'Screen 1 lobby' : phase === 'tunnel' ? 'Tunnel' : mode === 'seated' ? seatLabel : `${seat} seat`}
+        {' · theatrical sound'}{lightsDim ? ' · lights dim' : ''}{peerCount ? ` · ${peerCount} inside` : ''}
+        {worn.length ? ` · wearing ${worn.join(' + ')}` : ''}
       </span>
     </div>
   );

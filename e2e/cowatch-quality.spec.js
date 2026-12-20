@@ -15,6 +15,7 @@ test('cowatch quality: maxres, cartoon episodes, retro photo, room layout', asyn
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-cartoon-episodes.png' });
   // Watch with friend: left chat, player ~3/4, HD embed
   await page.getByRole('button', { name: 'Watch with friend' }).click();
+  await page.getByTestId('cowatch-experience-normal').click();
   const iframe = page.locator('.cw2-stage iframe');
   await expect(iframe).toBeVisible();
   const srcAttr = await iframe.getAttribute('src');
