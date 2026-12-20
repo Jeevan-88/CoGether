@@ -826,6 +826,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         avatarUrl: sanitizeAvatarUrl(participantsRef.current?.self?.avatarUrl),
         cameraOn: Boolean(participantsRef.current?.self?.cameraOn),
         state: player.mode,
+        // Live walking position: peers see your character in the
+        // lobby/tunnel/hall like a multiplayer game, not only seated.
+        pos: { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(3) },
         ...(Array.isArray(suggested) ? { groupSeats: suggested.slice(0, THEATER_MAX_PEOPLE) } : {}),
       });
     };
@@ -886,21 +889,50 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (Array.isArray(data.groupSeats) && data.groupSeats.length) {
         setGroupSeats(data.groupSeats.filter((i) => Number.isInteger(i) && seats[i]).slice(0, THEATER_MAX_PEOPLE));
       }
-      // 10 people limit: you + 9 characters. Extra presence is
-      // ignored here too (server already refuses to relay it).
-      if (!peerFigures.has(id) && data.seatIndex >= 0 && peerFigures.size >= THEATER_MAX_PEOPLE - 1) return;
+      const seated = data.seatIndex >= 0 && Boolean(seats[data.seatIndex]);
+      const pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
+      // 10 people limit: you + 9 characters (walking or seated).
+      if (!peerFigures.has(id) && (seated || pos) && peerFigures.size >= THEATER_MAX_PEOPLE - 1) return;
       const old = peerFigures.get(id);
-      if (old) { scene.remove(old.group); if (occupied.get(old.seatIndex) === old.name) occupied.delete(old.seatIndex); peerFigures.delete(id); }
-      if (data.seatIndex < 0 || !seats[data.seatIndex]) { setOccupiedList([...occupied.keys()]); setPeerCount(peerFigures.size); return; }
-      const s = seats[data.seatIndex];
+      if (!seated && !pos) { // left / no position: remove character
+        if (old) { scene.remove(old.group); if (occupied.get(old.seatIndex) === old.name) occupied.delete(old.seatIndex); peerFigures.delete(id); }
+        setOccupiedList([...occupied.keys()]); setPeerCount(peerFigures.size); return;
+      }
+      // Target transform: seated in their seat, or standing/walking
+      // at their live lobby/tunnel/hall position.
+      let tx; let ty; let tz; let tYaw; let scale;
+      if (seated) {
+        const s = seats[data.seatIndex];
+        tx = s.x; ty = s.y + 0.18; tz = s.z + 0.18; tYaw = Math.PI; scale = 0.92;
+      } else {
+        tx = clamp(pos.x, -12.15, 12.15); tz = clamp(pos.z, -10.6, 26.05);
+        ty = floorYAt(tz); tYaw = (Number.isFinite(pos.yaw) ? pos.yaw : 0) + Math.PI; scale = 1;
+        // Spawn points overlap: nudge a peer standing on top of the
+        // camera beside you so their character is actually visible.
+        if (Math.hypot(tx - player.pos.x, tz - player.pos.z) < 0.9) tx += tx <= 0 ? 1.35 : -1.35;
+      }
+      if (old) { // reuse figure: glide to new transform, no rebuild flicker
+        if (occupied.get(old.seatIndex) === old.name && old.seatIndex !== data.seatIndex) occupied.delete(old.seatIndex);
+        old.seatIndex = seated ? data.seatIndex : -1;
+        old.name = data.name || old.name;
+        old.target = { x: tx, y: ty, z: tz, yaw: tYaw };
+        old.group.scale.setScalar(scale);
+        const faceChanged = old.data?.cameraOn !== data.cameraOn || old.data?.avatarUrl !== data.avatarUrl;
+        old.data = data;
+        if (faceChanged && !data.cameraOn) paintLedAvatar(old, data);
+        if (seated) occupied.set(data.seatIndex, old.name);
+        setOccupiedList([...occupied.keys()]); setPeerCount(peerFigures.size);
+        return;
+      }
       const cfg = data.avatarConfig || {};
-      const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92, cfg.wearable || []);
-      g.rotation.y = Math.PI; // face the screen, like a real audience member
+      const g = person(tx, ty, tz, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), scale, cfg.wearable || []);
+      g.rotation.y = tYaw;
       const label = nameSprite(data.name || 'Friend'); label.position.set(0, 2.05, 0); g.add(label);
-      const fig = { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend', data };
+      const fig = { group: g, seatIndex: seated ? data.seatIndex : -1, name: data.name || 'Friend', data,
+        target: { x: tx, y: ty, z: tz, yaw: tYaw } };
       peerFigures.set(id, fig);
       paintLedAvatar(fig, data);
-      occupied.set(data.seatIndex, data.name || 'Friend');
+      if (seated) occupied.set(data.seatIndex, data.name || 'Friend');
       setOccupiedList([...occupied.keys()]);
       setPeerCount(peerFigures.size);
     };
@@ -1197,6 +1229,33 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
             paintLedAvatar(fig, fig.data || {});
           }
         });
+      }
+      // Peer characters glide to their live position (lobby walking,
+      // tunnel, hall, seat) like a multiplayer game.
+      peerFigures.forEach((fig) => {
+        if (!fig.target) return;
+        const k = Math.min(1, dt * 9);
+        fig.group.position.x += (fig.target.x - fig.group.position.x) * k;
+        fig.baseY = (fig.baseY ?? fig.group.position.y) + (fig.target.y - (fig.baseY ?? fig.group.position.y)) * k;
+        fig.group.position.y = fig.baseY;
+        fig.group.position.z += (fig.target.z - fig.group.position.z) * k;
+        let dy = fig.target.yaw - fig.group.rotation.y;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        fig.group.rotation.y += dy * k;
+        const moving = Math.hypot(fig.target.x - fig.group.position.x, fig.target.z - fig.group.position.z) > 0.08;
+        fig.group.position.y += moving ? Math.abs(Math.sin(now * 9)) * 0.045 : 0; // walk bob
+      });
+      // Broadcast my walking position ~7x/sec when it changes, so
+      // friends see me come/connect in the lobby in real time.
+      if (!animate.posAt || tms - animate.posAt > 140) {
+        const last = animate.posLast;
+        if (!last || Math.hypot(player.pos.x - last.x, player.pos.z - last.z) > 0.04
+          || Math.abs(player.yaw - last.yaw) > 0.05 || tms - animate.posAt > 2500) {
+          animate.posAt = tms;
+          animate.posLast = { x: player.pos.x, z: player.pos.z, yaw: player.yaw };
+          emitPresence();
+        }
       }
       renderer.render(scene, camera);
       // Stepped rows: the seat ahead sits below your sightline, so

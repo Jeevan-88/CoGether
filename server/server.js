@@ -3133,12 +3133,19 @@ io.on('connection', (socket) => {
       && (/^\/[A-Za-z0-9/_\-.~%]+$/.test(payload.avatarUrl) || /^https:\/\//.test(payload.avatarUrl))
       ? payload.avatarUrl : null;
     socket.theaterSeat = seatIndex;
+    const rawPos = payload.pos && typeof payload.pos === 'object' ? payload.pos : null;
+    const pos = rawPos && Number.isFinite(rawPos.x) && Number.isFinite(rawPos.z)
+      ? { x: Math.max(-13, Math.min(13, rawPos.x)), z: Math.max(-11, Math.min(27, rawPos.z)),
+          yaw: Number.isFinite(rawPos.yaw) ? Math.max(-7, Math.min(7, rawPos.yaw)) : 0 }
+      : null;
+    const state = ['walk', 'sitting', 'preview', 'seated'].includes(payload.state) ? payload.state : 'walk';
     socket.to(socket.roomId).emit('theater-presence', {
       senderId: socket.id, seatIndex, count: members.size, limit: THEATER_MAX_PEOPLE,
       name: String(socket.username || payload.name || 'Friend').slice(0, 40),
       avatarConfig: cleanCfg,
       avatarUrl,
       cameraOn: payload.cameraOn === true,
+      pos, state,
       ...(Array.isArray(payload.groupSeats)
         ? { groupSeats: payload.groupSeats.filter((i) => Number.isInteger(i) && i >= 0 && i < 200).slice(0, THEATER_MAX_PEOPLE) }
         : {}),

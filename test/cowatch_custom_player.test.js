@@ -129,4 +129,10 @@ ok(theater.includes('0xffb45e') && theater.includes('dark premium tunnel'), 'dar
   const blocked = lib.contiguousSeatBlock({ rows: 7, seatsPerRow: 11, occupied: [5,16,27,38,49,60,71], groupSize: 10 });
   ok(blocked.length === 0, 'no fake block when every row is split');
 }
+// Lobby peer character: walking presence renders standing figure.
+{ const server = fs.readFileSync('server/server.js','utf8');
+  ok(theater.includes('pos: { x: +player.pos.x') && theater.includes('animate.posAt'), 'walking position broadcast throttled');
+  ok(theater.includes('const seated = data.seatIndex >= 0') && theater.includes('floorYAt(tz)') && theater.includes('fig.target'), 'peer character renders standing in lobby + glides');
+  ok(server.includes('pos, state,') && server.includes('Math.max(-13'), 'server relays clamped walking pos/state');
+}
 console.log(`cowatch_custom_player ${n}/${n}`);
