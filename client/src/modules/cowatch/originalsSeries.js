@@ -86,3 +86,46 @@ export const EPISODES = [
 ];
 export const EP_SECONDS = 50;
 export const beatAt = (t) => Math.min(4, Math.floor(t / (EP_SECONDS / 5)));
+
+// --- Animated-video layer: real motion clips + emotion direction ---
+// Each scene has a generated realistic motion clip (same cast/clothes as the
+// still): speaking lip movement, expression shifts, camera push-in.
+export const clipFor = (scene) => scene.replace('scene-', 'clip-').replace('.webp', '.mp4');
+// Emotion per dialogue beat (episode x beat) drives voice, grade, camera, score.
+export const EMOTIONS = [
+  ['anger', 'pleading', 'firm', 'anger', 'shock'],
+  ['fear', 'love', 'grief', 'firm', 'shock'],
+  ['anger', 'resolve', 'firm', 'mystery', 'shock'],
+  ['pleading', 'grief', 'anger', 'love', 'shock'],
+  ['comedy', 'comedy', 'love', 'love', 'shock'],
+  ['revenge', 'pleading', 'grief', 'firm', 'resolve'],
+  ['grief', 'pleading', 'firm', 'anger', 'shock'],
+  ['firm', 'pleading', 'resolve', 'love', 'shock'],
+  ['resolve', 'mystery', 'grief', 'anger', 'shock'],
+  ['pleading', 'resolve', 'firm', 'love', 'shock'],
+];
+export const emotionAt = (epIndex, beat) => EMOTIONS[epIndex]?.[beat] || 'firm';
+// Voice direction: speaker base + emotion pitch/pace/volume (device dubbing).
+const SPEAKER_PITCH = { Aanya: 1.14, Arjun: 0.8, Maa: 0.94 };
+const EMOTION_VOICE = {
+  anger: { pitch: 1.18, rate: 1.08, volume: 1 }, pleading: { pitch: 1.22, rate: 0.9, volume: 0.95 },
+  firm: { pitch: 0.92, rate: 0.94, volume: 1 }, shock: { pitch: 1.3, rate: 0.86, volume: 1 },
+  fear: { pitch: 1.26, rate: 1.04, volume: 0.9 }, love: { pitch: 1.05, rate: 0.88, volume: 0.85 },
+  grief: { pitch: 0.9, rate: 0.8, volume: 0.85 }, resolve: { pitch: 0.96, rate: 0.92, volume: 1 },
+  mystery: { pitch: 0.88, rate: 0.84, volume: 0.9 }, comedy: { pitch: 1.2, rate: 1.1, volume: 1 },
+  revenge: { pitch: 0.9, rate: 0.9, volume: 1 }, forgiveness: { pitch: 1.02, rate: 0.86, volume: 0.9 },
+};
+export const voiceProfile = (speaker, emotion) => {
+  const e = EMOTION_VOICE[emotion] || EMOTION_VOICE.firm;
+  return { pitch: Math.min(2, (SPEAKER_PITCH[speaker] || 1) * e.pitch), rate: e.rate, volume: e.volume };
+};
+// Cinematic colour grade + motion speed per emotion.
+export const EMOTION_GRADE = {
+  anger: 'saturate(1.25) contrast(1.12)', pleading: 'saturate(1.05) brightness(1.02)',
+  firm: 'saturate(1.1) contrast(1.06)', shock: 'saturate(0.82) contrast(1.18) brightness(1.05)',
+  fear: 'saturate(0.85) contrast(1.1) hue-rotate(-8deg)', love: 'saturate(1.18) brightness(1.06) sepia(0.12)',
+  grief: 'saturate(0.72) brightness(0.96)', resolve: 'saturate(1.15) contrast(1.1)',
+  mystery: 'saturate(0.8) contrast(1.14) brightness(0.94)', comedy: 'saturate(1.3) brightness(1.08)',
+  revenge: 'saturate(1.2) contrast(1.16) hue-rotate(-6deg)', forgiveness: 'saturate(1.08) brightness(1.05) sepia(0.08)',
+};
+export const EMOTION_SPEED = { grief: 0.82, love: 0.88, pleading: 0.9, shock: 0.78, mystery: 0.85, anger: 1.08, comedy: 1.05, revenge: 0.92 };

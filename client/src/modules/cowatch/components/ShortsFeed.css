@@ -53,3 +53,13 @@
 .cws-orig-end span{letter-spacing:.3em;font-size:12px;font-weight:800;color:#e50914}
 .cws-orig-end b{font-size:clamp(24px,6vw,36px);max-width:460px;text-shadow:0 3px 16px #000}
 .cws-orig-end .cws-red{display:flex;gap:6px;align-items:center;font-size:16px;padding:13px 24px}
+.cws-orig-cam{position:absolute;inset:0;transition:transform .9s ease,filter .8s ease;will-change:transform,filter;animation:cwsPunch .5s ease}
+.cws-orig-cam img{position:absolute;inset:0}
+.cws-orig-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+@keyframes cwsPunch{0%{filter:brightness(1.35)}100%{filter:brightness(1)}}
+.cws-orig-grain{position:absolute;inset:-60px;pointer-events:none;opacity:.032;background-image:repeating-conic-gradient(#fff 0 .0001turn,#000 .0002turn);background-size:180px 180px;animation:cwsGrain .5s steps(3) infinite}
+@keyframes cwsGrain{0%{transform:translate(0,0)}33%{transform:translate(-24px,14px)}66%{transform:translate(18px,-20px)}100%{transform:translate(0,0)}}
+.cws-orig-words span{transition:color .18s ease,opacity .18s ease;opacity:.82}
+.cws-orig-words span.said{opacity:1}
+.cws-orig-words span.say{color:#ffd94d;opacity:1;text-shadow:0 0 18px rgba(255,217,77,.75),0 2px 0 #000}
+@media (prefers-reduced-motion:reduce){.cws-orig-grain,.cws-orig-rain{animation:none}.cws-orig-cam{animation:none;transition:none}}

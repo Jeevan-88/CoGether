@@ -12,6 +12,8 @@ test('CoGether Originals Aakhri Message realistic Hindi human serial', async ({ 
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-originals-season.png' });
   await page.locator('.cws-card').first().click();
   await expect(page.locator('[data-testid="originals-stage"] img')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('[data-testid="originals-clip"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.cws-orig-caption em')).toContainText('anger');
   await expect(page.locator('.cws-orig-caption')).toContainText('शादी नहीं होगी');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-originals-ep1.png' });

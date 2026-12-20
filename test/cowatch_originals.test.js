@@ -1,7 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 (async () => {
-  const { ORIGINALS, EPISODES, EP_SECONDS, beatAt } = await import('../client/src/modules/cowatch/originalsSeries.js');
+  const { ORIGINALS, EPISODES, EP_SECONDS, beatAt, clipFor, emotionAt, voiceProfile, EMOTION_GRADE } = await import('../client/src/modules/cowatch/originalsSeries.js');
   let n = 0; const ok = (c, m) => { assert(c, m); n++; };
   ok(EPISODES.length === 10, 'Season 1 = 10 episodes');
   ok(ORIGINALS.title === 'Aakhri Message', 'realistic human serial primary');
@@ -13,5 +13,9 @@ const fs = require('fs');
   ok(EPISODES.every((e) => fs.existsSync('client/public' + e.scene)), 'photoreal scene files exist');
   ok(!JSON.stringify(EPISODES).match(/Sticku|Milo|stickman|cat story/i), 'no animal/stick shapes');
   ok(EP_SECONDS === 50 && beatAt(0) === 0 && beatAt(49) === 4, '50s episodes, beat timing');
+  ok(EPISODES.every((e,i)=>e.beats.every((b,bi)=>emotionAt(i,bi)&&EMOTION_GRADE[emotionAt(i,bi)])),'emotion direction every beat');
+  ok(voiceProfile('Maa','anger').rate>voiceProfile('Aanya','grief').rate,'emotional voice pace anger>grief');
+  ok(voiceProfile('Arjun','firm').pitch<voiceProfile('Aanya','pleading').pitch,'speaker voice pitch Arjun<Aanya');
+  ok(EPISODES.every((e)=>clipFor(e.scene).endsWith('.mp4')),'motion clip per episode scene');
   console.log(`cowatch_originals ${n}/${n} PASS (10 human drama episodes, 50 beats x4 languages)`);
 })().catch((e) => { console.error(e); process.exit(1); });
