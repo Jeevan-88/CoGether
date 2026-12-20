@@ -60,7 +60,7 @@ export default function SmartShopPanel({ cartItems = [], onRemoveItem, onStartRo
 
       {cartItems.length === 0 ? (
         <div className="smartshop-empty">
-          <p>Add lipstick, face wash, anything — AI splits it across Amazon / Myntra / Nykaa for the lowest indicative total.</p>
+          <p>Add anything. AI splits for lowest total.</p>
           <button type="button" className="smartshop-cta" onClick={onBrowse}>Browse trusted picks</button>
         </div>
       ) : (
@@ -76,7 +76,7 @@ export default function SmartShopPanel({ cartItems = [], onRemoveItem, onStartRo
             <div><span>👯 Friend pays ~</span><strong>{fmtINR(perPerson.friend)}</strong></div>
             <div><span>Separate orders</span><strong>Each decides own</strong></div>
           </div>
-          <p className="smartshop-note">Duo: assign each item Me / Friend / Both, discuss in notes, open your own merchant order — no screen sharing needed. {split.note} Coupons below are yours — paste codes from your apps, we pick the best per store. Checkout + address + payment on merchant site.</p>
+          <p className="smartshop-note">Me / Friend / Both per item. Your coupons, best picked. Pay on merchant.</p>
           <div className="smartshop-groups">
             {groups.map((g) => (
               <article key={g.merchant.id} className="smartshop-group" style={{ '--m': g.merchant.color }}>
@@ -143,7 +143,7 @@ export default function SmartShopPanel({ cartItems = [], onRemoveItem, onStartRo
             </div>); })}
         </div>
       </div>
-      <p className="smartshop-note">Rewards = CoShop points for using Smart Cart (not cash). Prices indicative, not live. Affiliate links earn commission only after programs activate — currently plain merchant links.</p>
+      <p className="smartshop-note">Points, not cash. Prices indicative — verify at merchant.</p>
     </section>
   );
 }

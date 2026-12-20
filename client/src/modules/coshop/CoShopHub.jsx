@@ -812,6 +812,67 @@ export default function CoShopHub({
         </div>
       </aside>
 
+      {/* ── 2A. SMART CART FIRST — the new CoShop landing top ──
+           Owner feedback: smart cart was buried below showroom/Continue/
+           categories, so the landing looked unchanged. Hero + panel now
+           render first, above the 3D showroom. Less text, more benefit. */}
+      {activeView === 'discovery' && (
+        <section className="coshop-smart-hero" data-testid="coshop-smart-hero" aria-label="Smart Cart">
+          <div className="coshop-smart-hero-copy">
+            <span className="coshop-smart-new">NEW</span>
+            <h1>Smart Cart.<br />Pay less.</h1>
+            <p>One cart → split Amazon · Myntra · Nykaa + your coupons.</p>
+            <div className="coshop-smart-hero-ctas">
+              <button type="button" className="coshop-smart-cta-main"
+                onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
+                Add picks <ArrowRight size={16} />
+              </button>
+              <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
+                <Users size={16} /> Shop with friends
+              </button>
+              <span className="coshop-smart-cart-count"><ShoppingCart size={15} /> {cartItems.length} in cart</span>
+            </div>
+            <div className="coshop-smart-hero-cats" aria-label="Categories">
+              {[
+                { id: 'beauty', name: 'Beauty' }, { id: 'women', name: 'Women' },
+                { id: 'men', name: 'Men' }, { id: 'home', name: 'Home' },
+                { id: 'fitness', name: 'Fitness' }, { id: 'sporting', name: 'Sports' }
+              ].map((cat) => (
+                <button key={cat.id} type="button"
+                  className={`coshop-smart-cat ${activeCuratedCategory === cat.id ? 'on' : ''}`}
+                  onClick={() => {
+                    setActiveCuratedCategory(cat.id);
+                    document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' });
+                  }}>
+                  <span className="coshop-smart-cat-art"><CategoryArt3D id={cat.id} title={cat.name} /></span>
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="coshop-smart-hero-cards" aria-hidden="true">
+            {[
+              { name: 'Nykaa', sub: 'Beauty', art: 'beauty', cls: 'tilt-a' },
+              { name: 'Myntra', sub: 'Fashion', art: 'women', cls: 'tilt-b' },
+              { name: 'Amazon', sub: 'Everything else', art: 'home', cls: 'tilt-c' }
+            ].map((m) => (
+              <div key={m.name} className={`coshop-smart-store-card ${m.cls}`}>
+                <div className="coshop-smart-store-art"><CategoryArt3D id={m.art} title={m.name} /></div>
+                <strong>{m.name}</strong><span>{m.sub}</span>
+              </div>
+            ))}
+            <div className="coshop-smart-save-badge">You save ~<br /><strong>split + coupons</strong></div>
+          </div>
+        </section>
+      )}
+      {activeView === 'discovery' && (
+        <Suspense fallback={null}>
+          <SmartShopPanel cartItems={cartItems} onRemoveItem={handleRemoveFromCart}
+            onStartRoom={handleStartSharedRoom}
+            onBrowse={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })} />
+        </Suspense>
+      )}
+
       {/* ── 2B. FULL-WIDTH 3D CIRCULAR SHOWROOM & CATEGORY SCROLLER ── */}
       {activeView === 'discovery' && !showroomMounted && (
         <section className="coshop-showroom-fullbleed" data-testid="banner-carousel-section" aria-label="CoShop 3D Architectural House">
@@ -1035,11 +1096,6 @@ export default function CoShopHub({
              otherwise the active category's picks show. Prices are
              indicative ranges, never live; no ratings are shown because
              CoShop has no review data. "View deal" resolves /go/<slug>. */}
-        <Suspense fallback={null}>
-          <SmartShopPanel cartItems={cartItems} onRemoveItem={handleRemoveFromCart}
-            onStartRoom={handleStartSharedRoom}
-            onBrowse={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })} />
-        </Suspense>
         <section id="coshop-curated-products" className="coshop-curation-strip-section">
           <div className="coshop-section-title-wrap coshop-curated-header-row">
             <h2 className="coshop-categories-heading">

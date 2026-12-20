@@ -36,3 +36,20 @@
 @media(max-width:640px){.smartshop{margin:16px;padding:18px}.smartshop-head h2{font-size:23px}}
 
 .smartshop-group li{flex-wrap:wrap}.smartshop-duo-row{display:flex;gap:6px;width:100%;align-items:center}.smartshop-duo-row button{border:1px solid #e7e5e4;background:#fff;border-radius:999px;padding:5px 11px;cursor:pointer;font-weight:600}.smartshop-duo-row button.on{background:#111827;color:#fff}.smartshop-duo-row input{flex:1;padding:7px 10px;border:1px solid #e7e5e4;border-radius:999px;min-width:120px}
+
+/* Premium big-clean pass: no small AI-feel text/buttons */
+.smartshop{padding:34px;font-size:17px}
+.smartshop-head h2{font-size:36px}
+.smartshop-chip{padding:12px 20px;font-size:16px}
+.smartshop-empty p{font-size:20px}
+.smartshop-cta{padding:15px 28px;font-size:17px}
+.smartshop-summary span{font-size:15px}
+.smartshop-summary strong{font-size:30px}
+.smartshop-note{font-size:15px}
+.smartshop-group{padding:24px;font-size:16px}
+.smartshop-group header strong{font-size:20px}
+.smartshop-coupon-form,.smartshop-track{padding:22px;font-size:16px}
+.smartshop-coupon-form input,.smartshop-coupon-form select{padding:13px 15px;font-size:16px;border-radius:14px}
+.smartshop-coupon-form button[type=submit],.smartshop-track-row button{padding:13px 20px;font-size:15px}
+.smartshop-duo-row button{padding:10px 18px;font-size:15px}
+.smartshop-duo-row input{padding:11px 16px;font-size:15px}

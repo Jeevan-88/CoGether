@@ -3015,3 +3015,34 @@
   margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: #6b7280;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+
+/* ── SMART CART HERO (landing top) ── */
+.coshop-smart-hero{max-width:1180px;margin:18px auto 0;padding:34px 38px;display:grid;grid-template-columns:1.15fr .85fr;gap:28px;align-items:center;border-radius:32px;color:#fff;background:radial-gradient(900px 420px at 85% -10%,#7c2d12 0%,transparent 55%),linear-gradient(135deg,#111827,#1f2937 55%,#3b0764);box-shadow:0 30px 70px rgba(17,24,39,.35);overflow:hidden;position:relative}
+.coshop-smart-new{display:inline-block;padding:5px 12px;border-radius:999px;background:#f59e0b;color:#111827;font-weight:800;font-size:12px;letter-spacing:.14em}
+.coshop-smart-hero-copy h1{margin:14px 0 8px;font-size:clamp(42px,6vw,72px);line-height:.98;letter-spacing:-.03em}
+.coshop-smart-hero-copy p{margin:0;color:#d1d5db;font-size:18px}
+.coshop-smart-hero-ctas{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+.coshop-smart-cta-main{display:inline-flex;gap:7px;align-items:center;padding:14px 24px;border:0;border-radius:999px;background:#fff;color:#111827;font-weight:800;font-size:16px;cursor:pointer;transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
+.coshop-smart-cta-main:hover{transform:translateY(-3px) scale(1.03)}
+.coshop-smart-cta-ghost{display:inline-flex;gap:7px;align-items:center;padding:13px 20px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;cursor:pointer;transition:transform .25s}
+.coshop-smart-cta-ghost:hover{transform:translateY(-3px)}
+.coshop-smart-cart-count{display:inline-flex;gap:6px;align-items:center;color:#fde68a;font-weight:700}
+.coshop-smart-hero-cats{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
+.coshop-smart-cat{display:inline-flex;gap:8px;align-items:center;padding:7px 15px 7px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;font-weight:700;cursor:pointer;transition:transform .25s cubic-bezier(.2,.9,.3,1.4),background .2s}
+.coshop-smart-cat:hover{transform:translateY(-3px) rotate(-1deg)}
+.coshop-smart-cat.on{background:#fff;color:#111827}
+.coshop-smart-cat-art{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden}
+.coshop-smart-cat-art svg{width:30px;height:30px}
+.coshop-smart-hero-cards{position:relative;min-height:300px;perspective:900px}
+.coshop-smart-store-card{position:absolute;width:172px;padding:18px;border-radius:24px;background:linear-gradient(160deg,#fff,#fff7ed);color:#111827;box-shadow:0 26px 50px rgba(0,0,0,.4);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.9,.3,1.3)}
+.coshop-smart-store-card strong{display:block;font-size:22px;margin-top:8px}
+.coshop-smart-store-card span{color:#78716c;font-weight:600}
+.coshop-smart-store-art{height:96px;display:grid;place-items:center}
+.coshop-smart-store-art svg{width:92px;height:92px;filter:drop-shadow(0 14px 14px rgba(0,0,0,.22))}
+.coshop-smart-store-card.tilt-a{left:0;top:34px;transform:rotateY(16deg) rotateX(5deg) rotate(-4deg)}
+.coshop-smart-store-card.tilt-b{left:31%;top:0;z-index:2;transform:rotateY(-8deg) rotateX(4deg)}
+.coshop-smart-store-card.tilt-c{right:0;top:52px;transform:rotateY(-18deg) rotateX(5deg) rotate(4deg)}
+.coshop-smart-store-card:hover{transform:rotateY(0) rotateX(0) translateY(-12px) scale(1.05);z-index:3}
+.coshop-smart-save-badge{position:absolute;left:32%;bottom:2px;z-index:4;padding:12px 20px;border-radius:18px;background:#047857;color:#ecfdf5;text-align:center;box-shadow:0 18px 36px rgba(4,120,87,.45);transform:rotate(-2deg)}
+@media(max-width:900px){.coshop-smart-hero{grid-template-columns:1fr;margin:14px;padding:26px 22px}.coshop-smart-hero-cards{min-height:270px}}
+@media(max-width:520px){.coshop-smart-store-card{width:142px;padding:13px}.coshop-smart-store-art{height:70px}.coshop-smart-store-art svg{width:66px;height:66px}.coshop-smart-save-badge{left:24%}}
