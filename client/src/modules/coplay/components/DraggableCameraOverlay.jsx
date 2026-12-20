@@ -70,6 +70,7 @@ export default function DraggableCameraOverlay({
   const [studioPositions, setStudioPositions] = useState({});
   const [syncEnabled, setSyncEnabled] = useState(true);
   const [tiles, setTiles] = useState({}); // custom mode: id -> {x, y, size}
+  const [studioRatio, setStudioRatio] = useState(null); // drag-resize overrides S/M/L in Studio
   const fileInputRef = useRef(null);
   const syncRef = useRef(syncEnabled);
   syncRef.current = syncEnabled;
@@ -113,6 +114,7 @@ export default function DraggableCameraOverlay({
   const applyPreset = (next) => {
     setPreset(next);
     setCustomSize(null);
+    setStudioRatio(null);
     if (mode === 'custom') {
       const tileSize = presetSize('custom', next, viewport()).width;
       setTiles((prev) => Object.fromEntries(Object.entries(prev).map(([id, t]) => [
@@ -366,13 +368,22 @@ export default function DraggableCameraOverlay({
           cameraEnabled={cameraEnabled}
           studioPositions={studioPositions}
           onStudioPositionsChange={handleStudioPositions}
-          personHeightRatio={studioPersonHeightRatio(preset)}
+          personHeightRatio={studioRatio ?? studioPersonHeightRatio(preset)}
           onFallbackToNormal={() => setMode('dock')}
           mediaError={mediaError}
           mediaState={mediaState}
           onRequestCamera={onRequestCamera}
           hideOffPlaceholder={hideOffPlaceholder}
         />
+        {/* Move anywhere (drag person) + resize everywhere: drag this
+            corner handle to size the Studio cutouts. */}
+        <div className="camera-studio-resize" title="Drag to resize camera"
+          aria-label="Drag to resize camera"
+          onPointerDown={(e) => {
+            e.preventDefault(); e.stopPropagation();
+            const start = studioRatio ?? studioPersonHeightRatio(preset);
+            trackPointer(e, (dx, dy) => setStudioRatio(Math.min(0.85, Math.max(0.18, start + (dx + dy) / 900))));
+          }} />
         {!externalControls && (
           <div className="camera-anchor" style={{ left: pos.x, top: pos.y }}>
             {arrow}

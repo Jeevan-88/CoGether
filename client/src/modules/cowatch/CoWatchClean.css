@@ -376,3 +376,44 @@
 .cw2-fullscreen{position:relative}
 .cw2{position:relative}
 @media(max-width:860px){.cw2-chat-show{top:auto;bottom:18px;transform:none}}
+
+/* Viewing modes: Normal / Retro TV / Theater 3D (in player, no separate Retro section) */
+.cw2-viewmodes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;padding:6px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(10,10,10,.72)}
+.cw2-viewmodes button{border:1px solid transparent;background:none;color:#eee;font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;cursor:pointer}
+.cw2-viewmodes button:hover{border-color:rgba(255,255,255,.5);color:#fff}
+.cw2-viewmodes button.on{background:#fff;color:#000}
+.cw2-seats{display:flex;gap:4px;flex-basis:100%;justify-content:center;border-top:1px solid rgba(255,255,255,.16);padding-top:6px}
+.cw2-viewstage{position:relative;flex:1;min-height:0;overflow:hidden;background:#000}
+.cw2-viewstage>img,.cw2-theater-zoom>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cw2-view-screen{position:absolute;overflow:hidden;background:#000}
+.cw2-view-screen .cw-player,.cw2-view-screen .cw2-live-frame{position:absolute;inset:0;height:100%}
+.cw2-view-screen.retro-screen{left:49.55%;top:27.6%;width:10.75%;height:14.1%;border-radius:7%/10%;box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
+.cw2-theater-zoom{position:absolute;inset:0;transition:transform .8s cubic-bezier(.22,1,.36,1);transform-origin:50% 40%}
+.cw2-viewstage.theater.seat-front .cw2-theater-zoom{transform:scale(1.55) translateY(4%)}
+.cw2-viewstage.theater.seat-middle .cw2-theater-zoom{transform:scale(1.08)}
+.cw2-viewstage.theater.seat-back .cw2-theater-zoom{transform:scale(.86) translateY(-2%)}
+.cw2-view-screen.theater-screen{left:33.6%;top:28.6%;width:32.8%;height:23.4%;box-shadow:0 0 60px rgba(255,244,214,.28)}
+.cw2-seat-label{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;color:#fff;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:6px 14px;font-size:12.5px;text-transform:capitalize;backdrop-filter:blur(6px)}
+/* Pokémon seasons: ovalish curved premium cards + episode circles */
+.cw2-pokemon{padding:76px 4px 26px}
+.cw2-pokemon-note{color:#aaa;font-size:13px;margin:4px 0 16px}
+.cw2-pokemon-seasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.cw2-pokemon-card{position:relative;border:1px solid rgba(255,255,255,.55);border-radius:44px;overflow:hidden;background:#101010;color:#fff;padding:0;text-align:left;font:inherit;cursor:pointer;aspect-ratio:16/8.2;transition:transform .22s,border-color .22s}
+.cw2-pokemon-card:hover{transform:translateY(-4px) scale(1.015);border-color:#fff}
+.cw2-pokemon-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cw2-pokemon-card-copy{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:34px 24px 16px;background:linear-gradient(0deg,rgba(0,0,0,.94) 30%,transparent)}
+.cw2-pokemon-card-copy b{font-size:19px;letter-spacing:-.01em}
+.cw2-pokemon-card-copy span{color:#ddd;font-size:13px}
+.cw2-pokemon-card.unavailable{cursor:default;opacity:.55;display:flex;align-items:flex-end}
+.cw2-pokemon-card.unavailable:hover{transform:none}
+.cw2-pokemon-episodes h3{font-size:24px;margin:16px 0}
+.cw2-pokemon-episodes h3 span{color:#aaa;font-size:15px;font-weight:500}
+.cw2-pokemon-epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cw2-pokemon-ep{display:flex;align-items:center;gap:12px;background:#000;border:1px solid rgba(255,255,255,.22);border-radius:999px;color:#fff;font:inherit;padding:7px 16px 7px 7px;cursor:pointer;text-align:left}
+.cw2-pokemon-ep:hover{border-color:#fff;background:#161616}
+.cw2-pokemon-epnum{flex:none;width:44px;height:44px;border:1.5px solid #fff;border-radius:50%;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.cw2-pokemon-ep.watched .cw2-pokemon-epnum{background:#fff;color:#000}
+.cw2-pokemon-eptitle{font-size:13.5px;line-height:1.3}
+.cw-player.controls-hidden{cursor:none}
+.cw2-fullscreen:fullscreen{background:#000}
+.cw2-fullscreen:fullscreen .cw2-chat{height:100dvh}

@@ -42,4 +42,9 @@ ok(hub.includes('aria-label="Camera"') && hub.includes('aria-label="Mic"'), 'cam
 ok(!hub.includes('cw2-syncbar') && !hub.includes('Sync play'), 'no sync buttons over video');
 ok(!hub.includes("replace('controls=0', 'controls=1')"), 'live YT controls stay hidden');
 ok(hub.includes('externalControls'), 'camera overlay external controls');
+ok(player.includes('fs=0'), 'YouTube fullscreen button hidden');
+ok(player.includes("closest('.cw2-fullscreen')"), 'our fullscreen keeps chat+camera');
+ok(player.includes('5000'), 'controls auto-hide after 5s');
+ok(player.includes('cowatch-language') && player.includes('Hindi — not available'), 'language menu honest');
+ok(hub.includes('solo: room.solo') && hub.includes('{!solo &&'), 'solo no chat/camera controls');
 console.log(`cowatch_custom_player ${n}/${n}`);

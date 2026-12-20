@@ -70,7 +70,10 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
   const [speed, setSpeed] = useState(1);
   const [quality, setQuality] = useState('hd1080');
   const [spatial, setSpatial] = useState(false);
-  const [menu, setMenu] = useState(null); // speed | quality | null
+  const [menu, setMenu] = useState(null); // speed | quality | language | null
+  const [ytId, setYtId] = useState(movie.youtubeId);
+  const [lang, setLang] = useState(movie.languages?.[0]?.code || 'en');
+  useEffect(() => { setYtId(movie.youtubeId); setLang(movie.languages?.[0]?.code || 'en'); }, [movie.youtubeId]);
   const [note, setNote] = useState('');
   const [showBar, setShowBar] = useState(true);
   const hideTimer = useRef(null);
@@ -81,7 +84,7 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
   const pokeBar = () => {
     setShowBar(true);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setShowBar(false), 3200);
+    hideTimer.current = setTimeout(() => setShowBar(false), 5000); // controls auto-hide after 5s, cursor move shows
   };
 
   // ── YouTube IFrame API player ──
@@ -116,7 +119,7 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
     });
     return () => { dead = true; ytReadyRef.current = false; try { ytRef.current?.destroy?.(); } catch { /* gone */ } ytRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie.youtubeId]);
+  }, [ytId]);
 
   // Progress ticker (YT has no timeupdate event).
   useEffect(() => {
@@ -223,7 +226,10 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
   }, [muted, spatial, volume, isYt]);
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else stageRef.current?.requestFullscreen?.().catch(() => {});
+    // Our fullscreen = whole watch-together room, so chat + camera stay
+    // visible (chat hide arrow still works). YouTube's own fullscreen
+    // button is hidden via fs=0 + shields.
+    else (stageRef.current?.closest('.cw2-fullscreen') || stageRef.current)?.requestFullscreen?.().catch(() => {});
   };
   const togglePiP = async () => {
     if (isYt) { flashNote('Picture-in-picture isn\'t allowed inside a YouTube embed.'); return; }
@@ -234,10 +240,10 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
   };
 
   return (
-    <div className="cw-player" ref={stageRef} onMouseMove={pokeBar} onTouchStart={pokeBar}>
+    <div className={`cw-player ${showBar || !playing ? '' : 'controls-hidden'}`} ref={stageRef} onMouseMove={pokeBar} onTouchStart={pokeBar}>
       {isYt ? (
         <>
-          <iframe className="cw-player-host" ref={hostRef} title={title} src={ytEmbedUrl(movie.youtubeId)}
+          <iframe className="cw-player-host" ref={hostRef} title={title} src={ytEmbedUrl(ytId)}
             allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
           {/* Shields: swallow clicks on YouTube's title/logo/more-videos
               strips and centre logo; our bar sits above the bottom one. */}
@@ -272,6 +278,22 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
             aria-label="Volume" onChange={(e) => applyVolume(Number(e.target.value))} />
           <span className="cw-time">{fmt(time)} / {fmt(duration)}</span>
           <span className="cw-player-spacer" />
+          <span className="cw-menuwrap">
+            <button type="button" aria-label="Language" data-testid="cowatch-language" onClick={() => setMenu(menu === 'language' ? null : 'language')}>
+              {(movie.languages?.find((l) => l.code === lang)?.label || 'English').slice(0, 2).toUpperCase()}
+            </button>
+            {menu === 'language' && (
+              <span className="cw-menu" role="menu" aria-label="Language">
+                {(movie.languages?.length ? movie.languages : [{ code: 'en', label: 'English', youtubeId: movie.youtubeId }]).map((l) => (
+                  <button key={l.code} type="button" className={l.code === lang ? 'on' : ''}
+                    onClick={() => { setLang(l.code); if (l.youtubeId) setYtId(l.youtubeId); setMenu(null); }}>{l.label}</button>
+                ))}
+                {!movie.languages?.some((l) => l.code === 'hi') && (
+                  <button type="button" disabled title="Hindi full episode is not on the official Hindi channel for this title">Hindi — not available</button>
+                )}
+              </span>
+            )}
+          </span>
           <button type="button" className={cc ? 'on' : ''} aria-label="Captions" aria-pressed={cc} onClick={toggleCc}><I Icon={Captions} size={20} /></button>
           <span className="cw-menuwrap">
             <button type="button" aria-label="Playback speed" onClick={() => setMenu(menu === 'speed' ? null : 'speed')}>{speed}×</button>

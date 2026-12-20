@@ -7,10 +7,10 @@ import { YOUTUBE_LEGAL, ytPoster, ytPosterFallback } from './legalCatalog.js';
 import { EXPANSION } from './catalogExpansion.js';
 import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
-import RetroTV from './components/RetroTV.jsx';
 import CoWatchPlayer from './components/CoWatchPlayer.jsx';
 import { LIVE_CHANNELS, CHANNEL_GROUPS, channelById, seriesOf, parseTitle, displayName, fullDisplayTitle, liveEmbedUrl, liveFallbackUrl } from './liveChannels.js';
 import { tmdbPoster } from './tmdb.js';
+import { POKEMON_SEASONS, POKEMON_UNAVAILABLE, pokemonEpisodeMovie } from './pokemonCatalog.js';
 import './CoWatchClean.css';
 
 // Clean CoWatch: poster shelf only. Legal sources only — official
@@ -81,7 +81,11 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [room, setRoom] = useState(null); // {movie, code, solo}
   const [live, setLive] = useState(null);
   const [shorts, setShorts] = useState(false);
-  const [section, setSection] = useState('movies'); // movies | live | retro — separate sections
+  const [section, setSection] = useState('movies'); // movies | live (Retro/Theater are viewing modes in the player)
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem('cw-view-mode') || 'normal'); // normal | retro | theater
+  const [seat, setSeat] = useState(() => localStorage.getItem('cw-seat') || 'middle'); // front | middle | back
+  const [pokeSeason, setPokeSeason] = useState(null);
+  const [watched, setWatched] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-pokemon-watched') || '[]'); } catch { return []; } });
   const [tmdb, setTmdb] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
   const [camMenu, setCamMenu] = useState(false);
@@ -104,7 +108,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const inviteRoom = params.get('room');
   const inviteMovie = params.get('movie');
   const inviteChannel = params.get('channel');
-  const inviteView = params.get('view'); // live (modern fullscreen) | retro
+  const inviteView = params.get('view'); // legacy retro links open Live in Retro viewing mode
 
   const activeCode = room && !room.solo ? room.code : live && !live.solo ? live.code : null;
   const rtc = useWebRTC(activeCode ? `cowatch-${activeCode}` : null, name,
@@ -118,7 +122,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     }
     if (inviteRoom && inviteChannel && !live) {
       const channel = channelById(inviteChannel);
-      if (channel) setLive({ channel, code: inviteRoom.replace(/^cowatch-/, ''), solo: false, mode: inviteView === 'retro' ? 'retro' : 'live' });
+      if (channel) { setLive({ channel, code: inviteRoom.replace(/^cowatch-/, ''), solo: false }); if (inviteView === 'retro') setViewMode('retro'); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -164,10 +168,57 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rtc.videoSyncPayload]);
 
-  const openLive = (channel, solo, mode = 'live') => {
+  const openLive = (channel, solo) => {
     const code = Math.random().toString(36).slice(2, 8);
-    setLive({ channel, code, solo, mode });
-    if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&channel=${channel.id}&view=${mode}`);
+    setLive({ channel, code, solo });
+    if (!solo) window.history.pushState({}, '', `?mode=cowatch&room=${code}&channel=${channel.id}&view=live`);
+  };
+  const chooseViewMode = (mode) => { setViewMode(mode); localStorage.setItem('cw-view-mode', mode); };
+  const chooseSeat = (next) => {
+    setSeat(next); localStorage.setItem('cw-seat', next);
+    // Theatrical sound per seat: front = loud + wide spatial, back = softer.
+    const conf = { front: { volume: 100, spatial: true }, middle: { volume: 85, spatial: true }, back: { volume: 62, spatial: false } }[next];
+    setSoundVol(conf.volume); setSpatialOn(conf.spatial);
+    window.dispatchEvent(new CustomEvent('cogether:player-sound', { detail: conf }));
+  };
+  const viewModePicker = (
+    <div className="cw2-viewmodes" role="group" aria-label="Viewing mode">
+      {[['normal', 'Normal'], ['retro', 'Retro TV'], ['theater', 'Theater 3D']].map(([mode, label]) => (
+        <button key={mode} type="button" data-testid={`cowatch-view-${mode}`}
+          className={viewMode === mode ? 'on' : ''} aria-pressed={viewMode === mode}
+          onClick={() => chooseViewMode(mode)}>{label}</button>
+      ))}
+      {viewMode === 'theater' && (
+        <span className="cw2-seats" role="group" aria-label="Choose seat">
+          {[['front', 'Front seat'], ['middle', 'Middle seat'], ['back', 'Back seat']].map(([id, label]) => (
+            <button key={id} type="button" data-testid={`cowatch-seat-${id}`}
+              className={seat === id ? 'on' : ''} aria-pressed={seat === id}
+              onClick={() => chooseSeat(id)}>{label}</button>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+  // Normal = fullscreen player. Retro = player on the CRT in the
+  // nostalgic room photo. Theater = player on the cinema screen in an
+  // ultra-realistic 3D theater; seat changes zoom/perspective + sound.
+  const viewingStage = (content) => {
+    if (viewMode === 'retro') return (
+      <div className="cw2-viewstage retro" data-testid="cowatch-stage-retro">
+        <img src="/cowatch/retro-room.webp" alt="1990s Indian living room with CRT TV" />
+        <div className="cw2-view-screen retro-screen">{content}</div>
+      </div>
+    );
+    if (viewMode === 'theater') return (
+      <div className={`cw2-viewstage theater seat-${seat}`} data-testid="cowatch-stage-theater">
+        <div className="cw2-theater-zoom">
+          <img src="/cowatch/theater-room.webp" alt="Ultra realistic 3D cinema theater" />
+          <div className="cw2-view-screen theater-screen">{content}</div>
+        </div>
+        <span className="cw2-seat-label">{seat} seat · theatrical sound</span>
+      </div>
+    );
+    return content;
   };
   const switchChannel = (channel) => {
     setLive((l) => (l ? { ...l, channel } : l));
@@ -182,7 +233,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const camMode = (mode) => { setCamModeState(mode); window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { mode } })); };
   const camSize = (preset) => window.dispatchEvent(new CustomEvent('cogether:camera-options', { detail: { preset } }));
   const playerSound = (detail) => window.dispatchEvent(new CustomEvent('cogether:player-sound', { detail }));
-  const roomButtons = ({ backLabel, onBack, title, sub, invite, extra }) => (
+  const roomButtons = ({ backLabel, onBack, title, sub, invite, extra, solo }) => (
     <div className="cw2-chat-top">
       <div className="cw2-chat-title">
         <button className="cw2-btn ghost cw2-back-btn" onClick={onBack} aria-label={backLabel.replace(/^← /, 'Back to ')}>
@@ -204,7 +255,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         </button>
         {extra}
       </div>
-      <div className="cw2-av-row">
+      {!solo && <div className="cw2-av-row">
         <span className="cw2-live-state">{rtc.connected ? '● Live' : '○ Connecting…'}</span>
         <span className="cw2-av-cluster">
           <button type="button" data-testid="cowatch-toggle-camera"
@@ -275,7 +326,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
             </span>
           )}
         </span>
-      </div>
+      </div>}
     </div>
   );
   const chatPanel = (header, belowHeader = null) => (chatHidden ? (
@@ -315,56 +366,40 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   );
 
   if (live) {
-    const liveInvite = `${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=${live.mode}`;
-    if (live.mode !== 'retro') {
-      // Live TV: modern fullscreen player, YouTube controls hidden,
-      // every button in the chat panel top (solo: slim bar above stage).
-      const header = roomButtons({
-        backLabel: '← Live TV', onBack: () => { setLive(null); setSection('live'); },
-        title: `CH ${live.channel.num} · ${live.channel.name}`,
-        sub: `🔴 LIVE · ${live.channel.group} · ${live.channel.lang} · ${live.channel.rights}`,
-        invite: live.solo ? null : liveInvite,
-        extra: <button className="cw2-btn ghost" onClick={() => setLive({ ...live, mode: 'retro' })}>📺 Retro TV</button>,
-      });
-      const channelList = (
-        <div className="cw2-chat-channels" role="menu" aria-label="Live channels">
-          {LIVE_CHANNELS.map((c) => (
-            <button key={c.id} className={c.id === live.channel.id ? 'on' : ''} onClick={() => switchChannel(c)}>
-              <em>{c.num}</em>{c.name}<i>● LIVE</i></button>
-          ))}
-          <p>Not starting? <a href={liveFallbackUrl(live.channel)} target="_blank" rel="noreferrer">open current live on YouTube</a></p>
-        </div>
-      );
-      return (
-        <div className="cw2 cw2-fullscreen">
-          {!live.solo && chatPanel(header, channelList)}
-          <div className="cw2-full-stage">
-            {live.solo && <div className="cw2-solo-bar">{header}{channelList}</div>}
-            <div className="cw2-live-frame">
-              <iframe key={live.channel.id} title={live.channel.name}
-                allow="autoplay; encrypted-media; fullscreen" allowFullScreen
-                src={liveEmbedUrl(live.channel)} />
-              <div className="cw-shield top cw-yt-cover" aria-hidden="true" />
-              <div className="cw-shield bottom cw-yt-cover" aria-hidden="true" />
-            </div>
-          </div>
-          {!live.solo && cameraOverlay}
-        </div>
-      );
-    }
-    const chat = chatPanel(roomButtons({
-      backLabel: '← Retro TV', onBack: () => { setLive(null); setSection('retro'); },
+    const liveInvite = `${window.location.origin}/?mode=cowatch&room=${live.code}&channel=${live.channel.id}&view=live`;
+    const header = roomButtons({
+      backLabel: '← Live TV', onBack: () => { setLive(null); setSection('live'); },
       title: `CH ${live.channel.num} · ${live.channel.name}`,
-      sub: `🔴 LIVE · ${live.channel.group} · ${live.channel.lang}`,
-      invite: live.solo ? null : liveInvite,
-    }));
+      sub: `🔴 LIVE · ${live.channel.group} · ${live.channel.lang} · ${live.channel.rights}`,
+      invite: live.solo ? null : liveInvite, solo: live.solo,
+    });
+    const channelList = (
+      <div className="cw2-chat-channels" role="menu" aria-label="Live channels">
+        {LIVE_CHANNELS.map((c) => (
+          <button key={c.id} className={c.id === live.channel.id ? 'on' : ''} onClick={() => switchChannel(c)}>
+            <em>{c.num}</em>{c.name}<i>● LIVE</i></button>
+        ))}
+        <p>Not starting? <a href={liveFallbackUrl(live.channel)} target="_blank" rel="noreferrer">open current live on YouTube</a></p>
+      </div>
+    );
+    const livePlayer = (
+      <div className="cw2-live-frame">
+        <iframe key={live.channel.id} title={live.channel.name}
+          allow="autoplay; encrypted-media; fullscreen" allowFullScreen
+          src={liveEmbedUrl(live.channel)} />
+        <div className="cw-shield top cw-yt-cover" aria-hidden="true" />
+        <div className="cw-shield bottom cw-yt-cover" aria-hidden="true" />
+      </div>
+    );
     return (
-      <div className="cw2"><div className="cw2-main">
-        <RetroTV channel={live.channel} solo={live.solo} chat={chat}
-          onChannel={switchChannel} onExit={() => { setLive(null); setSection('retro'); }}
-          connected={rtc.connected} inviteLink={liveInvite} />
+      <div className="cw2 cw2-fullscreen">
+        {!live.solo && chatPanel(header, <>{viewModePicker}{channelList}</>)}
+        <div className="cw2-full-stage">
+          {live.solo && <div className="cw2-solo-bar">{header}{viewModePicker}{channelList}</div>}
+          {viewingStage(livePlayer)}
+        </div>
         {!live.solo && cameraOverlay}
-      </div></div>
+      </div>
     );
   }
   if (room) {
@@ -374,16 +409,16 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       backLabel: '← Movies', onBack: () => setRoom(null),
       title: `${parsed.name}${parsed.episodeLabel ? ` · ${parsed.episodeLabel}` : ''}`,
       sub: `${fullDisplayTitle(m)} · ${m.rights}`,
-      invite: room.solo ? null : inviteLink,
+      invite: room.solo ? null : inviteLink, solo: room.solo,
     });
     return (
       <div className="cw2 cw2-fullscreen">
         <div className={`cw2-room ${room.solo || chatHidden ? "solo" : ""}`}>
-          {!room.solo && chatPanel(header)}
+          {!room.solo && chatPanel(header, viewModePicker)}
           <div className="cw2-stage">
-            {room.solo && <div className="cw2-solo-bar">{header}</div>}
-            <CoWatchPlayer ref={playerRef} movie={m} title={fullDisplayTitle(m)}
-              onSync={room.solo ? undefined : emit} />
+            {room.solo && <div className="cw2-solo-bar">{header}{viewModePicker}</div>}
+            {viewingStage(<CoWatchPlayer ref={playerRef} movie={m} title={fullDisplayTitle(m)}
+              onSync={room.solo ? undefined : emit} />)}
           </div>
         </div>
         {!room.solo && cameraOverlay}
@@ -465,7 +500,6 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <h4>SECTIONS</h4>
           <button className={`cw2-cat ${section === 'movies' ? 'on' : ''}`} onClick={() => setSection('movies')}>🎬 Movies & Series</button>
           <button className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>🔴 Live TV<em>{LIVE_CHANNELS.length}</em></button>
-          <button className={`cw2-cat ${section === 'retro' ? 'on' : ''}`} onClick={() => setSection('retro')}>📺 Retro TV</button>
           <button className="cw2-cat" onClick={() => setShorts(true)}>▶ Shorts</button>
         </div>
         <div className="cw2-side-group">
@@ -491,9 +525,9 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         </>}
         {section !== 'movies' && (
         <div className="cw2-side-group">
-          <h4>{section === 'live' ? 'LIVE CHANNELS' : 'RETRO CHANNELS'}</h4>
+          <h4>LIVE CHANNELS</h4>
           {LIVE_CHANNELS.map((c) => (
-            <button key={c.id} className="cw2-cat" onClick={() => openLive(c, false, section)}>
+            <button key={c.id} className="cw2-cat" onClick={() => openLive(c, false)}>
               {c.num}. {c.name}<em>LIVE</em></button>
           ))}
         </div>
@@ -511,7 +545,6 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <nav className="cw2-sections" aria-label="CoWatch sections">
             <button className={section === 'movies' ? 'on' : ''} onClick={() => setSection('movies')}>Movies</button>
             <button className={section === 'live' ? 'on' : ''} onClick={() => setSection('live')}>🔴 Live TV</button>
-            <button className={section === 'retro' ? 'on' : ''} onClick={() => setSection('retro')}>📺 Retro TV</button>
             <button onClick={() => setShorts(true)}>▶ Shorts</button>
           </nav>
         </div>
@@ -527,39 +560,14 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
                       <span className="cw2-live-badge">● LIVE</span>
                       <b>{c.num}. {c.name}</b><span>{c.lang} · {c.group}</span>
                       <div>
-                        <button className="cw2-btn red" onClick={() => openLive(c, false, 'live')}>Watch with friend</button>
-                        <button className="cw2-btn ghost" onClick={() => openLive(c, true, 'live')}>Solo</button>
+                        <button className="cw2-btn red" onClick={() => openLive(c, false)}>Watch with friend</button>
+                        <button className="cw2-btn ghost" onClick={() => openLive(c, true)}>Solo</button>
                       </div>
                     </article>
                   ))}
                 </div>
               </div>
             ))}
-          </section>
-        )}
-        {section === 'retro' && (
-          <section className="cw2-section-page cw2-retro-page" aria-label="Retro TV">
-            <div className="cw2-retro-hero">
-              <img src="/cowatch/retro-room.webp" alt="1990s Indian living room with CRT TV" />
-              <div className="cw2-retro-hero-copy">
-                <h1>📺 Retro TV</h1>
-                <p>Childhood mode: CRT room, plastic remote, channel surfing. Same live channels, nostalgic screen.</p>
-                <div>
-                  <button className="cw2-btn red" onClick={() => openLive(LIVE_CHANNELS[0], false, 'retro')}>Enter with friend</button>
-                  <button className="cw2-btn ghost" onClick={() => openLive(LIVE_CHANNELS[0], true, 'retro')}>Enter solo</button>
-                </div>
-              </div>
-            </div>
-            <h2>Pick a channel</h2>
-            <div className="cw2-live-grid">
-              {LIVE_CHANNELS.map((c) => (
-                <article key={c.id} className="cw2-live-card retro">
-                  <span className="cw2-live-badge">CH {c.num}</span>
-                  <b>{c.name}</b><span>{c.lang} · {c.group}</span>
-                  <div><button className="cw2-btn ghost" onClick={() => openLive(c, false, 'retro')}>Watch on Retro TV</button></div>
-                </article>
-              ))}
-            </div>
           </section>
         )}
         {section === 'movies' && !filtering && (
@@ -585,6 +593,61 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         {section !== 'movies' ? null : filtering ? (
           <>
             <h2 className="cw2-rowtitle">{items.length} result{items.length === 1 ? '' : 's'}{type !== 'All' ? ` · ${type}` : ''}{lang !== 'All' ? ` · ${lang}` : ''}{genre !== 'All' ? ` · ${genre}` : ''}</h2>
+            {type === 'Cartoon' && !q && (
+              <section className="cw2-pokemon" aria-label="Pokémon seasons">
+                <h2 className="cw2-rowtitle">Pokémon</h2>
+                <p className="cw2-pokemon-note">Exact official episodes · Pokémon TV YouTube · English. Hindi full episodes for Seasons 1–9 are not on the official Hindi channel yet.</p>
+                {!pokeSeason ? (
+                  <div className="cw2-pokemon-seasons">
+                    {POKEMON_SEASONS.map((season) => {
+                      const first = season.episodes[0];
+                      const done = season.episodes.filter(([ep]) => watched.includes(`pokemon-s${season.season}e${ep}`)).length;
+                      return (
+                        <button key={season.season} type="button" className="cw2-pokemon-card"
+                          data-testid={`pokemon-season-${season.season}`}
+                          onClick={() => setPokeSeason(season)}>
+                          <img src={`https://i.ytimg.com/vi/${first[1]}/maxresdefault.jpg`} alt={`Pokémon Season ${season.season} ${season.name}`} loading="lazy" onError={ytPosterFallback} />
+                          <span className="cw2-pokemon-card-copy">
+                            <b>Season {season.season} · {season.name}</b>
+                            <span>{season.region} region · {season.year} · {season.episodes.length} episodes{done ? ` · ${done} watched ✓` : ''}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {POKEMON_UNAVAILABLE.map((n) => (
+                      <div key={n} className="cw2-pokemon-card unavailable" aria-label={`Pokémon Season ${n} not legally free yet`}>
+                        <span className="cw2-pokemon-card-copy"><b>Season {n}</b><span>Not legally free on official YouTube yet</span></span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="cw2-pokemon-episodes">
+                    <button className="cw2-btn ghost" onClick={() => setPokeSeason(null)}>← All Pokémon seasons</button>
+                    <h3>Season {pokeSeason.season} · {pokeSeason.name} <span>({pokeSeason.region} region)</span></h3>
+                    <div className="cw2-pokemon-epgrid">
+                      {pokeSeason.episodes.map((tuple) => {
+                        const movie = pokemonEpisodeMovie(pokeSeason, tuple);
+                        const isWatched = watched.includes(movie.id);
+                        return (
+                          <button key={movie.id} type="button" className={`cw2-pokemon-ep ${isWatched ? 'watched' : ''}`}
+                            data-testid={`pokemon-ep-${tuple[0]}`}
+                            aria-label={`Watch Pokémon Season ${pokeSeason.season} Episode ${tuple[0]} ${tuple[2]}${isWatched ? ' (watched)' : ''}`}
+                            title={tuple[2]}
+                            onClick={() => {
+                              const next = [...new Set([...watched, movie.id])];
+                              setWatched(next); localStorage.setItem('cw-pokemon-watched', JSON.stringify(next));
+                              openRoom(movie, false);
+                            }}>
+                            <span className="cw2-pokemon-epnum">{isWatched ? '✓' : tuple[0]}</span>
+                            <span className="cw2-pokemon-eptitle">{tuple[2]}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
             <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
           </>
         ) : <>
