@@ -110,4 +110,23 @@ ok(theater.includes('0xffb45e') && theater.includes('dark premium tunnel'), 'dar
   ok(hub.includes('participants={{') && hub.includes('rtc.remoteStreams') && hub.includes("viewMode !== 'theater'"), 'hub passes real peers, no duplicate studio overlay in theater');
   ok(server.includes('cameraOn: payload.cameraOn === true') && server.includes('avatarUrl,') && server.includes("['glasses', 'hoodie', 'cap']"), 'server relays camera/avatar/wearable in presence');
 }
+
+// Group theater: 10 people limit (not just two), group faces,
+// sit-together contiguous block, server enforces the same cap.
+{ const faces = fs.readFileSync('client/src/modules/cowatch/components/TheaterFaces.jsx','utf8');
+  const faceLib = fs.readFileSync('client/src/modules/cowatch/components/theaterFaces.js','utf8');
+  const server = fs.readFileSync('server/server.js','utf8');
+  ok(faceLib.includes('THEATER_MAX_PEOPLE = 10') && server.includes('THEATER_MAX_PEOPLE = 10'), '10 people limit client+server in sync');
+  ok(server.includes("socket.emit('theater-full'") && server.includes('members.size >= THEATER_MAX_PEOPLE') && server.includes('theaterLeave(socket)'), 'server refuses 11th theater person, frees slot on leave');
+  ok(faces.includes('groupPeople(self, peers)') && faces.includes('cowatch-group-count') && !faces.includes('peers.slice(0, 3)'), 'group faces show self + up to 9, count badge');
+  ok(theater.includes('cowatch-sit-together') && theater.includes('contiguousSeatBlock') && theater.includes('cowatch-theater-full'), 'sit together + full notice in seat panel');
+  ok(theater.includes('THEATER_MAX_PEOPLE - 1'), 'client caps peer characters at 9');
+  const lib = {};
+  eval(faceLib.replace(/^export /gm, '') + ';lib.THEATER_MAX_PEOPLE=THEATER_MAX_PEOPLE;lib.groupPeople=groupPeople;lib.contiguousSeatBlock=contiguousSeatBlock;');
+  ok(lib.groupPeople({id:'me'}, Array.from({length:15},(_,i)=>({id:i}))).length === 10, 'groupPeople caps at 10 total');
+  const block = lib.contiguousSeatBlock({ rows: 7, seatsPerRow: 11, occupied: [], groupSize: 10 });
+  ok(block.length === 10 && block.every((v,i)=>i===0||v===block[i-1]+1), 'sit-together block fits 10 side by side');
+  const blocked = lib.contiguousSeatBlock({ rows: 7, seatsPerRow: 11, occupied: [5,16,27,38,49,60,71], groupSize: 10 });
+  ok(blocked.length === 0, 'no fake block when every row is split');
+}
 console.log(`cowatch_custom_player ${n}/${n}`);

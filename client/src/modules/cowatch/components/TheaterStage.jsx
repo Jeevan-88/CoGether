@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Armchair, Cookie, DoorOpen, Footprints, Glasses, Popcorn, Shirt, Sparkles } from 'lucide-react';
-import TheaterDuoFaces from './TheaterFaces.jsx';
-import { ledFaceMode, sanitizeAvatarUrl } from './theaterFaces.js';
+import TheaterGroupFaces from './TheaterFaces.jsx';
+import { THEATER_MAX_PEOPLE, contiguousSeatBlock, ledFaceMode, sanitizeAvatarUrl } from './theaterFaces.js';
 
 const SNACKS=[['popcorn','Popcorn',149],['samosa','Samosa (2 pc)',79],['kachori','Kachori (2 pc)',69],['coke','Coke',99],['cookie','Cookie',59]];
 const WEARABLES=[['glasses','3D Glasses',99],['hoodie','CoWatch Hoodie',799],['cap','CoWatch Cap',399]];
@@ -89,6 +89,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [tray, setTray] = useState({});
   const [enhance, setEnhance] = useState(() => localStorage.getItem('cw-enhance') || 'vivid');
   const [peerCount, setPeerCount] = useState(0);
+  const [theaterFull, setTheaterFull] = useState(false); // 10 people limit reached
+  const [insideCount, setInsideCount] = useState(1);
+  const insideCountRef = useRef(1);
+  const [groupSeats, setGroupSeats] = useState([]); // sit-together block (mine or suggested)
   const [aspect, setAspect] = useState('imax70');
   const [panelOpen, setPanelOpen] = useState(true);
   const [selected, setSelected] = useState(-1); // seat-map selection (preview before reserve)
@@ -174,6 +178,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       socket.on?.('theater-presence-request', presence.onPresenceRequest);
       socket.off?.('theater-presence-leave', presence.onPresenceLeave);
       socket.on?.('theater-presence-leave', presence.onPresenceLeave);
+      socket.off?.('theater-full', presence.onTheaterFull);
+      socket.on?.('theater-full', presence.onTheaterFull);
+      socket.off?.('theater-admitted', presence.onTheaterAdmitted);
+      socket.on?.('theater-admitted', presence.onTheaterAdmitted);
       socket.emit?.('theater-presence-request');
       presence.emitPresence();
     };
@@ -189,8 +197,10 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         socket.off?.('theater-presence', presence.onPresence);
         socket.off?.('theater-presence-request', presence.onPresenceRequest);
         socket.off?.('theater-presence-leave', presence.onPresenceLeave);
+        socket.off?.('theater-full', presence.onTheaterFull);
+        socket.off?.('theater-admitted', presence.onTheaterAdmitted);
       }
-      socket.emit?.('theater-presence', { seatIndex: -1, name: selfRef.current.selfName });
+      socket.emit?.('theater-presence', { seatIndex: -1, leaving: true, name: selfRef.current.selfName });
     };
   }, [socket]);
   useEffect(() => {
@@ -771,6 +781,19 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         sitInSeat(idx, false, true); // preset = reserve straight away
       },
       previewSeat: (index) => { if (!occupied.has(index)) sitInSeat(index); },
+      // Sit together: find a contiguous free block for the whole
+      // group (up to 10), preview its middle seat, and suggest the
+      // block to everyone so friends pick the seats beside you.
+      sitTogether: () => {
+        const groupSize = Math.min(THEATER_MAX_PEOPLE,
+          Math.max(insideCountRef.current, 1 + peerFigures.size, 1 + (participantsRef.current?.peers?.length || 0)));
+        const block = contiguousSeatBlock({ rows: ROWS, seatsPerRow: SEAT_X.length,
+          occupied: [...occupied.keys()], groupSize });
+        if (!block.length) return;
+        setGroupSeats(block);
+        sitInSeat(block[Math.floor(block.length / 2)]);
+        setTimeout(() => emitPresence(block), 60);
+      },
       reserveSeat,
       emitPresence: () => emitPresence(),
       standUp,
@@ -793,7 +816,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
       sp.scale.set(1.15, 0.32, 1); return sp;
     };
-    const emitPresence = () => {
+    const emitPresence = (suggested = null) => {
       const s = seats[player.seatIndex];
       socketRef.current?.emit?.('theater-presence', {
         seatIndex: player.seatIndex, row: s?.row ?? -1, num: s?.num ?? 0,
@@ -803,6 +826,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         avatarUrl: sanitizeAvatarUrl(participantsRef.current?.self?.avatarUrl),
         cameraOn: Boolean(participantsRef.current?.self?.cameraOn),
         state: player.mode,
+        ...(Array.isArray(suggested) ? { groupSeats: suggested.slice(0, THEATER_MAX_PEOPLE) } : {}),
       });
     };
     // LED face painting: live camera frame (face crop) or avatar.
@@ -859,6 +883,12 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     };
     const upsertPeer = (id, data) => {
       if (!id || !data || typeof data.seatIndex !== 'number') return;
+      if (Array.isArray(data.groupSeats) && data.groupSeats.length) {
+        setGroupSeats(data.groupSeats.filter((i) => Number.isInteger(i) && seats[i]).slice(0, THEATER_MAX_PEOPLE));
+      }
+      // 10 people limit: you + 9 characters. Extra presence is
+      // ignored here too (server already refuses to relay it).
+      if (!peerFigures.has(id) && data.seatIndex >= 0 && peerFigures.size >= THEATER_MAX_PEOPLE - 1) return;
       const old = peerFigures.get(id);
       if (old) { scene.remove(old.group); if (occupied.get(old.seatIndex) === old.name) occupied.delete(old.seatIndex); peerFigures.delete(id); }
       if (data.seatIndex < 0 || !seats[data.seatIndex]) { setOccupiedList([...occupied.keys()]); setPeerCount(peerFigures.size); return; }
@@ -879,7 +909,15 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     // binding here once meant characters never showed each other
     // in the real invite flow.
     apiRef.current.presence = {
-      onPresence: (data) => upsertPeer(data?.senderId, data),
+      onPresence: (data) => {
+        if (Number.isInteger(data?.count)) { insideCountRef.current = data.count; setInsideCount(data.count); }
+        upsertPeer(data?.senderId, data);
+      },
+      onTheaterFull: () => setTheaterFull(true),
+      onTheaterAdmitted: (data) => {
+        setTheaterFull(false);
+        if (Number.isInteger(data?.count)) { insideCountRef.current = data.count; setInsideCount(data.count); }
+      },
       onPresenceRequest: () => emitPresence(),
       onPresenceLeave: ({ senderId } = {}) => upsertPeer(senderId, { seatIndex: -1 }),
       emitPresence,
@@ -1315,6 +1353,18 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
             onClick={() => { startAmbience(); if (mode === 'preview') apiRef.current?.reserveSeat(); else apiRef.current?.previewSeat(selected); }}>
             {mode === 'seated' ? 'You are seated' : mode === 'preview' ? 'Reserve seat — start movie' : 'Preview seat'} <span aria-hidden="true">→</span>
           </button>
+          <div className="cw2-seat-group">
+            <span data-testid="cowatch-theater-count">
+              {Math.min(THEATER_MAX_PEOPLE, Math.max(insideCount, 1 + peerCount, 1 + (participants?.peers?.length || 0)))}/{THEATER_MAX_PEOPLE} inside
+            </span>
+            <button type="button" data-testid="cowatch-sit-together"
+              onClick={() => apiRef.current?.sitTogether()}>Sit together</button>
+          </div>
+          {theaterFull && (
+            <span className="cw2-theater-full" data-testid="cowatch-theater-full" role="alert">
+              Theater is full — {THEATER_MAX_PEOPLE} people max for now. You can still watch in Normal mode.
+            </span>
+          )}
           <form className="cw2-seat-search" onSubmit={(e) => {
             e.preventDefault();
             const m = seatQuery.trim().toUpperCase().match(/^([A-G])(\d{1,2})$/);
@@ -1334,7 +1384,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
                   return (
                     <button key={i} type="button" disabled={occ}
                       data-testid={`cowatch-map-seat-${'ABCDEFG'[r]}${i + 1}`}
-                      className={`cw2-map-seat ${selected === idx ? 'sel' : ''} ${occ ? 'occ' : ''}`}
+                      className={`cw2-map-seat ${selected === idx ? 'sel' : ''} ${occ ? 'occ' : ''} ${groupSeats.includes(idx) ? 'group' : ''}`}
                       aria-label={`Row ${'ABCDEFG'[r]} Seat ${i + 1}${occ ? ' occupied' : ''}`}
                       onClick={() => apiRef.current?.previewSeat(idx)} />
                   );
@@ -1368,7 +1418,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       )}
       <div className={`cw2-cine-bars ${mode === 'sitting' ? 'on' : ''}`} aria-hidden="true"><span /><span /></div>
       <div className="cw2-theater-vignette" aria-hidden="true" />
-      <TheaterDuoFaces self={participants?.self || { name: selfName, avatarConfig }}
+      <TheaterGroupFaces self={participants?.self || { name: selfName, avatarConfig }}
         peers={participants?.peers || []} multiplayer={Boolean(participants?.multiplayer)} />
       <div className="cw2-theater-crosshair" aria-hidden="true" />
       <div className="cw2-theater-joystick" data-testid="cowatch-theater-joystick" aria-hidden="true">
@@ -1417,7 +1467,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       </div>
       <span className="cw2-seat-label">
         {phase === 'lobby' ? 'Screen 1 lobby' : phase === 'tunnel' ? 'Tunnel' : mode === 'seated' ? seatLabel : `${seat} seat`}
-        {' · theatrical sound'}{lightsDim ? ' · lights dim' : ''}{peerCount ? ` · ${peerCount} inside` : ''}
+        {' · theatrical sound'}{lightsDim ? ' · lights dim' : ''}{peerCount ? ` · ${Math.min(THEATER_MAX_PEOPLE, peerCount + 1)}/${THEATER_MAX_PEOPLE} inside` : ''}
         {worn.length ? ` · wearing ${worn.join(' + ')}` : ''}
       </span>
     </div>

@@ -11,10 +11,10 @@ test.use({
   permissions: ['camera', 'microphone'],
 });
 
-// Multiplayer theater faces: bottom-left duo cutouts (profile avatar
+// Multiplayer theater faces: bottom-left group cutouts (10 max) (profile avatar
 // when camera off, live face cutout when on), friend slot waiting for
 // the invite. Peer character LED face rides the same presence flow.
-test('cowatch theater duo faces: avatar off, live cutout on', async ({ page }) => {
+test('cowatch theater group faces: avatar off, live cutout on, sit together', async ({ page }) => {
   test.setTimeout(900000);
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.route(/fonts\.(googleapis|gstatic)\.com|youtube-nocookie\.com|i\.ytimg\.com/, (r) => r.abort());
@@ -28,7 +28,11 @@ test('cowatch theater duo faces: avatar off, live cutout on', async ({ page }) =
   const duo = page.getByTestId('cowatch-duo-faces');
   await expect(duo).toBeVisible();
   await expect(page.getByTestId('cowatch-duo-self')).toHaveAttribute('data-face-mode', 'avatar');
-  await expect(page.getByTestId('cowatch-duo-waiting')).toContainText('Friend joins here');
+  await expect(page.getByTestId('cowatch-duo-waiting')).toContainText('Friends join here');
+  await expect(page.getByTestId('cowatch-group-count')).toContainText('1/10');
+  await expect(page.getByTestId('cowatch-theater-count')).toContainText('1/10 inside');
+  await page.getByTestId('cowatch-sit-together').evaluate((el) => el.click());
+  await expect(page.getByTestId('cowatch-theater-hud')).toContainText('preview', { timeout: 90000 });
   const box = await duo.boundingBox();
   expect(box.y + box.height).toBeGreaterThan(500); // bottom-left stack, offset while seat panel open
   await page.waitForTimeout(1500);

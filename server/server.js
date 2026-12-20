@@ -2514,6 +2514,16 @@ io.use(async (socket, next) => {
 });
 
 const rooms = new Map();
+// Theater group watch: 10 people max per room for now (keep in sync
+// with THEATER_MAX_PEOPLE in client theaterFaces.js). Presence
+// registry: roomId -> Set of admitted socketIds.
+const THEATER_MAX_PEOPLE = 10;
+const theaterMembers = new Map();
+const theaterLeave = (socket) => {
+  if (!socket.roomId) return;
+  const set = theaterMembers.get(socket.roomId);
+  if (set) { set.delete(socket.id); if (!set.size) theaterMembers.delete(socket.roomId); }
+};
 const onlineUsers = new Map(); // userId -> Set of socketIds
 
 io.on('connection', (socket) => {
@@ -2613,6 +2623,7 @@ io.on('connection', (socket) => {
       return socket.emit('error', { code: 'ROOM_FULL', message: 'Room is full' });
     }
     if (socket.roomId && socket.roomId !== cleanRoomId) {
+      theaterLeave(socket);
       socket.leave(socket.roomId);
       const prev = rooms.get(socket.roomId);
       if (prev) {
@@ -3090,8 +3101,26 @@ io.on('connection', (socket) => {
   });
 
   // Theater presence: seat + profile avatar, relayed only inside the room.
+  // 10 people limit: the 11th person is told the theater is full and
+  // their character is not relayed (they can still watch in Normal).
   socket.on('theater-presence', (payload) => {
     if (!socket.roomId || !payload || typeof payload !== 'object') return;
+    if (payload.leaving === true) { // left Theater (e.g. Normal mode): free the slot
+      theaterLeave(socket);
+      socket.theaterSeat = -1;
+      socket.to(socket.roomId).emit('theater-presence', { senderId: socket.id, seatIndex: -1 });
+      return;
+    }
+    let members = theaterMembers.get(socket.roomId);
+    if (!members) { members = new Set(); theaterMembers.set(socket.roomId, members); }
+    if (!members.has(socket.id)) {
+      if (members.size >= THEATER_MAX_PEOPLE) {
+        socket.emit('theater-full', { limit: THEATER_MAX_PEOPLE, count: members.size });
+        return;
+      }
+      members.add(socket.id);
+      socket.emit('theater-admitted', { limit: THEATER_MAX_PEOPLE, count: members.size });
+    }
     const seatIndex = Number.isInteger(payload.seatIndex) ? Math.max(-1, Math.min(200, payload.seatIndex)) : -1;
     const cfg = payload.avatarConfig && typeof payload.avatarConfig === 'object' ? payload.avatarConfig : null;
     const cleanCfg = cfg ? Object.fromEntries(Object.entries(cfg)
@@ -3105,11 +3134,14 @@ io.on('connection', (socket) => {
       ? payload.avatarUrl : null;
     socket.theaterSeat = seatIndex;
     socket.to(socket.roomId).emit('theater-presence', {
-      senderId: socket.id, seatIndex,
+      senderId: socket.id, seatIndex, count: members.size, limit: THEATER_MAX_PEOPLE,
       name: String(socket.username || payload.name || 'Friend').slice(0, 40),
       avatarConfig: cleanCfg,
       avatarUrl,
       cameraOn: payload.cameraOn === true,
+      ...(Array.isArray(payload.groupSeats)
+        ? { groupSeats: payload.groupSeats.filter((i) => Number.isInteger(i) && i >= 0 && i < 200).slice(0, THEATER_MAX_PEOPLE) }
+        : {}),
     });
   });
   socket.on('theater-presence-request', () => {
@@ -3201,6 +3233,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    theaterLeave(socket);
     if (socket.roomId) socket.to(socket.roomId).emit('theater-presence-leave', { senderId: socket.id });
     metrics.incrementCounter('cogether_socket_disconnect_total', 1);
 

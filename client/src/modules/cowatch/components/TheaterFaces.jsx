@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Mic, MicOff, VideoOff } from 'lucide-react';
 import CogetherAvatarRenderer from '../../auth/CogetherAvatarRenderer.jsx';
 import { PersonSegmenter } from '../../coplay/camera/PersonSegmenter.js';
-import { faceCropFromBounds, ledFaceMode, sanitizeAvatarUrl, smoothCrop } from './theaterFaces.js';
+import { THEATER_MAX_PEOPLE, faceCropFromBounds, groupPeople, ledFaceMode, sanitizeAvatarUrl, smoothCrop } from './theaterFaces.js';
 
 // One shared segmenter for both faces: its queue is serial, so masks
 // can never land on the wrong person.
@@ -15,7 +15,7 @@ const getSegmenter = () => {
 // Live face cutout: smart face crop (segmentation bounds, head +
 // shoulders only) with the background removed by the person mask.
 // Camera off -> profile avatar on an LED-style disc, never blank.
-export function FaceCutout({ person, testId }) {
+export function FaceCutout({ person, testId, frameMs = 66 }) {
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
   const cropRef = useRef(null);
@@ -38,7 +38,7 @@ export function FaceCutout({ person, testId }) {
     const draw = async (t) => {
       if (stopped) return;
       raf = requestAnimationFrame(draw);
-      if (t - last < 66) return; // ~15fps: smooth face, light CPU
+      if (t - last < frameMs) return; // self ~15fps, peers lighter so 10 faces stay smooth
       last = t;
       const video = videoRef.current; const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return;
@@ -78,7 +78,7 @@ export function FaceCutout({ person, testId }) {
     };
     raf = requestAnimationFrame(draw);
     return () => { stopped = true; cancelAnimationFrame(raf); };
-  }, [live]);
+  }, [live, frameMs]);
 
   return (
     <div className={`cw2-face ${live}`} data-testid={testId} data-face-mode={live}>
@@ -101,22 +101,34 @@ export function FaceCutout({ person, testId }) {
   );
 }
 
-// Bottom-left duo: both faces side by side, cut out with no
-// background, while the movie plays. Friend slot waits honestly
-// until the invite is accepted.
-export default function TheaterDuoFaces({ self, peers = [], multiplayer = false }) {
+// Bottom-left group: you + up to 9 friends (10 people limit),
+// faces side by side cut out with no background, while the movie
+// plays. Faces shrink as the group grows so all 10 fit the strip.
+// Friend slot waits honestly until the invite is accepted.
+export default function TheaterGroupFaces({ self, peers = [], multiplayer = false }) {
   if (!multiplayer && !peers.length) return null;
-  const shown = peers.slice(0, 3);
+  const people = groupPeople(self, peers);
+  const shownPeers = people.slice(1);
+  const count = people.length;
+  const faceSize = count <= 2 ? 118 : count <= 5 ? 92 : 72;
   return (
-    <div className="cw2-duo-faces" data-testid="cowatch-duo-faces" aria-label="You and your friend">
-      <FaceCutout person={self} testId="cowatch-duo-self" />
-      {shown.map((p) => <FaceCutout key={p.id} person={p} testId="cowatch-duo-peer" />)}
-      {!shown.length && (
+    <div className="cw2-duo-faces cw2-group-faces" data-testid="cowatch-duo-faces" data-count={count}
+      style={{ '--face-size': `${faceSize}px` }}
+      aria-label={`Watching together, ${count} of ${THEATER_MAX_PEOPLE} people`}>
+      <span className="cw2-group-count" data-testid="cowatch-group-count">{count}/{THEATER_MAX_PEOPLE}</span>
+      <FaceCutout person={people[0]} testId="cowatch-duo-self" />
+      {shownPeers.map((person) => (
+        <FaceCutout key={person.id} person={person} testId="cowatch-duo-peer" frameMs={125} />
+      ))}
+      {!shownPeers.length && (
         <div className="cw2-face waiting" data-testid="cowatch-duo-waiting">
           <span className="cw2-face-waiting">+</span>
-          <span className="cw2-face-name">Friend joins here</span>
+          <span className="cw2-face-name">Friends join here · up to {THEATER_MAX_PEOPLE}</span>
         </div>
       )}
     </div>
   );
 }
+
+// Back-compat alias (duo became group).
+export { TheaterGroupFaces as TheaterDuoFaces };
