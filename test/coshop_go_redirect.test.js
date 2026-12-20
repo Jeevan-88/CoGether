@@ -59,11 +59,10 @@ const allowAll = async () => ({ allowed: true });
 (async () => {
   console.log('CoShop /go redirect suite');
 
-  await check('server catalog snapshot parity with client catalog (36 entries)', async () => {
+  await check('server catalog snapshot parity with client catalog', async () => {
     const client = await import('../client/src/modules/coshop/catalog.js');
     const affiliate = await import('../client/src/modules/coshop/affiliate.js');
-    assert.strictEqual(CATALOG.length, 36);
-    assert.strictEqual(client.CATALOG_PRODUCTS.length, 36);
+    assert.strictEqual(CATALOG.length, client.CATALOG_PRODUCTS.length);
     const serverBySlug = new Map(CATALOG.map((p) => [p.slug, p]));
     for (const p of client.CATALOG_PRODUCTS) {
       const s = serverBySlug.get(p.slug);
@@ -71,14 +70,14 @@ const allowAll = async () => ({ allowed: true });
       assert.strictEqual(s.title, p.title, p.slug);
       assert.strictEqual(s.searchQuery, p.merchant.searchQuery, p.slug);
       assert.strictEqual(s.merchant, p.merchant.name, p.slug);
-      assert.strictEqual(p.affiliate.tag, null, `${p.slug} tag must stay null`);
+      assert.strictEqual(p.affiliate.tag, 'jeevan0f23-21', `${p.slug} tag`);
     }
     assert.strictEqual(AFFILIATE_DISCLOSURE, affiliate.AFFILIATE_DISCLOSURE);
-    assert.strictEqual(affiliate.AFFILIATE_CONFIG.amazonAssociateTag, null);
+    assert.strictEqual(affiliate.AFFILIATE_CONFIG.amazonAssociateTag, 'jeevan0f23-21');
   });
 
-  await check('tag config: unset/placeholder/invalid never activates', () => {
-    assert.strictEqual(getAffiliateTag({}), null);
+  await check('tag config: default approved, empty/placeholder/invalid disables', () => {
+    assert.strictEqual(getAffiliateTag({}), 'jeevan0f23-21');
     assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: '' }), null);
     assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: 'TODO' }), null);
     assert.strictEqual(getAffiliateTag({ AMAZON_ASSOCIATE_TAG: 'yourtag-21' }), null);
@@ -87,8 +86,9 @@ const allowAll = async () => ({ allowed: true });
   });
 
   await check('resolveGoLink unit states', () => {
-    assert.strictEqual(resolveGoLink('yoga-mat-6mm', {}).status, 'not-active');
-    assert.strictEqual(resolveGoLink('yoga-mat-6mm', {}).affiliateUrl, null);
+    assert.strictEqual(resolveGoLink('yoga-mat-6mm', {}).status, 'ready');
+    assert.match(resolveGoLink('yoga-mat-6mm', {}).affiliateUrl, /tag=jeevan0f23-21/);
+    assert.strictEqual(resolveGoLink('yoga-mat-6mm', { AMAZON_ASSOCIATE_TAG: '' }).status, 'not-active');
     assert.strictEqual(resolveGoLink('nope-not-real', {}).status, 'not-found');
     assert.strictEqual(resolveGoLink('../etc', {}).status, 'invalid-slug');
     assert.strictEqual(resolveGoLink('UPPER', {}).status, 'invalid-slug');
@@ -97,7 +97,7 @@ const allowAll = async () => ({ allowed: true });
     assert.match(ready.affiliateUrl, /^https:\/\/www\.amazon\.in\/s\?k=yoga%20mat%206mm%20anti%20skid&tag=approved-21&linkCode=ll1$/);
   });
 
-  await (async () => { const get = makeGet({ env: {}, consumeRateLimit: allowAll }); const base = '';
+  await (async () => { const get = makeGet({ env: { AMAZON_ASSOCIATE_TAG: '' }, consumeRateLimit: allowAll }); const base = '';
     await check('not-active: 503 JSON, disclosure, plain untagged URL, no redirect', async () => {
       const res = await get(`${base}/go/yoga-mat-6mm?p=catalog`);
       assert.strictEqual(res.status, 503);
@@ -106,7 +106,7 @@ const allowAll = async () => ({ allowed: true });
       assert.strictEqual(body.error, 'AFFILIATE_NOT_ACTIVE');
       assert.strictEqual(body.status, 'not-active');
       assert.match(body.disclosure, /Affiliate disclosure/);
-      assert.match(body.message, /not yet active/i);
+      assert.match(body.message, /not active/i);
       assert.match(body.plainMerchantUrl, /^https:\/\/www\.amazon\.in\/s\?k=/);
       assert.ok(!body.plainMerchantUrl.includes('tag='), 'plain link must be untagged');
       assert.ok(!JSON.stringify(body).includes('cogether-21'));
@@ -167,9 +167,9 @@ const allowAll = async () => ({ allowed: true });
       });
   })();
 
-  await check('retailer adapters carry no invented affiliate tags', () => {
+  await check('retailer adapters: Amazon approved tag, others unset', () => {
     const saved = { ...process.env };
-    delete process.env.AMAZON_ASSOCIATE_TAG;
+    delete process.env.AMAZON_ASSOCIATE_TAG; // default approved tag applies
     delete process.env.FLIPKART_AFFILIATE_ID;
     delete process.env.MYNTRA_AFFILIATE_CODE;
     delete process.env.AJIO_AFFILIATE_TAG;
@@ -178,12 +178,12 @@ const allowAll = async () => ({ allowed: true });
       const Flipkart = require('../server/coshop/adapters/FlipkartAdapter');
       const Myntra = require('../server/coshop/adapters/MyntraAdapter');
       const Ajio = require('../server/coshop/adapters/AjioAdapter');
-      assert.strictEqual(new Amazon().associateTag, null);
+      assert.strictEqual(new Amazon().associateTag, 'jeevan0f23-21');
       assert.strictEqual(new Flipkart().affiliateId, null);
       assert.strictEqual(new Myntra().affiliateCode, null);
       assert.strictEqual(new Ajio().affiliateTag, null);
       const url = new Amazon().generateAffiliateUrl({ retailerProductId: 'B000000000' });
-      assert.ok(!url.includes('tag='), `untagged until approved: ${url}`);
+      assert.ok(url.includes('tag=jeevan0f23-21'), `tagged: ${url}`);
     } finally {
       process.env = saved;
     }

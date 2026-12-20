@@ -4,12 +4,12 @@
  * Behaviour (honest by construction — see services/coshop/goRedirect.js):
  *  - malformed slug            -> 400 INVALID_SLUG        (JSON + disclosure)
  *  - slug not in the catalog   -> 404 PRODUCT_NOT_FOUND   (JSON + disclosure)
- *  - AMAZON_ASSOCIATE_TAG unset/invalid (current state: no affiliate
- *    program joined yet)       -> 503 AFFILIATE_NOT_ACTIVE (JSON +
+ *  - AMAZON_ASSOCIATE_TAG empty/invalid (tagging disabled)
+ *                              -> 503 AFFILIATE_NOT_ACTIVE (JSON +
  *                                 disclosure + plain untagged merchant
  *                                 search URL; NEVER a redirect, never a
  *                                 fabricated tag)
- *  - AMAZON_ASSOCIATE_TAG set to an approved tag
+ *  - otherwise (default approved tag / env override)
  *                              -> 302 to the merchant search URL with
  *                                 that single configured tag attached.
  *

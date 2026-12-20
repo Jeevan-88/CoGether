@@ -27,15 +27,15 @@ test('catalog schema is valid and covers every category', () => {
   assert.equal(new Set(slugs).size, slugs.length, 'slugs unique');
 });
 
-test('no invented affiliate tags: config and entries are unset', () => {
-  assert.equal(AFFILIATE_CONFIG.amazonAssociateTag, null);
+test('approved Amazon tag wired in config and entries', () => {
+  assert.equal(AFFILIATE_CONFIG.amazonAssociateTag, 'jeevan0f23-21');
   assert.equal(AFFILIATE_CONFIG.cuelinksPublisherId, 291237);
   assert.equal(AFFILIATE_CONFIG.earnkaroId, 5871621);
   assert.equal(AFFILIATE_CONFIG.admitadPublisherId, 'PID2628886');
   assert.equal(AFFILIATE_CONFIG.goRedirectReady, false);
   for (const p of CATALOG_PRODUCTS) {
-    assert.equal(p.affiliate.tag, null, `${p.slug} tag must stay null until approved`);
-    assert.equal(p.affiliate.status, 'TODO-config');
+    assert.equal(p.affiliate.tag, 'jeevan0f23-21', `${p.slug} tag`);
+    assert.equal(p.affiliate.status, 'active');
     assert.equal(p.disclosureRequired, true);
     assert.equal(p.price.isLive, false, `${p.slug} price must not claim to be live`);
     for (const banned of ['rating', 'reviews', 'reviewCount', 'discount', 'originalPrice']) {
@@ -55,15 +55,16 @@ test('validator rejects invented tags and fabricated fields', () => {
   assert.ok(errors.some((e) => /rating/.test(e)), errors.join('; '));
 });
 
-test('/go/<slug> fails honestly while no tag is configured', () => {
+test('/go/<slug> ready with approved tag; plain link stays untagged', () => {
   const resolved = resolveGoLink('yoga-mat-6mm');
-  assert.equal(resolved.status, 'not-active');
-  assert.equal(resolved.href, null);
-  assert.match(resolved.message, /Continue to Amazon India/);
-  assert.match(resolved.disclosure, /commission/i);
-  // Plain merchant link is untagged.
+  assert.equal(resolved.status, 'ready');
+  assert.match(resolved.href, /tag=jeevan0f23-21/);
+  assert.match(resolved.disclosure, /Amazon Associate/i);
   assert.match(resolved.plainMerchantUrl, /^https:\/\/www\.amazon\.in\/s\?k=/);
   assert.ok(!resolved.plainMerchantUrl.includes('tag='));
+  const off = resolveGoLink('yoga-mat-6mm', { amazonAssociateTag: null });
+  // entry tag still applies via catalog; explicit empty config + no entry covered server-side
+  assert.equal(off.status, 'ready');
 });
 
 test('/go/<slug> unknown slug and future approved-tag behaviour', () => {

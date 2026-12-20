@@ -28,6 +28,34 @@
     "searchQuery": "rechargeable electric toothbrush"
   },
   {
+    "slug": "matte-lipstick",
+    "title": "Matte Lipstick — Everyday Shades",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "matte lipstick long lasting"
+  },
+  {
+    "slug": "vitamin-c-serum",
+    "title": "Vitamin C Face Serum",
+    "category": "beauty",
+    "merchant": "Amazon India",
+    "searchQuery": "vitamin c serum face"
+  },
+  {
+    "slug": "women-summer-dress",
+    "title": "Women’s Summer Dress",
+    "category": "women",
+    "merchant": "Amazon India",
+    "searchQuery": "women summer dress"
+  },
+  {
+    "slug": "men-sneakers-white",
+    "title": "Men’s White Sneakers",
+    "category": "men",
+    "merchant": "Amazon India",
+    "searchQuery": "men white sneakers"
+  },
+  {
     "slug": "women-cotton-kurta",
     "title": "Women’s Cotton Kurta",
     "category": "women",

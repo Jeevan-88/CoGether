@@ -1,26 +1,16 @@
 /**
  * CoShop affiliate plumbing (client side).
  *
- * Cuelinks joined + channel verified (publisher 291237). Every merchant
- * link is wrapped in Cuelinks linksredirect deep-link format:
- * https://linksredirect.com/?pub_id=291237&source=linkkit&url=<encoded>
- * (documented Cuelinks linkkit format; campaign approval per merchant
- * still decides commission). Amazon Associates tag still null — not invented.
- * The server endpoint
- * GET /go/<slug> now exists (server/routes/coshop.js): it answers an
- * honest 503 not-active until the SINGLE server config value
- * AMAZON_ASSOCIATE_TAG is set to an approved tag after Jeevan completes
- * signup (PAN + bank for Amazon Associates India / Cuelinks / EarnKaro /
- * Admitad), then 302-redirects with that tag. The CoShop panel asks the
- * server (?format=json) so no client change is needed at activation.
- * The IDs below stay null: client-side links remain plain untagged
- * merchant links (nothing earns commission, nothing claims otherwise).
- * `goRedirectReady` stays false because showroom products are not all
- * catalog slugs, so their direct links must not route through /go.
+ * Cuelinks joined + channel verified (publisher 291237) for non-Amazon
+ * merchants: linksredirect deep links. Amazon links go direct to
+ * Amazon.in with Jeevan's Associates StoreID/tracking tag attached
+ * (never double-wrapped through Cuelinks, so Amazon attribution is clean).
+ * Server GET /go/<slug> uses AMAZON_ASSOCIATE_TAG (same tag in
+ * .env.example) and 302-redirects tagged. `goRedirectReady` stays false
+ * because showroom products are not all catalog slugs.
  */
 export const AFFILIATE_CONFIG = {
-  // TODO(Jeevan): replace placeholders after program approval.
-  amazonAssociateTag: null, // e.g. 'yourtag-21' once approved
+  amazonAssociateTag: 'jeevan0f23-21', // Amazon Associates StoreID (public tracking tag)
   cuelinksPublisherId: 291237, // verified channel cogether.tech
   earnkaroId: 5871621,
   admitadPublisherId: 'PID2628886',
@@ -36,11 +26,11 @@ export const AFFILIATE_PROGRAMS = [
   { id: 'cuelinks', name: 'Cuelinks', signupUrl: 'https://www.cuelinks.com/', status: 'joined', configKey: 'cuelinksPublisherId', note: 'Amazon/Myntra/Nykaa via one network — join first' },
   { id: 'earnkaro', name: 'EarnKaro', signupUrl: 'https://earnkaro.com/', status: 'joined', configKey: 'earnkaroId', note: 'Fashion/beauty deals — join first' },
   { id: 'admitad', name: 'Admitad', signupUrl: 'https://www.admitad.com/in/', status: 'joined', configKey: 'admitadPublisherId', note: 'AJIO/Myntra programs' },
-  { id: 'amazon', name: 'Amazon Associates India', signupUrl: 'https://affiliate-program.amazon.in/', status: 'not-joined', configKey: 'amazonAssociateTag', note: 'Direct later — 3 sales in 180 days clock' },
+  { id: 'amazon', name: 'Amazon Associates India', signupUrl: 'https://affiliate-program.amazon.in/', status: 'joined', configKey: 'amazonAssociateTag', note: 'Direct tagged Amazon.in links' },
 ];
 
 export const AFFILIATE_DISCLOSURE =
-  'Affiliate links may earn CoGether a commission at no extra cost to you.';
+  'Affiliate disclosure: As an Amazon Associate, CoGether earns from qualifying purchases. Other affiliate links may also earn a commission at no extra cost to you. Prices shown are indicative — the retailer sets the live price and availability. Checkout happens on the retailer site.';
 
 export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 
@@ -68,24 +58,35 @@ export function goLink(productOrSlug, placement = 'catalog') {
 export function outboundHref(product, placement = 'catalog') {
   if (AFFILIATE_CONFIG.goRedirectReady) return goLink(product, placement);
   const direct = product?.affiliateUrl || product?.productUrl || product?.url;
-  if (direct) return cuelinksLink(withAmazonTag(direct), placement);
+  if (direct) {
+    const tagged = withAmazonTag(direct);
+    // Amazon direct (tagged); already-wrapped/other merchants unchanged/Cuelinks.
+    return tagged !== direct || /linksredirect\.com/.test(direct)
+      ? tagged
+      : cuelinksLink(direct, placement);
+  }
   const query = product?.title || product?.name || product?.brand || 'shopping';
-  return cuelinksLink(withAmazonTag(`https://www.amazon.in/s?k=${encodeURIComponent(query)}`), placement);
+  return amazonLink(query);
 }
 
 export function withAmazonTag(url) {
   const tag = AFFILIATE_CONFIG.amazonAssociateTag;
-  if (!tag || !/^https:\/\/(www\.)?amazon\.in\//.test(String(url))) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}tag=${encodeURIComponent(tag)}&linkCode=ll1`;
+  if (!tag) return url;
+  try {
+    const u = new URL(String(url));
+    if (!/^(www\.)?amazon\.in$/i.test(u.hostname)) return url;
+    u.searchParams.set('tag', tag);
+    u.searchParams.set('linkCode', 'll1');
+    return u.toString();
+  } catch { return url; }
 }
 
-/** Amazon search/product link, Cuelinks-wrapped affiliate. */
+/** Amazon search/product link, direct with Associates tag. */
 export function amazonLink(query, asin = null) {
   const base = asin
     ? `https://www.amazon.in/dp/${asin}`
     : `https://www.amazon.in/s?k=${encodeURIComponent(query)}`;
-  return cuelinksLink(withAmazonTag(base), 'coshop-amazon');
+  return withAmazonTag(base);
 }
 
 /** Cuelinks deep link wrapping any merchant URL (publisher 291237). */
@@ -96,15 +97,16 @@ export function cuelinksLink(merchantUrl, subid = 'coshop') {
 }
 
 export const MERCHANTS = {
-  Amazon: { name: 'Amazon', searchUrl: (q) => `https://www.amazon.in/s?k=${encodeURIComponent(q)}` },
+  Amazon: { name: 'Amazon', searchUrl: (q) => amazonLink(q) },
   Myntra: { name: 'Myntra', searchUrl: (q) => `https://www.myntra.com/${slugify(q)}` },
   Nykaa: { name: 'Nykaa', searchUrl: (q) => `https://www.nykaa.com/search/result/?q=${encodeURIComponent(q)}` },
   Flipkart: { name: 'Flipkart', searchUrl: (q) => `https://www.flipkart.com/search?q=${encodeURIComponent(q)}` },
   AJIO: { name: 'AJIO', searchUrl: (q) => `https://www.ajio.com/search/?text=${encodeURIComponent(q)}` },
 };
 
-/** Real merchant search link for a product, wrapped as Cuelinks affiliate. */
+/** Merchant affiliate link: Amazon direct+tagged, others Cuelinks. */
 export function merchantAffiliateLink(merchant, query, subid = 'coshop') {
+  if (!merchant || merchant === 'Amazon' || merchant === 'Amazon India') return amazonLink(query);
   const m = MERCHANTS[merchant] || MERCHANTS.Amazon;
   return cuelinksLink(m.searchUrl(query), subid);
 }

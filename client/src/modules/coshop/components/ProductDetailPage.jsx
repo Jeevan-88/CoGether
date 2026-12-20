@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import './ProductDetailPage.css';
 import { recommendationsFor, fmtMoney } from '../storefront.js';
-import { AFFILIATE_LINK_REL } from '../affiliate.js';
+import { AFFILIATE_LINK_REL, amazonLink } from '../affiliate.js';
 
 export const LSKD_LEGGINGS_PRODUCT = {
   id: 'lskd-fusion-legging',
@@ -352,7 +352,7 @@ export default function ProductDetailPage({
                   window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer');
                 } else {
                   handleAddToCartClick();
-                  window.open(`https://www.amazon.in/s?k=${encodeURIComponent(product.title)}`, '_blank', 'noopener,noreferrer');
+                  window.open(amazonLink(product.title), '_blank', 'noopener,noreferrer');
                 }
               }}
             >

@@ -2,11 +2,8 @@
  * CoShop curated affiliate catalog (client side, content-as-code).
  *
  * HONESTY RULES — read before editing:
- * - No affiliate program is joined yet. Every entry's affiliate tag is
- *   null and marked TODO-config. NEVER invent a tag/ID: when Jeevan is
- *   approved (Amazon Associates India / Cuelinks / EarnKaro / Admitad —
- *   signup needs his PAN + bank details), put the approved ID in
- *   AFFILIATE_CONFIG (affiliate.js), not in individual entries.
+ * - Amazon Associates is joined; the approved StoreID/tracking tag lives
+ *   in AFFILIATE_CONFIG (affiliate.js) and is copied onto entries here.
  * - Prices are INDICATIVE ranges for the product type in India, not live
  *   prices. `price.isLive` is always false until a real merchant feed
  *   exists; UI must label them "indicative — verify at merchant".
@@ -22,7 +19,7 @@
  *   price: { currency:'INR', indicativeMin, indicativeMax, isLive:false,
  *            note },
  *   merchant: { name, searchQuery },
- *   affiliate: { network, tag:null, status:'TODO-config' },
+ *   affiliate: { network, tag, status:'active' },
  *   media: { icon, image:null },   // icon = CategoryArt3D id
  *   disclosureRequired: true
  * }
@@ -54,8 +51,7 @@ function entry(slug, title, description, category, indicativeMin, indicativeMax,
     keywords,
     price: { currency: 'INR', indicativeMin, indicativeMax, isLive: false, note: PRICE_NOTE },
     merchant: { name: MERCHANT, searchQuery },
-    // TODO-config: tag stays null until a program approves CoGether.
-    affiliate: { network: 'amazon-associates-india', tag: null, status: 'TODO-config' },
+    affiliate: { network: 'amazon-associates-india', tag: AFFILIATE_CONFIG.amazonAssociateTag, status: 'active' },
     media: { icon: category, image: null },
     disclosureRequired: true
   };
@@ -233,8 +229,7 @@ export function searchCatalogProducts(query = '', { category = 'all' } = {}) {
  *
  * Returns { status, product, href, plainMerchantUrl, disclosure, message }
  * - 'not-found'  : slug not in catalog; href null.
- * - 'not-active' : product exists but no affiliate tag is configured yet
- *                  (current state for everything). href is null so the UI
+ * - 'not-active' : no affiliate tag configured. href is null so the UI
  *                  must show the honest "link not yet active" state;
  *                  plainMerchantUrl is an untagged merchant search link
  *                  the UI may offer, labelled as earning no commission.

@@ -4,9 +4,11 @@
  * scenario built from catalog ranges, labelled as such in UI.
  * Coupons are only ones the user pastes themselves — none invented.
  */
+import { amazonLink } from './affiliate.js';
+
 export const MERCHANTS = [
   { id: 'amazon', name: 'Amazon', color: '#f59e0b', strengths: ['home','fitness','baby-toddler','sporting','food-drinks','toys-games','pet-supplies','beauty','men','women'],
-    searchUrl: (q) => `https://www.amazon.in/s?k=${encodeURIComponent(q)}` },
+    searchUrl: (q) => amazonLink(q) },
   { id: 'myntra', name: 'Myntra', color: '#ec4899', strengths: ['women','men','beauty','sporting'],
     searchUrl: (q) => `https://www.myntra.com/${encodeURIComponent(q.toLowerCase().replace(/\s+/g, '-'))}` },
   { id: 'nykaa', name: 'Nykaa', color: '#be185d', strengths: ['beauty','women'],

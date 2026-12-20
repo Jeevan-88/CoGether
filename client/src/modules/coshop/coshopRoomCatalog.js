@@ -11,9 +11,7 @@
  *    - `suggestions`: strictly segregated companion items belonging ONLY to that compartment
  */
 
-// No affiliate tag is configured yet (see affiliate.js placeholder config):
-// links are plain Amazon.in links and earn no commission until Jeevan's
-// approved Associates tag is added there.
+// Amazon.in links carry Jeevan's approved Associates tag (affiliate.js).
 import { amazonLink as amzLink } from './affiliate.js';
 
 export const SHOWROOM_CATEGORIES = [

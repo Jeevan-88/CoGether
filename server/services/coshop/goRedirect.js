@@ -1,12 +1,9 @@
 /**
  * CoShop /go/<slug> resolution (server side).
  *
- * Single activation switch: the AMAZON_ASSOCIATE_TAG environment variable
- * (already declared in .env.example). No affiliate program is joined yet,
- * so the variable must stay unset/empty — NEVER invent a tag. When Jeevan
- * is approved (Amazon Associates India signup needs his PAN + bank
- * details), setting that one value on the server activates every /go link;
- * no code or catalog change is needed.
+ * AMAZON_ASSOCIATE_TAG env var overrides the default below (Jeevan's
+ * approved Amazon Associates StoreID, also in .env.example). Setting it
+ * empty explicitly disables tagging (honest not-active state).
  *
  * catalog.json is a snapshot of the client catalog
  * (client/src/modules/coshop/catalog.js: slug/title/category/merchant/
@@ -21,7 +18,8 @@ const CATALOG = require('./catalog.json');
 // Must stay identical to AFFILIATE_DISCLOSURE in
 // client/src/modules/coshop/affiliate.js (parity asserted in tests).
 const AFFILIATE_DISCLOSURE =
-  'Affiliate disclosure: CoGether has not joined an affiliate program yet, so CoShop links currently earn no commission. Once a program is active, links marked as affiliate links may earn CoGether a commission at no extra cost to you. Prices shown are indicative — the retailer sets the live price and availability, so check them on the retailer site. Checkout happens on the retailer, not on CoShop.';
+  'Affiliate disclosure: As an Amazon Associate, CoGether earns from qualifying purchases. Other affiliate links may also earn a commission at no extra cost to you. Prices shown are indicative — the retailer sets the live price and availability. Checkout happens on the retailer site.';
+const DEFAULT_AMAZON_ASSOCIATE_TAG = 'jeevan0f23-21';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Amazon associate tags look like "storename-21". Accept the general
@@ -35,7 +33,7 @@ const bySlug = new Map(CATALOG.map((p) => [p.slug, p]));
 function getAffiliateTag(env = process.env) {
   const raw = typeof env?.AMAZON_ASSOCIATE_TAG === 'string'
     ? env.AMAZON_ASSOCIATE_TAG.trim()
-    : '';
+    : DEFAULT_AMAZON_ASSOCIATE_TAG;
   if (!raw || !TAG_RE.test(raw) || PLACEHOLDER_TAG_RE.test(raw)) return null;
   return raw;
 }
@@ -75,10 +73,9 @@ function resolveGoLink(slug, env = process.env) {
       status: 'not-active', product, plainMerchantUrl: plain,
       affiliateUrl: null, disclosure: AFFILIATE_DISCLOSURE,
       message:
-        'This affiliate link is not yet active — CoGether has not joined ' +
-        'the merchant’s affiliate program yet, so no commission is earned. ' +
-        'You can still search for this product on the merchant site using ' +
-        'the plain (untagged) link.'
+        'This affiliate link is not active (tagging disabled), so no ' +
+        'commission is earned. You can still search for this product on ' +
+        'the merchant site using the plain (untagged) link.'
     };
   }
   return {
@@ -101,5 +98,6 @@ module.exports = {
   AFFILIATE_DISCLOSURE,
   getAffiliateTag,
   resolveGoLink,
-  sanitizePlacement
+  sanitizePlacement,
+  DEFAULT_AMAZON_ASSOCIATE_TAG
 };

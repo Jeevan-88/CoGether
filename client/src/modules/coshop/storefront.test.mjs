@@ -14,7 +14,8 @@ test('every storefront product: real image on disk + real merchant link', () => 
   for (const p of STOREFRONT_PRODUCTS) {
     assert.ok(p.image?.startsWith('/coshop/products/'), p.id);
     assert.ok(existsSync(new URL(`../../../public${p.image}`, import.meta.url)), `${p.id} image missing: ${p.image}`);
-    assert.match(p.affiliateUrl, /^https:\/\/linksredirect\.com\/\?pub_id=291237&source=linkkit&url=/, p.id);
+    if (p.retailerName === 'Amazon') assert.match(p.affiliateUrl, /^https:\/\/www\.amazon\.in\/s\?k=.*tag=jeevan0f23-21/, p.id);
+    else assert.match(p.affiliateUrl, /^https:\/\/linksredirect\.com\/\?pub_id=291237&source=linkkit&url=/, p.id);
     assert.ok(['Amazon','Myntra','Nykaa','Flipkart'].includes(p.retailerName), p.id);
     assert.ok(p.description?.length > 30, p.id);
     assert.ok(p.category && p.categoryLabel, p.id);
@@ -40,7 +41,10 @@ test('all four merchants present', () => {
 test('marketplace offers + recommendations, no fake prices/ratings', () => {
   for (const p of STOREFRONT_PRODUCTS) {
     assert.ok(p.offers.length >= 2, p.id);
-    for (const o of p.offers) assert.match(o.affiliateUrl, /linksredirect\.com\/\?pub_id=291237/, p.id);
+    for (const o of p.offers) {
+      if (o.merchant === 'Amazon') assert.match(o.affiliateUrl, /amazon\.in.*tag=jeevan0f23-21/, p.id);
+      else assert.match(o.affiliateUrl, /linksredirect\.com\/\?pub_id=291237/, p.id);
+    }
     assert.equal(p.offers.filter((o) => o.priceValue != null).length, 1, p.id);
     assert.equal(p.rating, null, p.id);
   }

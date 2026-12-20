@@ -43,8 +43,10 @@ class AmazonAdapter extends RetailerAdapter {
       }
     });
 
-    // No invented tags: null until Amazon Associates approval sets the env var.
-    this.associateTag = process.env.AMAZON_ASSOCIATE_TAG || null;
+    // Approved StoreID default; env overrides, empty env disables.
+    this.associateTag = process.env.AMAZON_ASSOCIATE_TAG === undefined
+      ? 'jeevan0f23-21'
+      : (process.env.AMAZON_ASSOCIATE_TAG || null);
   }
 
   generateAffiliateUrl(product, tag = this.associateTag) {

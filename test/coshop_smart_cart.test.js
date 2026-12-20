@@ -7,7 +7,7 @@ const lip=CATALOG_PRODUCTS.find(p=>p.slug==='matte-lipstick');
 const wash=CATALOG_PRODUCTS.find(p=>p.slug==='gentle-foaming-cleanser');
 const dress=CATALOG_PRODUCTS.find(p=>p.slug==='women-summer-dress');
 t('lipstick+facewash+dress in catalog',()=>{assert(lip&&wash&&dress);});
-t('catalog valid, no invented tags',()=>{assert.deepEqual(validateCatalog(),[]);assert.equal(AFFILIATE_CONFIG.amazonAssociateTag,null);});
+t('catalog valid, approved Amazon tag',()=>{assert.deepEqual(validateCatalog(),[]);assert.equal(AFFILIATE_CONFIG.amazonAssociateTag,'jeevan0f23-21');});
 t('beauty->Nykaa fashion->Myntra',()=>{assert.equal(bestMerchantFor(lip).id,'nykaa');assert.equal(bestMerchantFor(dress).id,'myntra');});
 const split=analyseSplitCart([{...lip,quantity:1},{...wash,quantity:1},{...dress,quantity:1}]);
 t('split groups + saving',()=>{assert.equal(split.groups.length,2);assert(split.estimatedSaving>0);assert(split.note.includes('Indicative'));});
@@ -16,5 +16,5 @@ t('coupon best + minSpend respected',()=>{const ny=withCoupon.find(g=>g.merchant
  assert.equal(withCoupon.find(g=>g.merchant.id==='myntra').coupon,null);assert(payableTotal(withCoupon)<split.splitIndicative);});
 t('no coupon invented when none pasted',()=>{assert(analyseCoupons(split.groups,[]).every(g=>g.coupon===null));});
 t('tracking target',()=>{assert.equal(trackStatus({target:300,history:[{price:500},{price:299}]}).hitTarget,true);});
-t('affiliate programs prepared not joined',()=>{assert(AFFILIATE_PROGRAMS.length>=4);assert(AFFILIATE_PROGRAMS.every(p=>['joined','not-joined'].includes(p.status)&&p.signupUrl.startsWith('https://'))); assert(AFFILIATE_PROGRAMS.filter(p=>p.status==='joined').length===3);});
+t('affiliate programs prepared not joined',()=>{assert(AFFILIATE_PROGRAMS.length>=4);assert(AFFILIATE_PROGRAMS.every(p=>['joined','not-joined'].includes(p.status)&&p.signupUrl.startsWith('https://'))); assert(AFFILIATE_PROGRAMS.filter(p=>p.status==='joined').length===4);});
 console.log(`coshop_smart_cart ${n}/${n}`);

@@ -3,6 +3,26 @@
  * Ensures every incoming product adheres strictly to the single unified CoShop Product Model.
  */
 
+const DEFAULT_AMAZON_ASSOCIATE_TAG = 'jeevan0f23-21';
+function amazonAffiliateUrl(url) {
+  const tag = process.env.AMAZON_ASSOCIATE_TAG === undefined
+    ? DEFAULT_AMAZON_ASSOCIATE_TAG : process.env.AMAZON_ASSOCIATE_TAG;
+  if (!tag || !url) return url || '';
+  try {
+    const u = new URL(url);
+    if (!/^(www\.)?amazon\.in$/i.test(u.hostname)) return url;
+    u.searchParams.set('tag', tag);
+    u.searchParams.set('linkCode', 'll1');
+    return u.toString();
+  } catch { return url; }
+}
+function tagOffer(offer) {
+  if (!offer || typeof offer !== 'object') return offer;
+  const isAmazon = offer.retailerId === 'amazon' || /amazon\.in/i.test(offer.productUrl || '');
+  if (!isAmazon) return offer;
+  return { ...offer, affiliateUrl: amazonAffiliateUrl(offer.affiliateUrl || offer.productUrl || '') };
+}
+
 function validateAndNormalizeProduct(item) {
   if (!item || typeof item !== 'object') {
     throw new Error('Invalid product entity provided to normalization pipeline');
@@ -63,7 +83,7 @@ function validateAndNormalizeProduct(item) {
     retailerData: typeof item.retailerData === 'object' && item.retailerData !== null ? item.retailerData : {},
 
     // Comparison container
-    offers: Array.isArray(item.offers) ? item.offers : [
+    offers: Array.isArray(item.offers) ? item.offers.map(tagOffer) : [
       {
         retailerId: item.retailerId || 'unknown',
         retailerName: item.retailerName || 'Retailer',
@@ -75,7 +95,7 @@ function validateAndNormalizeProduct(item) {
         deliveryEstimate: item.deliveryEstimate || '2-4 Days',
         shippingInfo: item.shippingInfo || 'Standard Delivery',
         productUrl: item.productUrl || '',
-        affiliateUrl: item.affiliateUrl || item.productUrl || '',
+        affiliateUrl: amazonAffiliateUrl(item.affiliateUrl || item.productUrl || ''),
         lastUpdated: item.lastUpdated || new Date().toISOString()
       }
     ]
