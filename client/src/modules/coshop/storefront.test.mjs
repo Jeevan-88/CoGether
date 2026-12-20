@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts } from './storefront.js';
+import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, recommendationsFor } from './storefront.js';
 
 test('parseMoney keeps decimals (₹1,350.00 bug)', () => {
   assert.equal(parseMoney('₹1,350.00'), 1350);
@@ -35,4 +35,18 @@ test('filter: category, price band, sort, search', () => {
 test('all four merchants present', () => {
   const m = new Set(STOREFRONT_PRODUCTS.map((p) => p.retailerName));
   for (const x of ['Amazon','Myntra','Nykaa','Flipkart']) assert.ok(m.has(x), x);
+});
+
+test('marketplace offers + recommendations, no fake prices/ratings', () => {
+  for (const p of STOREFRONT_PRODUCTS) {
+    assert.ok(p.offers.length >= 2, p.id);
+    for (const o of p.offers) assert.match(o.affiliateUrl, /linksredirect\.com\/\?pub_id=291237/, p.id);
+    assert.equal(p.offers.filter((o) => o.priceValue != null).length, 1, p.id);
+    assert.equal(p.rating, null, p.id);
+  }
+  const serum = STOREFRONT_PRODUCTS.find((p) => p.id === 'boj-glow-serum');
+  assert.deepEqual(serum.offers.map((o) => o.merchant), ['Nykaa', 'Amazon', 'Myntra']);
+  const recs = recommendationsFor(serum);
+  assert.equal(recs.length, 8);
+  assert.ok(recs.every((r) => r.id !== serum.id));
 });

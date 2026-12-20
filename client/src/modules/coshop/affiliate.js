@@ -100,6 +100,7 @@ export const MERCHANTS = {
   Myntra: { name: 'Myntra', searchUrl: (q) => `https://www.myntra.com/${slugify(q)}` },
   Nykaa: { name: 'Nykaa', searchUrl: (q) => `https://www.nykaa.com/search/result/?q=${encodeURIComponent(q)}` },
   Flipkart: { name: 'Flipkart', searchUrl: (q) => `https://www.flipkart.com/search?q=${encodeURIComponent(q)}` },
+  AJIO: { name: 'AJIO', searchUrl: (q) => `https://www.ajio.com/search/?text=${encodeURIComponent(q)}` },
 };
 
 /** Real merchant search link for a product, wrapped as Cuelinks affiliate. */

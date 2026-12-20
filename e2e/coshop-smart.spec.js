@@ -28,6 +28,10 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await expect(page.getByTestId('pdp-price')).toContainText('1,350.00', { timeout: 20000 });
   await expect(page.getByTestId('coshop-product-detail-page')).not.toContainText('135000');
   await expect(page.getByTestId('coshop-product-detail-page')).not.toContainText('Size');
+  await expect(page.getByTestId('pdp-marketplace-offers')).toContainText('Nykaa');
+  await expect(page.getByTestId('pdp-marketplace-offers')).toContainText('Amazon');
+  await expect(page.getByTestId('pdp-reviews')).toContainText('Reviews');
+  await expect(page.getByTestId('pdp-recommendations')).toContainText('You may also like');
   await page.getByTestId('coshop-product-detail-page').screenshot({ path: 'workspace/coplay-screenshots/coshop-pdp.png', timeout: 30000 });
   await page.goBack().catch(() => {});
   await page.goto('/coshop');

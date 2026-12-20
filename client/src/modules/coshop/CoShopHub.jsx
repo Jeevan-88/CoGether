@@ -166,7 +166,9 @@ export default function CoShopHub({
       thumbnail: ownImages[0],
       description: prod.description || prod.title || prod.name,
       retailerName: prod.retailerName || prod.store || 'Amazon India',
-      affiliateUrl: prod.affiliateUrl || prod.productUrl || null
+      affiliateUrl: prod.affiliateUrl || prod.productUrl || null,
+      category: prod.category || null, categoryLabel: prod.categoryLabel || null,
+      offers: prod.offers || null
     });
     setActiveView('product');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -794,32 +796,34 @@ export default function CoShopHub({
       {activeView === 'discovery' && (
         <section className="coshop-sale-hero" data-testid="coshop-smart-hero" aria-label="Sale">
           <div className="coshop-sale-hero-main">
-            <div className="coshop-sale-scene" aria-hidden="true">
-              <img className="coshop-sale-float f1" src="/coshop/products/glow-serum-propolis-niacinamide-1-front.webp" alt="" />
-              <img className="coshop-sale-float f2" src="/coshop/products/packshot_women_heels.jpg" alt="" />
-              <img className="coshop-sale-float f3" src="/coshop/products/Tomato_Candle_Front_8oz_35c207ac-da46-47bc-91c4-c545072c0e88.png" alt="" />
-              <img className="coshop-sale-float f4" src="/coshop/products/packshot_jbl_obsidian.jpg" alt="" />
+            <div className="coshop-sale-copy">
+              <span className="coshop-sale-eyebrow">CoShop · Amazon · Myntra · Nykaa · Flipkart · AJIO</span>
+              <h1>Big sale,<br />smart cart.</h1>
+              <p>Real products, sharp photos, every marketplace price in one place.</p>
+              <div className="coshop-smart-hero-ctas">
+                <button type="button" className="coshop-sale-shop-btn"
+                  onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
+                  Shop now
+                </button>
+                <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
+                  <Users size={16} /> Shop with friends
+                </button>
+                <span className="coshop-smart-cart-count"><ShoppingCart size={15} /> {cartCount} in cart</span>
+              </div>
             </div>
-            <h1>Big sale,<br />smart cart.</h1>
-            <p>Pay less — one cart, split across stores + your coupons.</p>
-            <div className="coshop-smart-hero-ctas">
-              <button type="button" className="coshop-sale-shop-btn"
-                onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
-                Shop now
-              </button>
-              <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
-                <Users size={16} /> Shop with friends
-              </button>
-              <span className="coshop-smart-cart-count"><ShoppingCart size={15} /> {cartCount} in cart</span>
+            <div className="coshop-sale-photos" aria-hidden="true">
+              <img src="/coshop/products/hd/dress.jpg" alt="" />
+              <img src="/coshop/products/hd/heels.jpg" alt="" />
+              <img src="/coshop/products/hd/headphones.jpg" alt="" />
+              <img src="/coshop/products/hd/jacket.jpg" alt="" />
             </div>
-            <span className="coshop-sale-dots" aria-hidden="true"><i className="on" /><i /></span>
           </div>
           <div className="coshop-sale-side">
             {[
               { brand: 'Beauty of Joseon', img: '/coshop/products/glow-serum-propolis-niacinamide-1-front.webp', price: '₹1,350.00', cat: 'beauty' },
-              { brand: 'Studio Maison', img: '/coshop/products/packshot_women_heels.jpg', price: '₹12,400.00', cat: 'women' },
-              { brand: 'COS Menswear', img: '/coshop/products/packshot_men_jacket.jpg', price: '₹16,800.00', cat: 'men' },
-              { brand: 'JBL Audio', img: '/coshop/products/packshot_jbl_obsidian.jpg', price: '₹19,999.00', cat: 'electronics' }
+              { brand: 'Studio Maison', img: '/coshop/products/hd/heels.jpg', price: '₹12,400.00', cat: 'women' },
+              { brand: 'COS Menswear', img: '/coshop/products/hd/jacket.jpg', price: '₹16,800.00', cat: 'men' },
+              { brand: 'JBL Audio', img: '/coshop/products/hd/headphones.jpg', price: '₹19,999.00', cat: 'electronics' }
             ].map((c) => (
               <button key={c.brand} type="button" className="coshop-sale-pick"
                 onClick={() => { setActiveCuratedCategory(c.cat); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
@@ -831,8 +835,8 @@ export default function CoShopHub({
           </div>
           <button type="button" className="coshop-sale-fashion"
             onClick={() => { setActiveCuratedCategory('women'); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
-            <img src="/coshop/products/SU26-RTW-CamiSlipDress_lavenderwhite_01.jpg" alt="Polished fits" loading="lazy" />
-            <span><strong>Polished fits</strong><small>Silk, linen &amp; evening wear.</small></span>
+            <img src="/coshop/products/hd/dress.jpg" alt="Women's dresses" loading="lazy" />
+            <span><strong>Polished fits</strong><small>Dresses, heels &amp; more.</small></span>
           </button>
         </section>
       )}
@@ -980,7 +984,6 @@ export default function CoShopHub({
           const allInCat = filterProducts({ query: searchQuery, category: activeCat.id });
           const stores = ['all', ...new Set(allInCat.map((p) => p.retailerName))];
           const items = filterProducts({ query: searchQuery, category: activeCat.id, store: storeFilter, priceBand, sort: sortBy });
-          const floatImg = (STOREFRONT_PRODUCTS.find((p) => p.category === activeCat.id) || {}).image;
           return (
         <section id="coshop-curated-products" className="coshop-storefront">
           {/* Huge category title, neighbours grey, floating 3D product */}
@@ -993,7 +996,6 @@ export default function CoShopHub({
                 {c.label}
               </button>
             ))}
-            {floatImg && <img className="coshop-huge-float" src={floatImg} alt="" aria-hidden="true" />}
           </div>
 
           {/* Filters */}
@@ -1029,12 +1031,13 @@ export default function CoShopHub({
                 <div className="coshop-shop-card-info">
                   <span className="coshop-shop-brand">{prod.brand}</span>
                   <h3 title={prod.title}>{prod.title}</h3>
-                  <span className="coshop-shop-stars" aria-label={prod.rating ? `Rated ${prod.rating}` : 'Curated pick'}>
+                  {prod.rating ? (
+                  <span className="coshop-shop-stars" aria-label={`Rated ${prod.rating}`}>
                     {[1,2,3,4,5].map((n) => (
-                      <Star key={n} size={13} fill={prod.rating && n <= Math.round(prod.rating) ? '#111' : 'none'} color="#111" />
+                      <Star key={n} size={13} fill={n <= Math.round(prod.rating) ? '#111' : 'none'} color="#111" />
                     ))}
-                    <em>{prod.rating ? `${prod.rating}${prod.reviewCount ? ` (${prod.reviewCount})` : ''}` : 'Curated'}</em>
-                  </span>
+                    <em>{prod.rating}{prod.reviewCount ? ` (${prod.reviewCount})` : ''}</em>
+                  </span>) : <span className="coshop-shop-curated">{prod.categoryLabel} · {prod.retailerName}</span>}
                   <p className="coshop-shop-desc">{prod.description}</p>
                   <div className="coshop-shop-price-row">
                     <strong>{fmtMoney(prod.priceValue)}</strong>

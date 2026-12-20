@@ -3163,3 +3163,26 @@
 @media(prefers-reduced-motion:reduce){.coshop-shop-card,.coshop-sale-hero-main,.coshop-sale-side,.coshop-sale-fashion{animation:none}.coshop-cat-grid-card:hover{transform:none}}
 .coshop-shop-desc{font-size:13px;line-height:1.45;color:#555;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0}
 .coshop-shop-buy{display:block;text-align:center;margin-top:8px;padding:10px;border-radius:999px;background:#111;color:#fff;font-weight:700;text-decoration:none}
+
+/* ── Sharp-photo redo: no tint, no multiply, no text over blur ── */
+.coshop-sale-hero-main{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:center;padding:40px;background:linear-gradient(150deg,#f7fee7 0%,#d9f99d 55%,#bef264 130%);color:#14532d;min-height:430px}
+.coshop-sale-eyebrow{font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#3f6212}
+.coshop-sale-copy h1{margin:14px 0 12px;font-size:clamp(44px,5vw,72px);line-height:1;letter-spacing:-.03em;color:#14532d}
+.coshop-sale-copy p{margin:0;font-size:18px;font-weight:600;color:#166534}
+.coshop-sale-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;perspective:900px}
+.coshop-sale-photos img{width:100%;height:172px;object-fit:cover;object-position:top;border-radius:20px;display:block;box-shadow:0 22px 38px rgba(20,83,45,.32);transition:transform .45s cubic-bezier(.2,.9,.3,1.35)}
+.coshop-sale-photos img:nth-child(odd){transform:rotateY(9deg) rotate(-2deg)}
+.coshop-sale-photos img:nth-child(even){transform:rotateY(-9deg) rotate(2deg)}
+.coshop-sale-photos img:hover{transform:rotateY(0) translateY(-10px) scale(1.05)}
+.coshop-sale-fashion span{top:auto;bottom:0;left:0;right:0;padding:44px 20px 18px;background:linear-gradient(transparent,rgba(0,0,0,.72));text-shadow:none}
+.coshop-shop-curated{font-size:12.5px;color:#65a30d;font-weight:800}
+.coshop-shop-card-img img{image-rendering:auto}
+.coshop-huge-float{width:92px;height:122px}
+/* Category icons: 3D pop on hover everywhere, like shop.com */
+.coshop-pill-media-wrap{perspective:500px;transform-style:preserve-3d}
+.coshop-plain-pill .coshop-pill-circle{transition:transform .35s cubic-bezier(.2,.9,.3,1.4),box-shadow .35s;box-shadow:0 8px 16px rgba(0,0,0,.16),inset 0 -8px 14px rgba(0,0,0,.18),inset 0 6px 10px rgba(255,255,255,.35)}
+.coshop-plain-pill:hover .coshop-pill-circle{transform:rotateX(14deg) rotateY(-14deg) translateY(-5px) scale(1.1);box-shadow:0 20px 30px rgba(20,83,45,.35),inset 0 -8px 14px rgba(0,0,0,.18)}
+.coshop-plain-pill:hover .coshop-pill-pop-art{transform:translate(-50%,-58%) translateZ(40px) scale(1.55) rotate(4deg)}
+.coshop-pill-pop-art{left:50%;margin:0;transform:translate(-50%,-50%) scale(1.05)}
+@media(max-width:900px){.coshop-sale-hero-main{grid-template-columns:1fr}.coshop-sale-photos img{height:140px}}
+@media(prefers-reduced-motion:reduce){.coshop-sale-photos img,.coshop-plain-pill:hover .coshop-pill-circle{transition:none;transform:none}}

@@ -4,6 +4,8 @@ import {
   Check, Star, ShoppingBag, ArrowRight, ShieldCheck, Truck, RefreshCw
 } from 'lucide-react';
 import './ProductDetailPage.css';
+import { recommendationsFor, fmtMoney } from '../storefront.js';
+import { AFFILIATE_LINK_REL } from '../affiliate.js';
 
 export const LSKD_LEGGINGS_PRODUCT = {
   id: 'lskd-fusion-legging',
@@ -233,6 +235,8 @@ export default function ProductDetailPage({
 
           {/* Product Title */}
           <h1 className="coshop-pdp-title">{product.title}</h1>
+          {product.categoryLabel && <span className="coshop-pdp-category">{product.categoryLabel}</span>}
+          {product.description && <p className="coshop-pdp-desc">{product.description}</p>}
 
           {/* Star Rating Row */}
           {product.rating ? (
@@ -386,47 +390,48 @@ export default function ProductDetailPage({
         </div>
       </section>
 
-      {/* ── BELOW IT: EDITORIAL CATALOG GRID (SCREENSHOT 2) ── */}
-      <section className="coshop-pdp-catalog-section" data-testid="pdp-catalog-section">
-        <div className="coshop-pdp-catalog-grid">
-          {EDITORIAL_CATALOG_ITEMS.map((item) => {
-            if (item.type === 'editorial') {
-              return (
-                <div key={item.id} className="coshop-pdp-ed-card">
-                  <img src={item.image} alt={item.title} className="coshop-pdp-ed-img" loading="lazy" />
-                  <div className="coshop-pdp-ed-overlay">
-                    <h4 className="coshop-pdp-ed-title">{item.title}</h4>
-                    <p className="coshop-pdp-ed-subtitle">{item.subtitle}</p>
-                  </div>
-                </div>
-              );
-            }
+      {/* Marketplace prices: same product, every store, own affiliate links */}
+      <section className="coshop-pdp-offers" data-testid="pdp-marketplace-offers">
+        <h2>Available on</h2>
+        <div className="coshop-pdp-offer-list">
+          {(product.offers?.length ? product.offers : [{ merchant: product.retailerName || 'Amazon', priceValue: product.price, affiliateUrl: product.affiliateUrl }]).map((o) => (
+            <a key={o.merchant} className="coshop-pdp-offer" href={o.affiliateUrl} target="_blank" rel={AFFILIATE_LINK_REL}>
+              <span className="coshop-pdp-offer-store">{o.merchant}</span>
+              <span className="coshop-pdp-offer-price">{o.priceValue ? fmtMoney(o.priceValue) : 'Check live price'}</span>
+              <span className="coshop-pdp-offer-go">Buy ↗</span>
+            </a>
+          ))}
+        </div>
+        <p className="coshop-pdp-offer-note">Catalog price shown for the main store; live price on the marketplace page.</p>
+      </section>
 
-            return (
-              <div 
-                key={item.id} 
-                className="coshop-pdp-product-card"
-                onClick={() => onSelectProduct?.(item)}
-              >
-                <div className="coshop-pdp-card-img-wrap">
-                  {item.discount && (
-                    <span className="coshop-pdp-card-badge">{item.discount}</span>
-                  )}
-                  <img src={item.image} alt={item.title} className="coshop-pdp-card-img" loading="lazy" />
-                </div>
-                <div className="coshop-pdp-card-info">
-                  <span className="coshop-pdp-card-brand">{item.brand}</span>
-                  <h4 className="coshop-pdp-card-title">{item.title}</h4>
-                  <div className="coshop-pdp-card-price-row">
-                    <span className="coshop-pdp-card-price">{item.price}</span>
-                    {item.originalPrice && (
-                      <span className="coshop-pdp-card-orig">{item.originalPrice}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+      {/* Reviews: honest — no invented ratings */}
+      <section className="coshop-pdp-reviews" data-testid="pdp-reviews">
+        <h2>Reviews</h2>
+        {product.rating ? (
+          <p>Rated {product.rating} out of 5{product.reviewCount ? ` from ${Number(product.reviewCount).toLocaleString('en-IN')} reviews` : ''} on the marketplace listing.</p>
+        ) : (
+          <p>No CoShop reviews yet for this product. Read verified buyer reviews on {product.retailerName || 'the marketplace'} before you buy.</p>
+        )}
+        {product.affiliateUrl && (
+          <a className="coshop-pdp-reviews-link" href={product.affiliateUrl} target="_blank" rel={AFFILIATE_LINK_REL}>
+            Read reviews on {product.retailerName || 'marketplace'} ↗
+          </a>
+        )}
+      </section>
+
+      {/* Recommendations: real catalog, same category first */}
+      <section className="coshop-pdp-catalog-section" data-testid="pdp-recommendations">
+        <h2 className="coshop-pdp-rec-title">You may also like</h2>
+        <div className="coshop-pdp-rec-grid">
+          {recommendationsFor(product).map((item) => (
+            <button key={item.id} type="button" className="coshop-pdp-rec-card" onClick={() => onSelectProduct?.(item)}>
+              <img src={item.image} alt={item.title} loading="lazy" />
+              <span className="coshop-pdp-rec-brand">{item.brand}</span>
+              <strong>{item.title}</strong>
+              <span className="coshop-pdp-rec-price">{fmtMoney(item.priceValue)} · {item.retailerName}</span>
+            </button>
+          ))}
         </div>
       </section>
 
