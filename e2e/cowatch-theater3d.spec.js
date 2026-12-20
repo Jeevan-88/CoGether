@@ -36,6 +36,11 @@ test('cowatch IMAX theater: outside lobby spawn, tunnel, shop, stepped seats', a
   await expect(page.getByTestId('cowatch-theater-canvas')).toBeVisible();
   await expect(stage).toHaveAttribute('data-phase', 'lobby');
   await expect(page.locator('.cw2-theater-lobby')).toHaveCount(0);
+  // Seat selection panel + IMAX aspect; CoWatch slate, movie not started.
+  await expect(page.getByTestId('cowatch-seat-panel')).toBeVisible();
+  await expect(page.getByTestId('cowatch-screen-aspect')).toHaveValue('imax70');
+  await expect(page.getByTestId('cowatch-theater-slate')).toContainText('CoWatch');
+  await expect(page.locator('.cw-player-bar')).toHaveCount(0);
   await expect(page.getByTestId('cowatch-theater-hud')).toContainText('Screen 1 lobby');
   await page.waitForTimeout(1200);
   await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-lobby.png' });
@@ -57,13 +62,18 @@ test('cowatch IMAX theater: outside lobby spawn, tunnel, shop, stepped seats', a
   await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-shop.png' });
   await page.getByLabel('Close shop').click();
 
-  // Seat preset comes through the tunnel from the lobby and sits you.
-  await page.mouse.move(200, 50);
-  await expect(page.getByTestId('cowatch-room-bar')).toHaveClass(/show/);
-  await page.getByTestId('cowatch-seat-middle').evaluate((el) => el.click());
-  await expect(page.getByTestId('cowatch-theater-hud')).toContainText('Row D · Seat 6', { timeout: 60000 });
+  // Pick a seat on the map: smooth dolly through tunnel to eye-level
+  // preview (movie still not started), then reserve to sit + start.
+  await page.getByTestId('cowatch-map-seat-D6').evaluate((el) => el.click());
+  await expect(page.getByTestId('cowatch-selected-seat')).toContainText('Row D · Seat 6');
+  await expect(page.getByTestId('cowatch-theater-hud')).toContainText('preview', { timeout: 90000 });
   await expect(stage).toHaveAttribute('data-phase', 'hall');
+  await expect(page.getByTestId('cowatch-theater-slate')).toContainText('CoWatch');
+  await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-preview.png' });
+  await page.getByTestId('cowatch-reserve-seat').evaluate((el) => el.click());
   await expect(page.getByTestId('cowatch-theater-stand')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('cowatch-theater-slate')).toHaveCount(0);
+  await expect(page.locator('.cw-player-bar')).toBeVisible();
   await page.waitForTimeout(900);
   await page.screenshot({ timeout: 45000, path: 'workspace/coplay-screenshots/cowatch-theater3d-seated.png' });
 
@@ -78,6 +88,7 @@ test('cowatch IMAX theater: outside lobby spawn, tunnel, shop, stepped seats', a
   await expect(page.getByTestId('cowatch-theater-lights')).toContainText('Lights bright');
   await page.mouse.move(550, 350);
   await page.getByTestId('cowatch-theater-stand').evaluate((el) => el.click());
+  await expect(page.getByTestId('cowatch-seat-panel')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('cowatch-theater-hud')).toContainText(/click any seat to sit/, { timeout: 30000 });
   await page.keyboard.down('w');
   await page.waitForTimeout(1100);

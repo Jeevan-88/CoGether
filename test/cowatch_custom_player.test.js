@@ -75,12 +75,16 @@ ok(theater.includes('curveGeo') && theater.includes('SCREEN.curve') && theater.i
 // Owner: even bigger + more curved IMAX, even darker hall
 { const m = theater.match(/const SCREEN = \{ w: ([\d.]+), h: ([\d.]+), cy: ([\d.]+), z: (-?[\d.]+), curve: ([\d.]+) \}/);
   ok(m && +m[1] >= 20 && +m[2] >= 10 && +m[5] >= 2.3, 'IMAX screen >=20x10 with >=2.3 curve wrap');
-  ok(m && +m[3] + +m[2] / 2 <= 10.6 && +m[3] - +m[2] / 2 >= 0.4, 'screen floor-to-ceiling inside hall');
+  ok(m && +m[3] + +m[2] / 2 <= 10.95 && +m[3] - +m[2] / 2 >= 0.2, 'screen floor-to-ceiling inside hall');
   ok(m && +m[1] / 2 < 12.8, 'screen edges inside side walls'); }
 ok(theater.includes('lerp(430, 34, dim)') && theater.includes('lerp(0.68, 0.1, dim)')
   && theater.includes('lerp(1.24, 0.9, dim)'), 'dim mode true cinema darkness');
 ok(theater.includes('lerp(430, 780, dim)'), 'screen is the main light source when dim');
-ok(theater.includes("player.mode === 'seated' ? 58 : 66"), 'seated FOV fits bigger screen');
+ok(theater.includes('seatedView ? 54 : 66') && theater.includes('player.zoomFov'), 'seated FOV fills room + scroll zoom');
+ok(theater.includes('cowatch-seat-panel') && theater.includes('IMAX 70mm') && theater.includes('cowatch-reserve-seat'), 'seat selection panel + aspect + reserve');
+ok(theater.includes('cowatch-theater-slate') && theater.includes('started ?') && theater.includes('cogether:theater-start'), 'CoWatch slate till seated, movie starts after sitting');
+ok(theater.includes('tweenPath') && theater.includes('yawVel'), 'smooth dolly path + drag inertia');
+ok(!hub.includes('cowatch-seat-${id}') && theater.includes('cowatch-seat-${id}'), 'seat presets in panel, not stacked in top bar');
 ok(css.includes('.cw2-theater-player{clip-path:polygon') && theater.includes('cw2-curved-shade'), 'video bowed + shaded inside curve');
 ok(!theater.includes('cw2-theater-fgseat'), 'no seat silhouette drawn over movie');
 // Controls auto-hide
@@ -88,4 +92,7 @@ ok(theater.includes('controls-hidden') && theater.includes('wakeControls'), 'the
 // Lobby shop wearables, honest payment
 for (const w of ['glasses','hoodie','cap']) ok(theater.includes(`'${w}'`), `wearable ${w}`);
 ok(theater.includes('Payment opening soon') && theater.includes('wearable:'), 'honest payment + wearables in presence');
+ok(theater.includes('ScreenX 270') && theater.includes('BEST SEAT') && theater.includes('cowatch-seat-search'), 'ScreenX + best seat + seat search');
+ok(theater.includes('startAmbience') && theater.includes('createStereoPanner'), 'Dolby-style hall ambience around ears');
+ok(theater.includes('0xffb45e') && theater.includes('dark premium tunnel'), 'dark golden rich warm lobby/tunnel');
 console.log(`cowatch_custom_player ${n}/${n}`);

@@ -14,7 +14,7 @@ ok(src.includes('seriesOf'), 'series helper');
 ok(hub.includes("action: 'channel'") && hub.includes('viewingStage'), 'hub live+sync+viewing modes');
 ok(hub.includes("section === 'live'") && !hub.includes("section === 'retro'"), 'Live section, Retro is viewing mode not section');
 const theater = fs.readFileSync('client/src/modules/cowatch/components/TheaterStage.jsx', 'utf8');
-ok(hub.includes('cowatch-view-') && hub.includes('cowatch-seat-') && theater.includes("from 'three'"), 'theater mode + seats');
+ok(hub.includes('cowatch-view-') && theater.includes('cowatch-seat-panel') && theater.includes("from 'three'"), 'theater mode + seat panel');
 ok(hub.includes('POKEMON_SEASONS') && hub.includes('cw-pokemon-watched'), 'pokemon seasons + watched tick');
 ok(hub.includes('cw2-fullscreen') && hub.includes('parseTitle'), 'fullscreen player + proper series names');
 ok(hub.includes('Seasons & Episodes'), 'episodes UI');

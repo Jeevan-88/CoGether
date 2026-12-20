@@ -23,7 +23,11 @@ const rowZ = (r) => -4.6 + r * 2.2;
 const rowY = (r) => r * 0.8; // stepped rows: each row sits high enough to see over the seat ahead
 const tierOfRow = (r) => (r <= 1 ? 'front' : r <= 4 ? 'middle' : 'back');
 const PRESET_ROW = { front: 1, middle: 3, back: 5 };
-const SCREEN = { w: 20.4, h: 10.0, cy: 5.5, z: -13.82, curve: 2.3 }; // true IMAX: floor-to-ceiling, edges wrap 2.3 toward the seats
+const SCREEN = { w: 22.8, h: 10.6, cy: 5.55, z: -13.82, curve: 2.6 }; // true IMAX: floor-to-ceiling, edges wrap 2.6 toward the seats, screen covers the room
+// Screen formats like a real IMAX auditorium: 70mm is tall (1.43:1),
+// flat 1.85:1, scope 2.39:1 wide. The film itself stays 16:9 inside
+// the masking - never stretched.
+const ASPECTS = { imax70: { label: 'IMAX 70mm', ratio: 1.43 }, scope: { label: 'Scope 2.39:1', ratio: 2.39 }, screenx: { label: 'ScreenX 270°', ratio: 2.39 }, flat: { label: 'Flat 1.85:1', ratio: 1.85 } };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
@@ -83,13 +87,67 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [tray, setTray] = useState({});
   const [enhance, setEnhance] = useState(() => localStorage.getItem('cw-enhance') || 'vivid');
   const [peerCount, setPeerCount] = useState(0);
+  const [aspect, setAspect] = useState('imax70');
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [selected, setSelected] = useState(-1); // seat-map selection (preview before reserve)
+  const [started, setStarted] = useState(false); // movie starts only after sitting; CoWatch slate till then
+  const [occupiedList, setOccupiedList] = useState([]);
+  const [ambience, setAmbience] = useState(true);
+  const [reclined, setReclined] = useState(false);
+  const [seatQuery, setSeatQuery] = useState('');
+  const ambienceRef = useRef(null);
+  const reclineRef = useRef(0);
+  // Dolby-style hall ambience: generated warm room tone + deep sub
+  // rumble, panned slowly around the ears. Starts on a user tap.
+  const startAmbience = () => {
+    if (ambienceRef.current || !ambience) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const len = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0); let last = 0;
+      for (let i = 0; i < len; i++) { const white = Math.random() * 2 - 1; last = (last + 0.02 * white) / 1.02; data[i] = last * 3.2; }
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
+      const panner = ctx.createStereoPanner();
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.55;
+      lfo.connect(lfoGain).connect(panner.pan);
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      gain.gain.linearRampToValueAtTime(0.016, ctx.currentTime + 2.5);
+      const sub = ctx.createOscillator(); sub.frequency.value = 38;
+      const subGain = ctx.createGain(); subGain.gain.value = 0.0035;
+      src.connect(filter).connect(panner).connect(gain).connect(ctx.destination);
+      sub.connect(subGain).connect(ctx.destination);
+      src.start(); lfo.start(); sub.start();
+      ambienceRef.current = { ctx, gain, subGain };
+    } catch { /* ambience is a bonus, never a blocker */ }
+  };
+  const stopAmbience = () => {
+    const a = ambienceRef.current; if (!a) return;
+    a.gain.gain.linearRampToValueAtTime(0, a.ctx.currentTime + 0.6);
+    a.subGain.gain.linearRampToValueAtTime(0, a.ctx.currentTime + 0.6);
+    setTimeout(() => a.ctx.close().catch(() => {}), 800);
+    ambienceRef.current = null;
+  };
+  useEffect(() => () => stopAmbience(), []);
+  const aspectRef = useRef(1.43); aspectRef.current = ASPECTS[aspect].ratio;
+  const reclinedRef = useRef(false); reclinedRef.current = reclined;
+  const startedRef = useRef(false);
+  const beginMovie = () => {
+    if (startedRef.current) return;
+    startedRef.current = true; setStarted(true);
+    // Player mounts now (live iframe autoplays); movie player starts on this signal.
+    setTimeout(() => window.dispatchEvent(new CustomEvent('cogether:theater-start')), 900);
+    setTimeout(() => window.dispatchEvent(new CustomEvent('cogether:theater-start')), 2600);
+  };
   const phaseRef = useRef('lobby'); phaseRef.current = phase;
   const trayRef = useRef({}); trayRef.current = tray;
   const socketRef = useRef(socket); socketRef.current = socket;
   const selfRef = useRef({ selfName, avatarConfig }); selfRef.current = { selfName, avatarConfig };
   const seatPropRef = useRef(seat);
   const lightsRef = useRef(lightsDim);
-  lightsRef.current = lightsDim;
+  lightsRef.current = lightsDim || started; // session lighting: hall dims itself when the film starts
   const onSeatPickRef = useRef(onSeatPick);
   onSeatPickRef.current = onSeatPick;
 
@@ -112,7 +170,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       try {
       renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: 'high-performance' });
     } catch { setFailed(true); return undefined; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1 : 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false; // static room: bake shadows once
@@ -154,9 +212,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       g.shadowColor = '#ff3b30'; g.shadowBlur = 26; g.fillText('EXIT', w / 2, h / 2 + 4);
     }, 256, 96);
     const mat = {
-      carpet: new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.96 }),
+      carpet: new THREE.MeshStandardMaterial({ map: carpetTex, color: 0x9a8a76, roughness: 0.96 }),
       tier: new THREE.MeshStandardMaterial({ color: 0x100c16, roughness: 0.94 }),
-      wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }),
+      wall: new THREE.MeshStandardMaterial({ map: wallTex, color: 0x77644e, roughness: 0.9 }),
       darkWall: new THREE.MeshStandardMaterial({ color: 0x0a080e, roughness: 0.95 }),
       ceiling: new THREE.MeshStandardMaterial({ color: 0x05050a, roughness: 1 }),
       gold: new THREE.MeshStandardMaterial({ color: 0xc9a15c, roughness: 0.35, metalness: 0.75 }),
@@ -218,7 +276,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     box(20, 11, 0.4, mat.wall, 2.8, 5.5, 18);
     box(3.2, 11 - (LOBBY_Y + 3.5), 0.4, mat.wall, -8.8, (11 + LOBBY_Y + 3.5) / 2, 18);
     // ---- tunnel: enclosed corridor foyer -> hall ----
-    const tunnelWall = new THREE.MeshStandardMaterial({ color: 0x1d1726, roughness: 0.92 });
+    const tunnelWall = new THREE.MeshStandardMaterial({ color: 0x140f0a, roughness: 0.82 }); // dark premium tunnel, gold ribs
     box(0.35, 3.5, 5.6, tunnelWall, -10.38, LOBBY_Y + 1.75, 15.4);
     box(0.35, 3.5, 5.6, tunnelWall, -7.22, LOBBY_Y + 1.75, 15.4);
     box(3.5, 0.3, 5.6, mat.ceiling, -8.8, LOBBY_Y + 3.65, 15.4);
@@ -233,6 +291,19 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       box(2.9, 0.14, 0.14, mat.gold, -8.8, LOBBY_Y + 3.42, z);
       box(0.07, 0.05, 0.9, mat.stepLight, -10.05, LOBBY_Y + 0.04, z);
       box(0.07, 0.05, 0.9, mat.stepLight, -7.55, LOBBY_Y + 0.04, z);
+    }
+    // dark-golden foyer: gold wall lines, warm ceiling strips in tunnel
+    for (const sx of [-12.55, 12.55]) {
+      box(0.1, 0.08, 8.4, mat.gold, sx, LOBBY_Y + 3.4, 22.4);
+      box(0.1, 0.08, 8.4, mat.gold, sx, LOBBY_Y + 0.7, 22.4);
+    }
+    for (let i = 0; i < 5; i++) box(1.7, 0.05, 0.12, mat.cove, -8.8, LOBBY_Y + 3.48, 13.1 + i * 1.15);
+    // ScreenX 270: side-wall screens that glow only in that format
+    const screenxMat = new THREE.MeshBasicMaterial({ color: 0x2a3550, transparent: true, opacity: 0 });
+    for (const sx of [-12.55, 12.55]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(13, 6.4), screenxMat);
+      side.position.set(sx, 5.4, -7.6); side.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(side);
     }
     wallL.receiveShadow = wallR.receiveShadow = true;
     // gold wall trim + columns
@@ -523,14 +594,14 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     screenLight.position.set(0, 5.6, -13.2);
     screenLight.target.position.set(0, 1.6, 6);
     screenLight.castShadow = true;
-    screenLight.shadow.mapSize.set(lowEnd ? 512 : 1024, lowEnd ? 512 : 1024);
+    screenLight.shadow.mapSize.set(lowEnd ? 512 : 2048, lowEnd ? 512 : 2048);
     screenLight.shadow.bias = -0.0004;
     scene.add(screenLight, screenLight.target);
-    const foyerLight = new THREE.PointLight(0xffd9a8, 420, 34, 1.85);
+    const foyerLight = new THREE.PointLight(0xffb45e, 300, 30, 1.9); // super rich warm golden lobby
     foyerLight.position.set(0, 9.6, 22.6); scene.add(foyerLight);
-    const counterLight = new THREE.PointLight(0xffc98a, 130, 15, 1.8);
+    const counterLight = new THREE.PointLight(0xffa64d, 190, 16, 1.75);
     counterLight.position.set(3.2, LOBBY_Y + 3.4, 20.6); scene.add(counterLight);
-    const doorLight = new THREE.PointLight(0xffc98a, 60, 12, 1.8);
+    const doorLight = new THREE.PointLight(0xffb45e, 95, 13, 1.75);
     doorLight.position.set(-8.8, LOBBY_Y + 3.2, 16.6); scene.add(doorLight);
 
     // ---------- player state: walk physics / sit tween ----------
@@ -538,7 +609,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const player = {
       pos: START.pos.clone(), vel: new THREE.Vector3(),
       yaw: START.yaw, pitch: START.pitch, bob: 0, roll: 0,
-      mode: 'walk', seatIndex: -1, tween: null, fov: 66,
+      mode: 'walk', seatIndex: -1, tween: null, fov: 66, zoomFov: null, yawVel: 0, pitchVel: 0,
     };
     const keys = new Set();
     const joy = { x: 0, y: 0, active: false };
@@ -584,30 +655,59 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     };
     let hovered = -1;
     const setModeBoth = (m, label = '') => { player.mode = m; setMode(m); if (label) setSeatLabel(label); };
+    // Smooth camera: distance-based duration, ease-in-out, waypoint
+    // chain so lobby -> tunnel -> seat is one continuous dolly move
+    // (forward and back), never a jump cut.
     const tweenTo = (toPos, toYaw, toPitch, dur, done) => {
+      const dist = player.pos.distanceTo(toPos);
       player.tween = {
-        t: 0, dur, done, start: performance.now(),
+        t: 0, dur: dur || clamp(0.9 + dist * 0.14, 1.1, 3.2), done, start: performance.now(),
         fromPos: player.pos.clone(), toPos: toPos.clone(),
         fromYaw: player.yaw, toYaw, fromPitch: player.pitch, toPitch,
       };
     };
-    const sitInSeat = (index, announce = true) => {
+    const tweenPath = (points, done) => {
+      const [first, ...rest] = points;
+      if (!first) { done?.(); return; }
+      tweenTo(first.pos, first.yaw ?? 0, first.pitch ?? -0.02, first.dur,
+        () => (rest.length ? tweenPath(rest, done) : done?.()));
+    };
+    // Click a seat (map or 3D) = smooth dolly to eye-level preview.
+    // Reserve = actually sit, and only then the movie starts.
+    const sitInSeat = (index, announce = true, reserve = false) => {
       const s = seats[index];
       player.seatIndex = index;
+      setSelected(index);
       const eye = new THREE.Vector3(s.x, s.y + 1.74, s.z + 0.48);
-      const lookYaw = Math.atan2(-(0 - eye.x), -(SCREEN.z - eye.z)) + Math.PI;
       const yawToScreen = Math.atan2(eye.x - 0, eye.z - SCREEN.z);
       const pitchToScreen = Math.atan2(SCREEN.cy - eye.y,
         Math.hypot(eye.x, eye.z - SCREEN.z)) * 0.92;
       setModeBoth('sitting', `Row ${'ABCDEFG'[s.row]} · Seat ${s.num}`);
-      tweenTo(eye, yawToScreen, pitchToScreen, 1.5, () => setModeBoth('seated'));
+      const arrive = () => {
+        if (reserve) { setModeBoth('seated'); beginMovie(); setPanelOpen(false); }
+        else setModeBoth('preview');
+        emitPresence();
+      };
+      if (player.pos.z > 12.55) { // from lobby/tunnel: glide through the tunnel, then to the seat
+        tweenPath([
+          { pos: new THREE.Vector3(-8.8, LOBBY_Y + 1.68, 19.6), yaw: 0.12 },
+          { pos: new THREE.Vector3(-8.8, LOBBY_Y + 1.68, 11.4), yaw: 0.05 },
+          { pos: new THREE.Vector3(clamp(s.x, -4.38, 4.38), Math.max(s.y, LOBBY_Y) + 1.68, Math.max(s.z + 2.4, 8.6)), yaw: yawToScreen * 0.5 },
+          { pos: eye, yaw: yawToScreen, pitch: pitchToScreen },
+        ], arrive);
+      } else {
+        tweenTo(eye, yawToScreen, pitchToScreen, 0, arrive);
+      }
       if (announce) onSeatPickRef.current?.(s.tier);
-      setTimeout(emitPresence, 60);
-      void lookYaw;
+    };
+    const reserveSeat = () => {
+      if (player.seatIndex < 0) return;
+      setModeBoth('seated'); beginMovie(); setPanelOpen(false); emitPresence();
     };
     const standUp = () => {
       const s = seats[player.seatIndex];
-      if (!s) return;
+      setPanelOpen(true);
+      if (!s) { setModeBoth('walk'); return; }
       const aisleX = s.x < -4.25 ? -4.38 : s.x > 4.25 ? 4.38 : (s.x <= 0 ? -4.38 : 4.38);
       setModeBoth('sitting');
       tweenTo(new THREE.Vector3(aisleX, s.y + 1.68, s.z + 0.4), 0, -0.03, 1.1,
@@ -617,12 +717,11 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       sitPreset: (tier) => {
         const row = PRESET_ROW[tier] ?? 3;
         const idx = seats.findIndex((s) => s.row === row && s.num === 6);
-        if (idx < 0 || idx === player.seatIndex) return;
-        if (player.pos.z > 12.55) { // still in lobby/tunnel: come through first
-          setModeBoth('sitting');
-          tweenTo(new THREE.Vector3(-8.8, LOBBY_Y + 1.68, 11.6), 0, -0.03, 1.6, () => sitInSeat(idx, false));
-        } else sitInSeat(idx, false);
+        if (idx < 0) return;
+        sitInSeat(idx, false, true); // preset = reserve straight away
       },
+      previewSeat: (index) => { if (!occupied.has(index)) sitInSeat(index); },
+      reserveSeat,
       emitPresence: () => emitPresence(),
       standUp,
       toDoor: () => {
@@ -658,7 +757,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (!id || !data || typeof data.seatIndex !== 'number') return;
       const old = peerFigures.get(id);
       if (old) { scene.remove(old.group); if (occupied.get(old.seatIndex) === old.name) occupied.delete(old.seatIndex); peerFigures.delete(id); }
-      if (data.seatIndex < 0 || !seats[data.seatIndex]) { setPeerCount(peerFigures.size); return; }
+      if (data.seatIndex < 0 || !seats[data.seatIndex]) { setOccupiedList([...occupied.keys()]); setPeerCount(peerFigures.size); return; }
       const s = seats[data.seatIndex];
       const cfg = data.avatarConfig || {};
       const g = person(s.x, s.y + 0.18, s.z + 0.18, skinHex(cfg.skinToneId), clothHex(cfg.clothingColorId), 0.92, cfg.wearable || []);
@@ -666,6 +765,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       const label = nameSprite(data.name || 'Friend'); label.position.set(0, 2.05, 0); g.add(label);
       peerFigures.set(id, { group: g, seatIndex: data.seatIndex, name: data.name || 'Friend' });
       occupied.set(data.seatIndex, data.name || 'Friend');
+      setOccupiedList([...occupied.keys()]);
       setPeerCount(peerFigures.size);
     };
     const onPresence = (data) => upsertPeer(data?.senderId, data);
@@ -684,6 +784,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     let drag = null;
+    const pointers = new Map(); let pinchDist = 0;
     const el = renderer.domElement;
     const pickSeat = (e) => {
       const rect = el.getBoundingClientRect();
@@ -694,10 +795,19 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       return hit ? hit.object.userData.seatIndex : -1;
     };
     const onPointerDown = (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); }
       drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, id: e.pointerId };
       el.setPointerCapture?.(e.pointerId);
     };
     const onPointerMove = (e) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) { // pinch to zoom
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0) player.zoomFov = clamp((player.zoomFov ?? camera.fov) - (d - pinchDist) * 0.08, 40, 74);
+        pinchDist = d; return;
+      }
       if (drag && e.pointerId === drag.id) {
         const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
         drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -705,7 +815,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         if (player.mode !== 'sitting') {
           player.yaw -= dx * 0.0034;
           player.pitch = clamp(player.pitch - dy * 0.003, -0.85, 0.85);
-          if (player.mode === 'seated') {
+          player.yawVel = -dx * 0.0034 * 60; player.pitchVel = -dy * 0.003 * 60;
+          if (player.mode === 'seated' || player.mode === 'preview') {
             const s = seats[player.seatIndex];
             const baseYaw = s ? Math.atan2(s.x, s.z + 0.28 - SCREEN.z) : 0;
             player.yaw = clamp(player.yaw, baseYaw - 1.05, baseYaw + 1.05);
@@ -729,6 +840,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       }
     };
     const onPointerUp = (e) => {
+      pointers.delete(e.pointerId);
       if (!drag || e.pointerId !== drag.id) return;
       const wasClick = drag.moved < 10 && performance.now() - drag.t < 1000;
       drag = null;
@@ -750,6 +862,13 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerup', onPointerUp);
     el.addEventListener('pointercancel', onPointerUp);
+    // Scroll to zoom, smoothly (fov eases toward the target in the loop).
+    const onWheel = (e) => {
+      e.preventDefault();
+      const base = player.zoomFov ?? camera.fov;
+      player.zoomFov = clamp(base + Math.sign(e.deltaY) * 4, 40, 74);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
     const onKey = (down) => (e) => {
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
       const k = e.key.toLowerCase();
@@ -757,7 +876,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       if (down) {
         if (k === 'e' && player.pos.z > 18 && Math.abs(player.pos.x - 3.2) < 3.4 && player.pos.z < 21.5) setCounterOpen((v) => !v);
         keys.add(k);
-        if (player.mode === 'seated' && (k === 'w' || k === 'arrowup')) standUp();
+        if ((player.mode === 'seated' || player.mode === 'preview') && (k === 'w' || k === 'arrowup')) standUp();
       } else keys.delete(k);
       if (k.startsWith('arrow')) e.preventDefault();
     };
@@ -792,12 +911,18 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
     const ro = new ResizeObserver(resize); ro.observe(mount);
 
     // ---------- main loop: physics + projection ----------
-    const screenCorners = [
-      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z + SCREEN.curve),
-      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy + SCREEN.h / 2, SCREEN.z + SCREEN.curve),
-      new THREE.Vector3(SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z + SCREEN.curve),
-      new THREE.Vector3(-SCREEN.w / 2, SCREEN.cy - SCREEN.h / 2, SCREEN.z + SCREEN.curve),
-    ];
+    let aspectNow = 1.43; // eases toward the selected format
+    const screenCornersFor = (ratio) => {
+      let w = SCREEN.w; let h = w / ratio;
+      if (h > SCREEN.h) { h = SCREEN.h; w = h * ratio; }
+      const zEdge = SCREEN.z + SCREEN.curve * (w / SCREEN.w) ** 2;
+      return [
+        new THREE.Vector3(-w / 2, SCREEN.cy + h / 2, zEdge),
+        new THREE.Vector3(w / 2, SCREEN.cy + h / 2, zEdge),
+        new THREE.Vector3(w / 2, SCREEN.cy - h / 2, zEdge),
+        new THREE.Vector3(-w / 2, SCREEN.cy - h / 2, zEdge),
+      ];
+    };
     const clock = new THREE.Clock();
     let raf; let lightMix = lightsRef.current ? 1 : 0; // 1 = dim
     const tmpV = new THREE.Vector3();
@@ -816,7 +941,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         tw.t = (performance.now() - tw.start) / (tw.dur * 1000);
         const k = easeInOut(clamp(tw.t, 0, 1));
         player.pos.lerpVectors(tw.fromPos, tw.toPos, k);
-        player.pos.y += Math.sin(k * Math.PI) * 0.35; // gentle arc, like settling in
+        player.pos.y += Math.sin(k * Math.PI) * 0.12; // gentle arc, like settling in
         let dyaw = tw.toYaw - tw.fromYaw;
         while (dyaw > Math.PI) dyaw -= Math.PI * 2;
         while (dyaw < -Math.PI) dyaw += Math.PI * 2;
@@ -848,18 +973,36 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       } else {
         player.vel.multiplyScalar(Math.exp(-dt * 8));
         player.roll = lerp(player.roll, 0, dt * 4);
+        // drag-look inertia: the view glides to a stop, never jerks
+        if (!drag && (Math.abs(player.yawVel) > 0.01 || Math.abs(player.pitchVel) > 0.01)) {
+          player.yaw += player.yawVel * dt;
+          player.pitch = clamp(player.pitch + player.pitchVel * dt, -0.85, 0.85);
+          const decay = Math.exp(-dt * 5.5);
+          player.yawVel *= decay; player.pitchVel *= decay;
+          if (player.mode === 'seated' || player.mode === 'preview') {
+            const s = seats[player.seatIndex];
+            const baseYaw = s ? Math.atan2(s.x, s.z + 0.28 - SCREEN.z) : 0;
+            player.yaw = clamp(player.yaw, baseYaw - 1.05, baseYaw + 1.05);
+            player.pitch = clamp(player.pitch, -0.55, 0.7);
+          }
+        }
       }
       const bobY = player.mode === 'walk' ? Math.sin(player.bob * 2) * 0.028 * clamp(player.vel.length() / 4, 0, 1) : 0;
-      const breathe = player.mode === 'seated' ? Math.sin(now * 1.15) * 0.008 : 0;
-      camera.position.set(player.pos.x, player.pos.y + bobY + breathe, player.pos.z);
+      const breathe = (player.mode === 'seated' || player.mode === 'preview') ? Math.sin(now * 1.15) * 0.008 : 0;
+      reclineRef.current = lerp(reclineRef.current, player.mode === 'seated' && reclinedRef.current ? 1 : 0, Math.min(1, dt * 2.2));
+      camera.position.set(player.pos.x, player.pos.y + bobY + breathe - reclineRef.current * 0.16,
+        player.pos.z + reclineRef.current * 0.42);
       const zone = player.pos.z > 18.2 ? 'lobby' : player.pos.z > 12.55 ? 'tunnel' : 'hall';
       if (zone !== phaseRef.current) setPhase(zone);
       const near = zone === 'lobby' && Math.abs(player.pos.x - 3.2) < 3.6 && player.pos.z < 21.6;
       setNearCounter((prev) => (prev === near ? prev : near));
       camera.rotation.set(player.pitch, player.yaw, player.roll);
-      const targetFov = player.mode === 'seated' ? 58 : 66; // wider seated view so the bigger IMAX screen fills it
-      if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = lerp(camera.fov, targetFov, dt * 3.2);
+      // Seated/preview: tighter fov so the huge screen fills the room
+      // view like the reference; scroll zoom overrides smoothly.
+      const seatedView = player.mode === 'seated' || player.mode === 'preview';
+      const targetFov = player.zoomFov ?? (seatedView ? 54 : 66);
+      if (Math.abs(camera.fov - targetFov) > 0.02) {
+        camera.fov = lerp(camera.fov, targetFov, Math.min(1, dt * 4.5));
         camera.updateProjectionMatrix();
       }
 
@@ -873,8 +1016,8 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       coveLight2.intensity = lerp(240, 18, dim);
       screenLight.intensity = lerp(430, 780, dim);
       doorLight.intensity = lerp(70, 16, dim);
-      foyerLight.intensity = lerp(460, 330, dim); // lobby stays lit
-      counterLight.intensity = lerp(150, 115, dim);
+      foyerLight.intensity = lerp(320, 230, dim); // lobby stays dark-golden lit
+      counterLight.intensity = lerp(170, 130, dim);
       mat.cove.color.setHex(0xffd9a0).multiplyScalar(lerp(1, 0.08, dim));
       mat.sconce.color.setHex(0xffc98a).multiplyScalar(lerp(1, 0.14, dim));
       mat.stepLight.color.setHex(0xffb46b).multiplyScalar(lerp(1, 0.5, dim));
@@ -883,6 +1026,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       renderer.toneMappingExposure = lerp(1.24, 0.9, dim);
 
       beamMat.opacity = lerp(0.02, 0.065, dim) * (0.92 + Math.sin(now * 23) * 0.08);
+      screenxMat.opacity = lerp(screenxMat.opacity, aspectRef.current > 2.3 && startedRef.current ? 0.5 : 0, Math.min(1, dt * 2));
       dust.rotation.y = Math.sin(now * 0.05) * 0.01;
       dust.position.y = Math.sin(now * 0.35) * 0.05;
       const mySeat = seats[player.seatIndex];
@@ -899,13 +1043,15 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         const w = mount.clientWidth; const h = mount.clientHeight;
         const camDir = camera.getWorldDirection(tmpV);
         let visible = true;
-        const pts = screenCorners.map((c) => {
+        aspectNow = lerp(aspectNow, aspectRef.current, Math.min(1, dt * 3));
+        const pts = screenCornersFor(aspectNow).map((c) => {
           const toCorner = c.clone().sub(camera.position);
           if (toCorner.dot(camDir) < 1.2) visible = false;
           const p = c.clone().project(camera);
           return [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h];
         });
-        const m = visible && player.pos.z < 14.6 ? homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], pts) : null;
+        const srcH = Math.round(1280 / aspectRef.current);
+        const m = visible && player.pos.z < 14.6 ? homography([[0, 0], [1280, 0], [1280, srcH], [0, srcH]], pts) : null;
         if (m) {
           wrap.style.transform = m;
           wrap.style.opacity = '1';
@@ -933,6 +1079,7 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', onPointerUp);
       el.removeEventListener('pointercancel', onPointerUp);
+      el.removeEventListener('wheel', onWheel);
       joyEl?.removeEventListener('pointerdown', joyDown);
       joyEl?.removeEventListener('pointermove', joyMove);
       joyEl?.removeEventListener('pointerup', joyUp);
@@ -970,7 +1117,16 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
         onClick={() => setTray((t) => ({ ...t, [id]: wearable ? 1 : (t[id] || 0) + 1 }))}>+</button>
     </div>
   );
+  const selSeat = selected >= 0 ? { row: Math.floor(selected / SEAT_X.length), num: (selected % SEAT_X.length) + 1 } : null;
+  const selScore = selSeat
+    ? Math.round(100 - Math.abs(selSeat.num - 6) * 6 - Math.abs(selSeat.row - 3.5) * 4) : 0;
+  const selQuality = !selSeat ? 'Pick a seat on the map'
+    : `${selScore >= 92 ? 'BEST SEAT' : selScore >= 80 ? 'Excellent view' : 'Wide view'} · ${selScore}/100`;
+  const wrapH = Math.round(1280 / ASPECTS[aspect].ratio);
+  const innerW = Math.min(1280, Math.round(wrapH * 16 / 9));
+  const innerH = Math.round(innerW * 9 / 16);
   const hudText = mode === 'seated' ? seatLabel
+    : mode === 'preview' ? `${seatLabel} · preview — reserve to start`
     : mode === 'sitting' ? (seatLabel || 'Walking…')
       : phase === 'lobby' ? (nearCounter ? 'E · shop counter' : `Screen 1 lobby · ${title} · tunnel on your left`)
         : phase === 'tunnel' ? 'Tunnel → Screen 1'
@@ -981,8 +1137,17 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       onMouseMove={wakeControls} onTouchStart={wakeControls} onKeyDown={wakeControls}>
       <div className="cw2-theater-mount" ref={mountRef} />
       <div className="cw2-theater-player" ref={playerWrapRef} data-testid="cowatch-theater-player"
-        style={{ filter: ENHANCE[enhance] || 'none', opacity: 0, pointerEvents: 'none' }}>
-        {children}
+        style={{ filter: ENHANCE[enhance] || 'none', opacity: 0, pointerEvents: 'none', height: wrapH }}>
+        {started ? (
+          <div className="cw2-theater-film" style={{ width: innerW, height: innerH }}>{children}</div>
+        ) : (
+          <div className="cw2-theater-slate" data-testid="cowatch-theater-slate">
+            <span className="cw2-slate-kicker">SCREEN 1 · {ASPECTS[aspect].label}</span>
+            <b>CoWatch</b>
+            <span className="cw2-slate-title">{title}</span>
+            <span className="cw2-slate-sub">Take your seat — the movie starts when you sit</span>
+          </div>
+        )}
         <div className="cw2-curved-shade" aria-hidden="true" />
       </div>
       {/* wearable experience, first person: glasses frame / cap brim / hoodie edge */}
@@ -1006,19 +1171,100 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
           </div>
         </div>
       )}
+      {panelOpen ? (
+        <aside className="cw2-seat-panel" data-testid="cowatch-seat-panel" aria-label="Seat selection">
+          <div className="cw2-seat-panel-row">
+            <span className="cw2-seat-panel-label">SCREEN ASPECT</span>
+            <select data-testid="cowatch-screen-aspect" value={aspect} aria-label="Screen aspect"
+              onChange={(e) => setAspect(e.target.value)}>
+              {Object.entries(ASPECTS).map(([id, a]) => <option key={id} value={id}>{a.label}</option>)}
+            </select>
+          </div>
+          <span className="cw2-seat-panel-ratio">{ASPECTS[aspect].ratio.toFixed(2)}:1</span>
+          <div className="cw2-seat-panel-row">
+            <span className="cw2-seat-panel-label">SELECTED SEAT</span>
+            <b data-testid="cowatch-selected-seat">{selSeat ? `Row ${'ABCDEFG'[selSeat.row]} · Seat ${selSeat.num}` : '—'}</b>
+          </div>
+          <span className="cw2-seat-panel-sub">{selQuality}{selSeat ? ' · CoWatch Screen 1' : ' · click a seat to preview the view'}</span>
+          <button type="button" className="cw2-reserve" data-testid="cowatch-reserve-seat"
+            disabled={selected < 0 || mode === 'sitting'}
+            onClick={() => { startAmbience(); if (mode === 'preview') apiRef.current?.reserveSeat(); else apiRef.current?.previewSeat(selected); }}>
+            {mode === 'seated' ? 'You are seated' : mode === 'preview' ? 'Reserve seat — start movie' : 'Preview seat'} <span aria-hidden="true">→</span>
+          </button>
+          <form className="cw2-seat-search" onSubmit={(e) => {
+            e.preventDefault();
+            const m = seatQuery.trim().toUpperCase().match(/^([A-G])(\d{1,2})$/);
+            if (m) apiRef.current?.previewSeat('ABCDEFG'.indexOf(m[1]) * SEAT_X.length + Math.min(11, Math.max(1, +m[2])) - 1);
+          }}>
+            <input value={seatQuery} onChange={(e) => setSeatQuery(e.target.value)}
+              placeholder="Seat ID — try D6" aria-label="Seat ID" data-testid="cowatch-seat-search" />
+            <button type="submit">Go</button>
+          </form>
+          <div className="cw2-seat-map" role="group" aria-label="Seat map">
+            {Array.from({ length: ROWS }, (_, r) => ROWS - 1 - r).map((r) => (
+              <div key={r} className="cw2-seat-map-row">
+                <span className="cw2-seat-map-rowlabel">{'ABCDEFG'[r]}</span>
+                {SEAT_X.map((_, i) => {
+                  const idx = r * SEAT_X.length + i;
+                  const occ = occupiedList.includes(idx);
+                  return (
+                    <button key={i} type="button" disabled={occ}
+                      data-testid={`cowatch-map-seat-${'ABCDEFG'[r]}${i + 1}`}
+                      className={`cw2-map-seat ${selected === idx ? 'sel' : ''} ${occ ? 'occ' : ''}`}
+                      aria-label={`Row ${'ABCDEFG'[r]} Seat ${i + 1}${occ ? ' occupied' : ''}`}
+                      onClick={() => apiRef.current?.previewSeat(idx)} />
+                  );
+                })}
+              </div>
+            ))}
+            <div className="cw2-seat-map-screen"><span>SCREEN</span></div>
+          </div>
+          <div className="cw2-seat-legend">
+            <span><i className="avail" /> Available</span>
+            <span><i className="occ" /> Occupied</span>
+            <span><i className="sel" /> Your seat</span>
+          </div>
+          <div className="cw2-seat-quick" role="group" aria-label="Quick seat">
+            {[['front', 'Front seat'], ['middle', 'Middle seat'], ['back', 'Back seat']].map(([id, label]) => (
+              <button key={id} type="button" data-testid={`cowatch-seat-${id}`}
+                className={seat === id ? 'on' : ''} aria-pressed={seat === id}
+                onClick={() => { onSeatPick?.(id); apiRef.current?.sitPreset(id); }}>{label}</button>
+            ))}
+          </div>
+          <button type="button" className="cw2-ambience" data-testid="cowatch-ambience" aria-pressed={ambience}
+            onClick={() => { const next = !ambience; setAmbience(next); if (next) setTimeout(startAmbience, 0); else stopAmbience(); }}>
+            {ambience ? '♪ Hall ambience on' : '♪ Hall ambience off'}
+          </button>
+          <button type="button" className="cw2-seat-panel-collapse" aria-label="Hide seat selection"
+            onClick={() => setPanelOpen(false)}>−</button>
+        </aside>
+      ) : (
+        <button type="button" className="cw2-seat-panel-open" data-testid="cowatch-seat-panel-open"
+          onClick={() => setPanelOpen(true)}>← Back to seat selection</button>
+      )}
+      <div className={`cw2-cine-bars ${mode === 'sitting' ? 'on' : ''}`} aria-hidden="true"><span /><span /></div>
+      <div className="cw2-theater-vignette" aria-hidden="true" />
       <div className="cw2-theater-crosshair" aria-hidden="true" />
       <div className="cw2-theater-joystick" data-testid="cowatch-theater-joystick" aria-hidden="true">
         <span />
       </div>
       <div className="cw2-theater-hud" data-testid="cowatch-theater-hud">
         <span className="cw2-theater-hud-label">
-          {mode === 'seated' || mode === 'sitting'
+                      {mode === 'seated' || mode === 'sitting' || mode === 'preview'
             ? <Armchair size={14} strokeWidth={1.5} /> : <Footprints size={14} strokeWidth={1.5} />}
           {hudText}
         </span>
-        {mode === 'seated' && (
+        {(mode === 'seated' || mode === 'preview') && (
           <button type="button" data-testid="cowatch-theater-stand"
             onClick={() => apiRef.current?.standUp()}>Stand up</button>
+        )}
+        {mode === 'seated' && (
+          <button type="button" data-testid="cowatch-theater-recline" aria-pressed={reclined}
+            onClick={() => setReclined((v) => !v)}>{reclined ? 'Sit up' : 'Recline'}</button>
+        )}
+        {mode === 'preview' && (
+          <button type="button" data-testid="cowatch-theater-reserve"
+            onClick={() => apiRef.current?.reserveSeat()}>Reserve — start movie</button>
         )}
         {mode === 'walk' && phase === 'lobby' && (
           <button type="button" data-testid="cowatch-theater-counter"

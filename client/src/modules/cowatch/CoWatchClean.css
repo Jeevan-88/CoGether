@@ -543,3 +543,74 @@
    wraps the picture - no flat rectangle floating over the room. */
 .cw2-theater-player{clip-path:polygon(0 0,12% 1.9%,28% 3.4%,50% 4.4%,72% 3.4%,88% 1.9%,100% 0,100% 100%,88% 98.1%,72% 96.6%,50% 95.6%,28% 96.6%,12% 98.1%,0 100%)}
 .cw2-curved-shade{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.52),transparent 18%,rgba(255,255,255,.06) 50%,transparent 82%,rgba(0,0,0,.52)),linear-gradient(180deg,rgba(0,0,0,.34),transparent 12%,transparent 88%,rgba(0,0,0,.38))}
+/* IMAX seat selection (reference mechanism, CoWatch brand): one gold-on-
+   black panel, seat map, reserve. Enhance moves top-right and the old
+   seat label is gone, so nothing stacks over the room bar top-left. */
+.cw2-viewstage.theater-3d .cw2-seat-label{display:none}
+.cw2-theater-enhance{left:auto;right:14px;top:14px}
+@media(max-width:860px){.cw2-theater-enhance{top:14px;bottom:auto;left:auto;right:12px;max-width:calc(100% - 24px)}}
+.cw2-seat-panel{position:absolute;left:18px;top:50%;transform:translateY(-50%);z-index:9;width:min(392px,calc(100vw - 36px));max-height:calc(100dvh - 120px);overflow:auto;padding:22px 22px 18px;border-radius:22px;background:rgba(12,11,10,.88);border:1px solid rgba(201,161,92,.28);backdrop-filter:blur(18px);color:#f5efe4;box-shadow:0 30px 80px rgba(0,0,0,.7);scrollbar-width:none}
+.cw2-seat-panel::-webkit-scrollbar{display:none}
+.cw2-seat-panel-row{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-top:14px}
+.cw2-seat-panel-row:first-child{margin-top:0}
+.cw2-seat-panel-label{font-size:11px;font-weight:700;letter-spacing:.22em;color:#c9a15c}
+.cw2-seat-panel select{background:transparent;border:0;color:#fff;font:inherit;font-size:19px;font-weight:700;cursor:pointer;text-align:right}
+.cw2-seat-panel select option{background:#141210;color:#fff}
+.cw2-seat-panel-row b{font-size:21px;letter-spacing:-.01em}
+.cw2-seat-panel-ratio{display:block;text-align:right;color:#9a8f7a;font-size:12px;margin-top:1px}
+.cw2-seat-panel-sub{display:block;color:#b8ae9c;font-size:13px;margin-top:3px}
+.cw2-reserve{width:100%;margin:18px 0 20px;padding:15px 18px;border:0;border-radius:13px;background:linear-gradient(180deg,#d8b878,#c39a52);color:#1c1508;font:inherit;font-size:16px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:filter .2s,transform .2s}
+.cw2-reserve:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+.cw2-reserve:disabled{opacity:.45;cursor:default}
+.cw2-seat-map{display:flex;flex-direction:column;gap:5px}
+.cw2-seat-map-row{display:flex;align-items:center;gap:4px;justify-content:center}
+.cw2-seat-map-rowlabel{width:14px;font-size:10px;color:#8a7f68;text-align:right;margin-right:2px}
+.cw2-map-seat{flex:1;max-width:26px;height:19px;border:0;border-radius:6px 6px 3px 3px;background:#cfc8ba;cursor:pointer;padding:0;transition:transform .15s,background .15s}
+.cw2-map-seat:nth-child(5),.cw2-map-seat:nth-child(9){margin-right:12px}
+.cw2-map-seat:hover:not(:disabled){background:#fff;transform:scale(1.18)}
+.cw2-map-seat.sel{background:#d8b878;box-shadow:0 0 0 2px rgba(216,184,120,.45),0 0 16px rgba(216,184,120,.65)}
+.cw2-map-seat.occ{background:#3a352c;cursor:default}
+.cw2-seat-map-screen{margin-top:14px;text-align:center}
+.cw2-seat-map-screen::before{content:"";display:block;height:14px;border-top:2px solid rgba(216,184,120,.75);border-radius:50% 50% 0 0/100% 100% 0 0}
+.cw2-seat-map-screen span{font-size:10px;letter-spacing:.34em;color:#c9a15c}
+.cw2-seat-legend{display:flex;gap:18px;justify-content:center;margin-top:14px;color:#b8ae9c;font-size:12px}
+.cw2-seat-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cw2-seat-legend .avail{background:#cfc8ba}.cw2-seat-legend .occ{background:#3a352c}.cw2-seat-legend .sel{background:#d8b878}
+.cw2-seat-quick{display:flex;gap:6px;margin-top:16px}
+.cw2-seat-quick button{flex:1;padding:9px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:transparent;color:#eee;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.cw2-seat-quick button.on{background:#fff;color:#000}
+.cw2-seat-panel-collapse{position:absolute;left:14px;bottom:12px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:17px;cursor:pointer}
+.cw2-seat-panel-open{position:absolute;left:18px;top:76px;z-index:9;padding:11px 18px;border-radius:13px;border:1px solid rgba(255,255,255,.22);background:rgba(10,10,10,.78);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.cw2-viewstage.theater-3d.controls-hidden .cw2-seat-panel-open{opacity:0;pointer-events:none}
+.cw2-seat-panel-open{transition:opacity .35s}
+@media(max-width:860px){.cw2-seat-panel{left:12px;top:auto;bottom:64px;transform:none;width:min(360px,calc(100vw - 24px));max-height:62dvh;padding:16px}.cw2-seat-panel-open{top:auto;bottom:118px;left:12px}}
+/* CoWatch slate on the screen until you sit; film letterboxed inside
+   the selected screen format, never stretched. */
+.cw2-theater-film{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.cw2-theater-film>.cw-player,.cw2-theater-film>.cw2-live-frame{position:absolute;inset:0;height:100%}
+.cw2-theater-slate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:radial-gradient(90% 90% at 50% 42%,#232a3d 0%,#0b0e16 55%,#04050a 100%);color:#fff;text-align:center;padding:60px}
+.cw2-slate-kicker{font-size:30px;font-weight:700;letter-spacing:.42em;color:#7dd3fc}
+.cw2-theater-slate b{font-size:190px;line-height:1;font-weight:900;letter-spacing:-.03em;text-shadow:0 0 90px rgba(125,211,252,.45)}
+.cw2-slate-title{font-size:44px;font-weight:700;color:#e8e2d4;max-width:90%}
+.cw2-slate-sub{font-size:32px;color:#aeb6c6}
+.cw2-seat-search{display:flex;gap:7px;margin:0 0 16px}
+.cw2-seat-search input{flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid rgba(201,161,92,.4);background:rgba(0,0,0,.5);color:#fff;font:inherit;font-size:13.5px}
+.cw2-seat-search button{padding:10px 18px;border-radius:999px;border:0;background:#d8b878;color:#1c1508;font:inherit;font-weight:800;cursor:pointer}
+.cw2-ambience{display:block;margin:14px auto 2px;padding:8px 16px;border-radius:999px;border:1px solid rgba(201,161,92,.45);background:transparent;color:#e8d9b8;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.cw2-theater-vignette{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(120% 90% at 50% 46%,transparent 55%,rgba(0,0,0,.55) 100%)}
+.cw2-cine-bars{position:absolute;inset:0;z-index:5;pointer-events:none}
+.cw2-cine-bars span{position:absolute;left:0;right:0;height:0;background:#000;transition:height .9s cubic-bezier(.22,1,.36,1)}
+.cw2-cine-bars span:first-child{top:0}.cw2-cine-bars span:last-child{bottom:0}
+.cw2-cine-bars.on span{height:7dvh}
+/* Screenshot fix: panel clears the room bar, compact map, collapse
+   button out of the quick-seat row, glasses frame subtler. */
+.cw2-seat-panel{top:calc(50% + 38px);max-height:calc(100dvh - 150px);padding:18px 20px 14px}
+.cw2-map-seat{height:15px}
+.cw2-seat-map{gap:3px}
+.cw2-reserve{margin:14px 0 14px;padding:13px 16px}
+.cw2-seat-panel-collapse{left:auto;right:12px;bottom:auto;top:10px;width:26px;height:26px}
+.cw2-seat-panel select{padding-right:26px}
+.cw2-wear-glasses span{border-width:3px;border-color:rgba(10,10,14,.45)}
+@media(max-width:860px){.cw2-seat-panel{top:auto}}
+.cw2-seat-panel-collapse{top:auto;bottom:12px;right:12px}
+.cw2-seat-panel select{padding-right:0}

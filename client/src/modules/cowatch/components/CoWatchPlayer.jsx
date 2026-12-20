@@ -160,6 +160,13 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
   }));
 
   const togglePlay = () => (playing ? pause() : play());
+  // Theater: film mounts only after sitting; this signal starts it.
+  useEffect(() => {
+    const onStart = () => play();
+    window.addEventListener('cogether:theater-start', onStart);
+    return () => window.removeEventListener('cogether:theater-start', onStart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isYt]);
   const applyVolume = (v) => {
     setVolume(v); setMuted(v === 0);
     if (isYt) { if (!cmd('setVolume', [v])) yt()?.setVolume?.(v); if (v > 0) { if (!cmd('unMute')) yt()?.unMute?.(); } else if (!cmd('mute')) yt()?.mute?.(); }

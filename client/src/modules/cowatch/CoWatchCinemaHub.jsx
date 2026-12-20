@@ -212,12 +212,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           onClick={() => chooseViewMode(mode)}>{label}</button>
       ))}
       {viewMode === 'theater' && (
-        <span className="cw2-seats" role="group" aria-label="Choose seat">
-          {[['front', 'Front seat'], ['middle', 'Middle seat'], ['back', 'Back seat']].map(([id, label]) => (
-            <button key={id} type="button" data-testid={`cowatch-seat-${id}`}
-              className={seat === id ? 'on' : ''} aria-pressed={seat === id}
-              onClick={() => chooseSeat(id)}>{label}</button>
-          ))}
+        <span className="cw2-seats" role="group" aria-label="Theater options">
           <button type="button" data-testid="cowatch-theater-lights" aria-pressed={lightsDim}
             className={lightsDim ? 'on' : ''} title="Dim the theater lights"
             onClick={() => { const next = !lightsDim; setLightsDim(next); localStorage.setItem('cw-theater-lights', next ? 'dim' : 'bright'); }}>
