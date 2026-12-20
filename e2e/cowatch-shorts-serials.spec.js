@@ -1,0 +1,23 @@
+import { test, expect } from '@playwright/test';
+test('shorts serials: parts, trial lock, Telugu roast 18+ gate', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto('/?mode=cowatch&shortsTrial=expired');
+  await expect(page.locator('.cw2-hero')).toBeVisible({ timeout: 15000 });
+  await page.locator('button', { hasText: 'Shorts' }).first().click();
+  await expect(page.locator('.cws-head')).toContainText('Shorts Serials');
+  await expect(page.locator('.cws-card')).toHaveCount(7);
+  await expect(page.locator('.cws-trial')).toContainText('Free trial ended');
+  await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-shorts-serials.png' });
+  await page.locator('.cws-card', { hasText: 'AI Future Files' }).click();
+  await expect(page.locator('.cws-part')).toHaveCount(10);
+  await expect(page.locator('.cws-part').first()).toContainText('PART 1 / 10');
+  await expect(page.locator('.cws-lockbox').first()).toContainText('Keypass ₹49');
+  await expect(page.locator('.cws-lang select')).toBeVisible();
+  await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-shorts-part.png' });
+  await page.locator('.cws-exit').click();
+  await page.locator('.cws-card', { hasText: 'Telugu Roast Room' }).click();
+  await expect(page.locator('.cws-gate')).toContainText('18 or older');
+  await page.getByRole('button', { name: /I am 18/ }).click();
+  await expect(page.locator('.cws-gate')).toContainText('being licensed');
+  await page.screenshot({ path: 'workspace/coplay-screenshots/cowatch-shorts-roast.png' });
+});

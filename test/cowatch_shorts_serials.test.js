@@ -1,0 +1,21 @@
+const assert = require('assert');
+(async () => {
+  const { buildSerials, trialState, partLocked } = await import('../client/src/modules/cowatch/shortsSeries.js');
+  const { EXPANSION } = await import('../client/src/modules/cowatch/catalogExpansion.js');
+  const shorts = EXPANSION.filter((m) => m.language === 'Short');
+  const serials = buildSerials(shorts);
+  let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+  const ai = serials.find((s) => s.id === 'ai-future-files');
+  ok(ai.parts.length === 10, 'AI serial has Part 1..10');
+  ok(ai.parts.every((p, i) => p.part === i + 1 && p.hook && p.thumb.includes('maxresdefault')), 'parts ordered, hook+thumbnail each');
+  ok(serials.every((s) => s.parts.length || s.comingSoon), 'no empty serials');
+  const roast = serials.find((s) => s.id === 'telugu-roast-room');
+  ok(roast.adult && roast.comingSoon && roast.parts.length === 0, 'Telugu roast 18+ honest coming-soon, no fake videos');
+  const now = Date.now();
+  ok(trialState(now, now).active && trialState(now, now).daysLeft === 7, 'trial day 1 = 7 left');
+  ok(!trialState(now - 8 * 86400000, now).active, 'trial expired after 7 days');
+  ok(!partLocked(2, { active: false }) && partLocked(3, { active: false }) && !partLocked(10, { active: true }), 'Part1-2 free, 3+ locked after trial');
+  const ids = serials.flatMap((s) => s.parts.map((p) => p.youtubeId));
+  ok(new Set(ids).size === ids.length, 'no duplicate parts');
+  console.log(`cowatch_shorts_serials ${n}/${n} PASS (${serials.length} serials, ${ids.length} parts)`);
+})().catch((e) => { console.error(e); process.exit(1); });

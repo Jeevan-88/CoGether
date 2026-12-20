@@ -8,6 +8,7 @@ import { EXPANSION } from './catalogExpansion.js';
 import DraggableCameraOverlay from '../coplay/components/DraggableCameraOverlay.jsx';
 import ExtensionTokenPanel from './components/ExtensionTokenPanel.jsx';
 import CoWatchPlayer from './components/CoWatchPlayer.jsx';
+import ShortsFeed from './components/ShortsFeed.jsx';
 import { LIVE_CHANNELS, CHANNEL_GROUPS, channelById, seriesOf, parseTitle, displayName, fullDisplayTitle, liveEmbedUrl, liveFallbackUrl } from './liveChannels.js';
 import { tmdbPoster } from './tmdb.js';
 import { POKEMON_SEASONS, POKEMON_UNAVAILABLE, pokemonEpisodeMovie } from './pokemonCatalog.js';
@@ -439,20 +440,8 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
 
   if (shorts) {
     const list = ALL.filter((m) => m.types.includes('Short')).sort((a, b) => (b.vertical || 0) - (a.vertical || 0));
-    return (
-      <div className="cw2-shorts">
-        <button className="cw2-btn ghost cw2-shorts-exit" onClick={() => setShorts(false)}>← CoWatch</button>
-        {list.map((m) => (
-          <section key={m.id} className="cw2-short">
-            <iframe title={m.title} allow="autoplay; encrypted-media" allowFullScreen loading="lazy"
-              src={`https://www.youtube-nocookie.com/embed/${m.youtubeId}?autoplay=0&mute=1&loop=1&playlist=${m.youtubeId}&controls=0&modestbranding=1&rel=0&playsinline=1&vq=hd1080`} />
-            <div className="cw2-short-copy"><b>{m.title}</b><span>{m.channel} · free</span>
-              <button className="cw2-btn red" onClick={() => { setShorts(false); openRoom(m, false); }}>Watch with friend</button></div>
-          </section>
-        ))}
-        {list.length === 0 && <p style={{ color: '#fff', padding: 40 }}>Shorts coming soon.</p>}
-      </div>
-    );
+    return <ShortsFeed shorts={list} onExit={() => setShorts(false)}
+      onWatch={(m) => { setShorts(false); openRoom(m, false); }} />;
   }
   if (detail) {
     return (
