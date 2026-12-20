@@ -13,6 +13,7 @@ import TheaterStage from './components/TheaterStage.jsx';
 import { LIVE_CHANNELS, CHANNEL_GROUPS, channelById, seriesOf, parseTitle, displayName, fullDisplayTitle, liveEmbedUrl, liveFallbackUrl } from './liveChannels.js';
 import { tmdbPoster } from './tmdb.js';
 import { POKEMON_SEASONS, POKEMON_UNAVAILABLE, pokemonEpisodeMovie } from './pokemonCatalog.js';
+import { CARTOON_SERIES, CARTOON_UNAVAILABLE, CARTOON_EPISODE_COUNT, POKEMON_OFFICIAL_ALTERNATES, cartoonEpisodeMovie } from './cartoonCatalog.js';
 import './CoWatchClean.css';
 
 // Clean CoWatch: poster shelf only. Legal sources only — official
@@ -88,6 +89,9 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [pending, setPending] = useState(null); // {kind:'room'|'live', movie?, channel?, code, solo} awaiting experience choice
   const [seat, setSeat] = useState(() => localStorage.getItem('cw-seat') || 'middle'); // front | middle | back
   const [pokeSeason, setPokeSeason] = useState(null);
+  const [cartoonSeries, setCartoonSeries] = useState(null); // null=list, 'pokemon', or series object
+  const [cartoonSeason, setCartoonSeason] = useState(null);
+  const [pokeAlt, setPokeAlt] = useState(false);
   const [watched, setWatched] = useState(() => { try { return JSON.parse(localStorage.getItem('cw-pokemon-watched') || '[]'); } catch { return []; } });
   const [tmdb, setTmdb] = useState(null); // {channel, code, solo}
   const [copied, setCopied] = useState(false);
@@ -127,7 +131,13 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   // Invite link: land straight in the room.
   useEffect(() => {
     if (inviteRoom && inviteMovie && !room) {
-      const movie = ALL.find((m) => m.id === inviteMovie);
+      let movie = ALL.find((m) => m.id === inviteMovie);
+      if (!movie) { // cartoon episode invite (not in main shelf)
+        for (const series of CARTOON_SERIES) for (const season of series.seasons) {
+          const i = season.episodes.findIndex(([id]) => `yt-${id}` === inviteMovie);
+          if (i >= 0) movie = cartoonEpisodeMovie(series, season, season.episodes[i], i);
+        }
+      }
       if (movie) setPending({ kind: 'room', movie, code: inviteRoom.replace(/^cowatch-/, ''), solo: false });
     }
     if (inviteRoom && inviteChannel && !live) {
@@ -138,14 +148,20 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   }, []);
 
   const filtering = lang !== 'All' || type !== 'All' || genre !== 'All' || q.trim() !== '';
-  // Pokémon is first in Cartoon and must be findable without the sidebar
-  // (hidden on small screens): top-nav + sidebar entry, and search.
-  const pokemonQuery = /pok[e\u00e9]mon/i.test(q.trim());
-  const showPokemon = pokemonQuery || (type === 'Cartoon' && !q.trim());
-  const openPokemon = () => {
-    setSection('movies'); setType('Cartoon'); setLang('All'); setGenre('All'); setQ(''); setPokeSeason(null);
+  // Cartoon = list of cartoon series (oval cards). Pokémon is one oval in
+  // that list; clicking it opens its seasons. No Pokémon top button.
+  const cartoonQuery = q.trim().toLowerCase();
+  const showCartoons = type === 'Cartoon' || CARTOON_SERIES.some((x) => x.name.toLowerCase().includes(cartoonQuery) && cartoonQuery.length > 2) || /pok[e\u00e9]mon/.test(cartoonQuery);
+  const cartoonList = CARTOON_SERIES.filter((x) =>
+    (lang === 'All' || x.langs.includes(lang)) &&
+    (!cartoonQuery || type === 'Cartoon' && !cartoonQuery || x.name.toLowerCase().includes(cartoonQuery)));
+  const showPokemonCard = (lang === 'All' || lang === 'English') && (!cartoonQuery || /pok[e\u00e9]mon/.test(cartoonQuery));
+  const openCartoon = () => {
+    setSection('movies'); setType('Cartoon'); setLang('All'); setGenre('All'); setQ('');
+    setCartoonSeries(null); setCartoonSeason(null); setPokeSeason(null); setPokeAlt(false);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   };
+  const markWatched = (id) => { const next = [...new Set([...watched, id])]; setWatched(next); localStorage.setItem('cw-pokemon-watched', JSON.stringify(next)); };
   const items = useMemo(() => ALL.filter((m) =>
     (lang === 'All' || m.lang === lang) &&
     (type === 'All' || m.types.includes(type)) &&
@@ -575,7 +591,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
           <button className={`cw2-cat ${section === 'movies' ? 'on' : ''}`} onClick={() => setSection('movies')}>🎬 Movies & Series</button>
           <button className={`cw2-cat ${section === 'live' ? 'on' : ''}`} onClick={() => setSection('live')}>🔴 Live TV<em>{LIVE_CHANNELS.length}</em></button>
           <button className="cw2-cat" onClick={() => setShorts(true)}>▶ Shorts</button>
-          <button className={`cw2-cat ${type === 'Cartoon' && section === 'movies' ? 'on' : ''}`} data-testid="cowatch-nav-pokemon" onClick={openPokemon}>⚡ Pokémon<em>460</em></button>
+          <button className={`cw2-cat ${type === 'Cartoon' && section === 'movies' ? 'on' : ''}`} data-testid="cowatch-nav-cartoon" onClick={openCartoon}>🧸 Cartoon<em>{CARTOON_SERIES.length + 1}</em></button>
         </div>
         <div className="cw2-side-group">
           <h4>CHANNELS</h4>
@@ -587,7 +603,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         {section === 'movies' && <>
         <div className="cw2-side-group">
           <h4>TYPE</h4>
-          {TYPES.map((t) => <button key={t} className={`cw2-cat ${type === t ? 'on' : ''}`} onClick={() => setType(t)}>{t === 'All' ? 'All Types' : t}<em>{t === 'All' ? ALL.length : count((m) => m.types.includes(t))}</em></button>)}
+          {TYPES.map((t) => <button key={t} className={`cw2-cat ${type === t ? 'on' : ''}`} onClick={() => { setType(t); setCartoonSeries(null); setCartoonSeason(null); setPokeSeason(null); setPokeAlt(false); }}>{t === 'All' ? 'All Types' : t}<em>{t === 'All' ? ALL.length : count((m) => m.types.includes(t))}</em></button>)}
         </div>
         <div className="cw2-side-group">
           <h4>LANGUAGE</h4>
@@ -616,12 +632,12 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       <main className="cw2-main">
         <div className={`cw2-top cw2-nav ${scrolled ? "scrolled" : ""}`}>
           <span className="cw2-nav-logo">Co<b>Watch</b></span>
-          <input className="cw2-search" placeholder="Search movies, Pokémon, anime…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="cw2-search" placeholder="Search movies, cartoons, anime…" value={q} onChange={(e) => setQ(e.target.value)} />
           <nav className="cw2-sections" aria-label="CoWatch sections">
             <button className={section === 'movies' ? 'on' : ''} onClick={() => setSection('movies')}>Movies</button>
             <button className={section === 'live' ? 'on' : ''} onClick={() => setSection('live')}>🔴 Live TV</button>
             <button onClick={() => setShorts(true)}>▶ Shorts</button>
-            <button className={type === 'Cartoon' && section === 'movies' ? 'on' : ''} data-testid="cowatch-topnav-pokemon" onClick={openPokemon}>⚡ Pokémon</button>
+            <button className={type === 'Cartoon' && section === 'movies' ? 'on' : ''} data-testid="cowatch-topnav-cartoon" onClick={openCartoon}>🧸 Cartoon</button>
           </nav>
         </div>
         {section === 'live' && (
@@ -668,63 +684,150 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
         )}
         {section !== 'movies' ? null : filtering ? (
           <>
-            {showPokemon && (
-              <section className="cw2-pokemon" aria-label="Pokémon seasons">
-                <h2 className="cw2-rowtitle">⚡ Pokémon — Seasons 1–9</h2>
-                <p className="cw2-pokemon-note">Exact official episodes · Pokémon TV YouTube · English. Hindi full episodes for Seasons 1–9 are not on the official Hindi channel yet.</p>
-                {!pokeSeason ? (
+            {showCartoons && (
+              <section className="cw2-pokemon" aria-label="Cartoons">
+                {!cartoonSeries && (<>
+                  <h2 className="cw2-rowtitle">🧸 Cartoons</h2>
+                  <p className="cw2-pokemon-note">{CARTOON_SERIES.length + 1} cartoon series · {CARTOON_EPISODE_COUNT + 460} official episodes · English, Hindi, Telugu. Tap a cartoon, then a season.</p>
                   <div className="cw2-pokemon-seasons">
-                    {POKEMON_SEASONS.map((season) => {
-                      const first = season.episodes[0];
-                      const done = season.episodes.filter(([ep]) => watched.includes(`pokemon-s${season.season}e${ep}`)).length;
+                    {showPokemonCard && (
+                      <button type="button" className="cw2-pokemon-card" data-testid="cartoon-pokemon"
+                        onClick={() => { setCartoonSeries('pokemon'); setPokeSeason(null); setPokeAlt(false); }}>
+                        <img src={`https://i.ytimg.com/vi/${POKEMON_SEASONS[0].episodes[0][1]}/maxresdefault.jpg`} alt="Pokémon" loading="lazy" onError={ytPosterFallback} />
+                        <span className="cw2-pokemon-card-copy"><b>⚡ Pokémon</b><span>Seasons 1–9 · 460 episodes · English</span></span>
+                      </button>
+                    )}
+                    {cartoonList.map((series) => {
+                      const first = series.seasons[0].episodes[0];
+                      const count = series.seasons.reduce((n, x) => n + x.episodes.length, 0);
                       return (
-                        <button key={season.season} type="button" className="cw2-pokemon-card"
-                          data-testid={`pokemon-season-${season.season}`}
-                          onClick={() => setPokeSeason(season)}>
-                          <img src={`https://i.ytimg.com/vi/${first[1]}/maxresdefault.jpg`} alt={`Pokémon Season ${season.season} ${season.name}`} loading="lazy" onError={ytPosterFallback} />
-                          <span className="cw2-pokemon-card-copy">
-                            <b>Season {season.season} · {season.name}</b>
-                            <span>{season.region} region · {season.year} · {season.episodes.length} episodes{done ? ` · ${done} watched ✓` : ''}</span>
-                          </span>
+                        <button key={series.id} type="button" className="cw2-pokemon-card" data-testid={`cartoon-${series.id}`}
+                          onClick={() => { setCartoonSeries(series); setCartoonSeason(null); }}>
+                          <img src={`https://i.ytimg.com/vi/${first[0]}/maxresdefault.jpg`} alt={series.name} loading="lazy" onError={ytPosterFallback} />
+                          <span className="cw2-pokemon-card-copy"><b>{series.name}</b><span>{series.langs} · {count} episodes · {series.seasons.map((x) => x.label).join(' · ')}</span></span>
                         </button>
                       );
                     })}
-                    {POKEMON_UNAVAILABLE.map((n) => (
-                      <div key={n} className="cw2-pokemon-card unavailable" aria-label={`Pokémon Season ${n} not legally free yet`}>
-                        <span className="cw2-pokemon-card-copy"><b>Season {n}</b><span>Not legally free on official YouTube yet</span></span>
+                    {!cartoonQuery && CARTOON_UNAVAILABLE.map((u) => (
+                      <div key={u.id} className="cw2-pokemon-card unavailable" aria-label={`${u.name} not legally free on YouTube`}>
+                        <span className="cw2-pokemon-card-copy"><b>{u.name}</b><span>{u.langs} · {u.note}</span></span>
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <div className="cw2-pokemon-episodes">
-                    <button className="cw2-btn ghost" onClick={() => setPokeSeason(null)}>← All Pokémon seasons</button>
-                    <h3>Season {pokeSeason.season} · {pokeSeason.name} <span>({pokeSeason.region} region)</span></h3>
-                    <div className="cw2-pokemon-epgrid">
-                      {pokeSeason.episodes.map((tuple) => {
-                        const movie = pokemonEpisodeMovie(pokeSeason, tuple);
-                        const isWatched = watched.includes(movie.id);
+                </>)}
+                {cartoonSeries === 'pokemon' && (<>
+                  <button className="cw2-btn ghost" onClick={() => { setCartoonSeries(null); setPokeSeason(null); setPokeAlt(false); }}>← All cartoons</button>
+                  <h2 className="cw2-rowtitle">⚡ Pokémon — Seasons 1–9</h2>
+                  <p className="cw2-pokemon-note">Exact official episodes · Pokémon TV YouTube · English. Some Pokémon TV uploads are region-restricted by YouTube in India — the Official Pokémon channel episodes below are separate official uploads. No geo-bypass; if YouTube blocks your region, that episode cannot play here.</p>
+                  {!pokeSeason && !pokeAlt ? (
+                    <div className="cw2-pokemon-seasons">
+                      <button type="button" className="cw2-pokemon-card" data-testid="pokemon-official-channel" onClick={() => setPokeAlt(true)}>
+                        <img src={`https://i.ytimg.com/vi/${POKEMON_OFFICIAL_ALTERNATES[0][0]}/maxresdefault.jpg`} alt="Official Pokémon channel episodes" loading="lazy" onError={ytPosterFallback} />
+                        <span className="cw2-pokemon-card-copy"><b>Official Pokémon Channel</b><span>Full episodes · XY, Sun &amp; Moon, Journeys, Horizons · English</span></span>
+                      </button>
+                      {POKEMON_SEASONS.map((season) => {
+                        const first = season.episodes[0];
+                        const done = season.episodes.filter(([ep]) => watched.includes(`pokemon-s${season.season}e${ep}`)).length;
                         return (
-                          <button key={movie.id} type="button" className={`cw2-pokemon-ep ${isWatched ? 'watched' : ''}`}
-                            data-testid={`pokemon-ep-${tuple[0]}`}
-                            aria-label={`Watch Pokémon Season ${pokeSeason.season} Episode ${tuple[0]} ${tuple[2]}${isWatched ? ' (watched)' : ''}`}
-                            title={tuple[2]}
-                            onClick={() => {
-                              const next = [...new Set([...watched, movie.id])];
-                              setWatched(next); localStorage.setItem('cw-pokemon-watched', JSON.stringify(next));
-                              openRoom(movie, false);
-                            }}>
-                            <span className="cw2-pokemon-epnum">{isWatched ? '✓' : tuple[0]}</span>
-                            <span className="cw2-pokemon-eptitle">{tuple[2]}</span>
+                          <button key={season.season} type="button" className="cw2-pokemon-card"
+                            data-testid={`pokemon-season-${season.season}`}
+                            onClick={() => setPokeSeason(season)}>
+                            <img src={`https://i.ytimg.com/vi/${first[1]}/maxresdefault.jpg`} alt={`Pokémon Season ${season.season} ${season.name}`} loading="lazy" onError={ytPosterFallback} />
+                            <span className="cw2-pokemon-card-copy">
+                              <b>Season {season.season} · {season.name}</b>
+                              <span>{season.region} region · {season.year} · {season.episodes.length} episodes{done ? ` · ${done} watched ✓` : ''}</span>
+                            </span>
                           </button>
                         );
                       })}
+                      {POKEMON_UNAVAILABLE.map((n) => (
+                        <div key={n} className="cw2-pokemon-card unavailable" aria-label={`Pokémon Season ${n} not legally free yet`}>
+                          <span className="cw2-pokemon-card-copy"><b>Season {n}</b><span>Not legally free on official YouTube yet</span></span>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                )}
+                  ) : pokeAlt ? (
+                    <div className="cw2-pokemon-episodes">
+                      <button className="cw2-btn ghost" onClick={() => setPokeAlt(false)}>← All Pokémon seasons</button>
+                      <h3>Official Pokémon Channel <span>(full episodes)</span></h3>
+                      <div className="cw2-pokemon-epgrid">
+                        {POKEMON_OFFICIAL_ALTERNATES.map(([id, title], i) => {
+                          const movie = { id: `yt-${id}`, title: `Pokémon · ${title}`, year: 2024, types: ['Cartoon', 'Series'], lang: 'English', language: 'Cartoon', genres: ['Kids', 'Adventure'], youtubeId: id, channel: 'The Official Pokémon YouTube channel', rights: 'Official Pokémon YouTube', poster: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` };
+                          const isWatched = watched.includes(movie.id);
+                          return (
+                            <button key={id} type="button" className={`cw2-pokemon-ep ${isWatched ? 'watched' : ''}`} title={title}
+                              onClick={() => { markWatched(movie.id); openRoom(movie, false); }}>
+                              <span className="cw2-pokemon-epnum">{isWatched ? '✓' : i + 1}</span>
+                              <span className="cw2-pokemon-eptitle">{title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="cw2-pokemon-episodes">
+                      <button className="cw2-btn ghost" onClick={() => setPokeSeason(null)}>← All Pokémon seasons</button>
+                      <h3>Season {pokeSeason.season} · {pokeSeason.name} <span>({pokeSeason.region} region)</span></h3>
+                      <div className="cw2-pokemon-epgrid">
+                        {pokeSeason.episodes.map((tuple) => {
+                          const movie = pokemonEpisodeMovie(pokeSeason, tuple);
+                          const isWatched = watched.includes(movie.id);
+                          return (
+                            <button key={movie.id} type="button" className={`cw2-pokemon-ep ${isWatched ? 'watched' : ''}`}
+                              data-testid={`pokemon-ep-${tuple[0]}`}
+                              aria-label={`Watch Pokémon Season ${pokeSeason.season} Episode ${tuple[0]} ${tuple[2]}${isWatched ? ' (watched)' : ''}`}
+                              title={tuple[2]}
+                              onClick={() => { markWatched(movie.id); openRoom(movie, false); }}>
+                              <span className="cw2-pokemon-epnum">{isWatched ? '✓' : tuple[0]}</span>
+                              <span className="cw2-pokemon-eptitle">{tuple[2]}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>)}
+                {cartoonSeries && cartoonSeries !== 'pokemon' && (<>
+                  <button className="cw2-btn ghost" onClick={() => { setCartoonSeries(null); setCartoonSeason(null); }}>← All cartoons</button>
+                  <h2 className="cw2-rowtitle">{cartoonSeries.name}</h2>
+                  <p className="cw2-pokemon-note">Official episodes · {cartoonSeries.langs}. Tap a season, then an episode.</p>
+                  {!cartoonSeason ? (
+                    <div className="cw2-pokemon-seasons">
+                      {cartoonSeries.seasons.map((season) => (
+                        <button key={season.label} type="button" className="cw2-pokemon-card" data-testid={`cartoon-season-${season.lang.toLowerCase()}`}
+                          onClick={() => setCartoonSeason(season)}>
+                          <img src={`https://i.ytimg.com/vi/${season.episodes[0][0]}/maxresdefault.jpg`} alt={`${cartoonSeries.name} ${season.label}`} loading="lazy" onError={ytPosterFallback} />
+                          <span className="cw2-pokemon-card-copy"><b>{season.label}</b><span>{season.lang} · {season.episodes.length} episodes · official {season.episodes[0][2]}</span></span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="cw2-pokemon-episodes">
+                      <button className="cw2-btn ghost" onClick={() => setCartoonSeason(null)}>← {cartoonSeries.name} seasons</button>
+                      <h3>{cartoonSeason.label} <span>({cartoonSeason.lang})</span></h3>
+                      <div className="cw2-pokemon-epgrid">
+                        {cartoonSeason.episodes.map((tuple, i) => {
+                          const movie = cartoonEpisodeMovie(cartoonSeries, cartoonSeason, tuple, i);
+                          const isWatched = watched.includes(movie.id);
+                          return (
+                            <button key={movie.id} type="button" className={`cw2-pokemon-ep ${isWatched ? 'watched' : ''}`} title={tuple[1]}
+                              data-testid={`cartoon-ep-${i + 1}`}
+                              onClick={() => { markWatched(movie.id); openRoom(movie, false); }}>
+                              <span className="cw2-pokemon-epnum">{isWatched ? '✓' : i + 1}</span>
+                              <span className="cw2-pokemon-eptitle">{tuple[1]}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>)}
               </section>
             )}
-            <h2 className={`cw2-rowtitle cw2-filter-title${showPokemon ? ' after-pokemon' : ''}`}>{showPokemon && type === 'Cartoon' ? 'More cartoons' : `${items.length} result${items.length === 1 ? '' : 's'}${type !== 'All' ? ` · ${type}` : ''}${lang !== 'All' ? ` · ${lang}` : ''}${genre !== 'All' ? ` · ${genre}` : ''}`}</h2>
-            <div className="cw2-grid">{items.map(card)}{items.length === 0 && !showPokemon && <p>No movies found.</p>}</div>
+            {!showCartoons && (<>
+            <h2 className="cw2-rowtitle cw2-filter-title">{`${items.length} result${items.length === 1 ? '' : 's'}${type !== 'All' ? ` · ${type}` : ''}${lang !== 'All' ? ` · ${lang}` : ''}${genre !== 'All' ? ` · ${genre}` : ''}`}</h2>
+            <div className="cw2-grid">{items.map(card)}{items.length === 0 && <p>No movies found.</p>}</div>
+            </>)}
           </>
         ) : <>
           {continueList.length > 0 && <section className="cw2-row"><h2 className="cw2-rowtitle">Continue Watching</h2><RowScroll>{continueList.map(card)}</RowScroll></section>}
