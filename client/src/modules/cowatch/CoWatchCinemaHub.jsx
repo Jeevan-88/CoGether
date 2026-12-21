@@ -300,13 +300,27 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       {sub && <span className="cw2-chat-sub">{sub}</span>}
       <div className="cw2-chat-actions">
         {invite && (
-          <button className="cw2-btn ghost cw2-invite-btn" onClick={() => { navigator.clipboard?.writeText(invite); setCopied(true); }}>
+          <button className="cw2-btn ghost cw2-invite-btn" onClick={async () => {
+            // Mobile <-> PC: share sheet on phones (WhatsApp etc.),
+            // clipboard on desktop; the link opens the same room anywhere.
+            try {
+              if (navigator.share) await navigator.share({ title: 'CoWatch together', text: 'Join my CoWatch room', url: invite });
+              else await navigator.clipboard?.writeText(invite);
+              setCopied(true);
+            } catch { /* share sheet dismissed */ }
+          }}>
             {copied ? <Check size={14} strokeWidth={1.5} /> : <Link2 size={14} strokeWidth={1.5} />}
             {copied ? 'Link copied' : 'Invite friend'}
           </button>
         )}
         <button className="cw2-btn ghost cw2-invite-btn" aria-label="Fullscreen"
-          onClick={() => document.querySelector('.cw2-fullscreen')?.requestFullscreen?.()}>
+          onClick={async () => {
+            try {
+              await document.querySelector('.cw2-fullscreen')?.requestFullscreen?.();
+              // Phones: fill the display in landscape for movie/theater.
+              await window.screen?.orientation?.lock?.('landscape').catch(() => {});
+            } catch { /* fullscreen unavailable (e.g. iPhone Safari) */ }
+          }}>
           <Maximize size={14} strokeWidth={1.5} />Fullscreen
         </button>
         {extra}

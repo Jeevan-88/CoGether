@@ -143,7 +143,7 @@ function MainApp() {
       if (coshopWrapper) {
         const rect = coshopWrapper.getBoundingClientRect();
         const isActive = rect.top <= 10 && rect.bottom >= window.innerHeight - 10;
-        setIsCoshopActive(isActive);
+        setIsCoshopActive(isActive && window.innerWidth > 768); // mobile homepage keeps logo + nav visible
       } else {
         setIsCoshopActive(false);
       }

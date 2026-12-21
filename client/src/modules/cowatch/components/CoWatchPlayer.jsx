@@ -236,7 +236,11 @@ const CoWatchPlayer = forwardRef(function CoWatchPlayer({ movie, title, onSync }
     // Our fullscreen = whole watch-together room, so chat + camera stay
     // visible (chat hide arrow still works). YouTube's own fullscreen
     // button is hidden via fs=0 + shields.
-    else (stageRef.current?.closest('.cw2-fullscreen') || stageRef.current)?.requestFullscreen?.().catch(() => {});
+    else {
+      (stageRef.current?.closest('.cw2-fullscreen') || stageRef.current)?.requestFullscreen?.()
+        .then(() => window.screen?.orientation?.lock?.('landscape').catch(() => {}))
+        .catch(() => {});
+    }
   };
   const togglePiP = async () => {
     if (isYt) { flashNote('Picture-in-picture isn\'t allowed inside a YouTube embed.'); return; }

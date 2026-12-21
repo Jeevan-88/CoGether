@@ -29,12 +29,15 @@ export default function Navbar({
   const logoProgress = Math.min(scrollProgress / 0.35, 1);
 
   // Target navbar logo center coordinates inside 80px fixed header
+  const isMobileNav = winW <= 768;
   const containerOffset = Math.max((winW - 1440) / 2, 0);
-  const navPaddingLeft = 32;
-  const navLogoTargetHeight = 70;
+  const navPaddingLeft = isMobileNav ? 12 : 32;
+  // Mobile: the flown logo must land small at top-left (about 138px wide),
+  // leaving the right side for Log In / profile instead of covering it.
+  const navLogoTargetHeight = isMobileNav ? Math.min(28, winW * 0.072) : 70;
   const navLogoTargetWidth = navLogoTargetHeight / logoAspect; // ~357.5px wide
   const navLogoTargetX = containerOffset + navPaddingLeft + (navLogoTargetWidth / 2);
-  const navLogoTargetY = 40; // center of 80px fixed header
+  const navLogoTargetY = isMobileNav ? 30 : 40; // center of fixed header row
 
   // Hero center initial coordinates
   const heroImgCenterX = winW / 2;
@@ -45,7 +48,7 @@ export default function Navbar({
   const currentCenterY = heroImgCenterY + logoProgress * (navLogoTargetY - heroImgCenterY);
 
   // Hero initial width & height
-  const heroInitialWidth = Math.min(winW * 0.85, 1150);
+  const heroInitialWidth = Math.min(winW * (isMobileNav ? 0.88 : 0.85), 1150);
   const heroInitialHeight = heroInitialWidth * logoAspect;
 
   // Scale factor: scales down from 1 to targetScale
@@ -72,7 +75,7 @@ export default function Navbar({
   const avatarConfig = profile?.avatarConfig || profile?.avatar_config;
 
   return (
-    <header className={`cogether-navbar ${isScrolled ? 'scrolled-header-active' : ''} ${hideNavbar ? 'navbar-transparent-coshop' : ''}`}>
+    <header className={`cogether-navbar ${activeTab === 'home' ? 'navbar-home' : ''} ${isScrolled ? 'scrolled-header-active' : ''} ${hideNavbar ? 'navbar-transparent-coshop' : ''}`}>
       {/* SINGLE CONTINUOUS 8K 3D LOGO: Flies up to top-left navbar header during Phase 1 */}
       <img
         src="/cogether-transparent-hd.png?v=11"

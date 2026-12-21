@@ -299,10 +299,14 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
     // MAX STEP PER FRAME: controls how fast each section's animation plays at 60fps
     // Lower = slower max animation speed. At 60fps, full 0→1 range:
     //   0.002 = ~8s minimum | 0.003 = ~5.5s | 0.004 = ~4s
-    const HERO_MAX_STEP    = 0.008; // Hero tagline — quick fade
-    const STAGE_MAX_STEP   = 0.003; // Pistol/bullet reveal — cinematic slow
-    const COPLAY_MAX_STEP  = 0.003; // Co-Play door/cube — cinematic slow
-    const COSHOP_MAX_STEP  = 0.002; // Co-Shop Pac-Man devour — very slow, full detail
+    // Mobile swipes cover far more scroll distance per gesture and the
+    // pinned wrappers are shorter there, so animations must keep pace
+    // with the finger instead of lagging seconds behind into black gaps.
+    const speed = window.innerWidth <= 768 ? 60 : 1; // mobile: scroll-linked, no lag
+    const HERO_MAX_STEP    = 0.008 * speed; // Hero tagline — quick fade
+    const STAGE_MAX_STEP   = 0.003 * speed; // Pistol/bullet reveal
+    const COPLAY_MAX_STEP  = 0.003 * speed; // Co-Play door/cube
+    const COSHOP_MAX_STEP  = 0.002 * speed; // Co-Shop Pac-Man devour
 
     const clampedStep = (current, target, maxStep) => {
       const diff = target - current;
@@ -355,7 +359,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
         const rect = costudyWrapper.getBoundingClientRect();
         const totalScroll = costudyWrapper.clientHeight - vh;
         const targetCostudy = Math.min(Math.max(-rect.top / totalScroll, 0), 1);
-        currCostudyVal = clampedStep(currCostudyVal, targetCostudy, 0.003);
+        currCostudyVal = clampedStep(currCostudyVal, targetCostudy, 0.003 * speed);
         setCostudyScrollProgress(currCostudyVal);
       }
 
@@ -448,9 +452,12 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
   // STEP 4: CO-PLAY STICKY SCROLL ZOOM
   // Zoom: 0.08 -> 0.35 | GameBoy Blend: 0.35 -> 0.58 | Split Door Reveal: 0.58 -> 0.78 | 0.78 -> 1.00: 2s HOLD READING PAUSE
   const coplayZoomProgress = Math.min(Math.max((coplayScrollProgress - 0.08) * 3.7, 0), 1);
-  const coplayZoomScale = 1 + coplayZoomProgress * 14.0;
-  const textZoomOpacity = coplayScrollProgress < 0.08 ? 1 : Math.max(1 - Math.max((coplayScrollProgress - 0.08) * 4.5, 0), 0);
-  const gameboyBlendOpacity = Math.min(Math.max((coplayScrollProgress - 0.35) * 4.35, 0), 1);
+  // Mobile: gentler zoom and earlier GameBoy so the stage is never a
+  // long empty black screen between the typography and the reveal.
+  const isMobileStage = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const coplayZoomScale = 1 + coplayZoomProgress * (isMobileStage ? 5.0 : 14.0);
+  const textZoomOpacity = coplayScrollProgress < 0.08 ? 1 : Math.max(1 - Math.max((coplayScrollProgress - 0.08) * (isMobileStage ? 3.0 : 4.5), 0), 0);
+  const gameboyBlendOpacity = Math.min(Math.max((coplayScrollProgress - (isMobileStage ? 0.22 : 0.35)) * 4.35, 0), 1);
   const coplaySplitProgress = Math.min(Math.max((coplayScrollProgress - 0.58) * 5.0, 0), 1);
 
   const COPLAY_TYPO_ITEMS = Array(12).fill('CO-PLAY');
@@ -829,7 +836,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
       </section>
 
       {/* ── PAUSE SPACER: 60vh breathing room before Co-Play ── */}
-      <div style={{ height: '60vh', background: '#000000' }} />
+      <div className="landing-pause-spacer" style={{ height: '60vh', background: '#000000' }} />
 
       {/* 3. CO-PLAY: STICKY PINNED 3D ZOOM & VERTICAL SPLIT DOOR SECTION */}
       <section className="sticky-pinned-coplay-stage-wrapper" style={{ height: '450vh', position: 'relative' }}>
@@ -996,7 +1003,7 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
       </section>
 
       {/* ── PAUSE SPACER: 60vh breathing room before Co-Shop ── */}
-      <div style={{ height: '60vh', background: '#11151c' }} />
+      <div className="landing-pause-spacer" style={{ height: '60vh', background: '#11151c' }} />
 
       {/* 4. PINNED CO-SHOP HUB SECTION (500VH STAGE: HD PAUSE -> PAC-MAN SWEEP -> SPLIT SCREEN HUB) */}
       <div className="sticky-pinned-coshop-stage-wrapper" style={{ height: '500vh', position: 'relative' }}>

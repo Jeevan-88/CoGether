@@ -2111,3 +2111,8 @@
   .coplay-thumb-card{border-width:2.5px;border-radius:20px}
   .coplay-thumb-card:hover{transform:none}
 }
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .coplay-camera-overlay { top: 8px; right: 8px; max-height: calc(100dvh - 16px); overflow: auto; padding: 8px; }
+  .coplay-camera-overlay video { max-height: 38dvh; }
+}

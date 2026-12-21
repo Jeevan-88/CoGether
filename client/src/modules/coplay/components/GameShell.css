@@ -108,3 +108,12 @@
 }
 .game-shell-root.play-solo .game-shell-body { padding-top: 8px; }
 @media (max-width: 768px) { .solo-mode-bar { margin: 0 8px; } }
+
+/* Landscape phone: game fills the display beside a slim social rail,
+   cameras stay inside the short height. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .game-shell-body { flex-direction: row; padding: 4px 8px 6px; gap: 8px; overflow: hidden; }
+  .game-social-rail-container { width: min(30vw, 280px); max-width: 280px; height: 100%; }
+  .game-stage-column { min-width: 0; height: 100%; }
+  .solo-mode-bar { margin: 0 8px; padding: 5px 10px; }
+}

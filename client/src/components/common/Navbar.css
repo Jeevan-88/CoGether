@@ -226,3 +226,23 @@
   font-weight: 600;
   color: #e5e7eb;
 }
+
+/* Mobile homepage: small flown logo top-left + division links always visible */
+@media (max-width: 768px) {
+  .cogether-navbar { height: 60px; }
+  .cogether-navbar.navbar-home { height: 96px; align-items: flex-start; }
+  .navbar-container { padding: 0 12px; height: 60px; box-sizing: border-box; }
+  .navbar-brand-logo { min-width: 138px; width: 138px; height: 30px; }
+  .cogether-navbar.navbar-home .nav-menu-links {
+    display: flex; position: absolute; left: 12px; right: 12px; top: 60px;
+    justify-content: space-between; gap: 4px;
+  }
+  .cogether-navbar.navbar-home .nav-menu-btn {
+    font-size: 10px; letter-spacing: 0.8px; padding: 8px 2px; min-height: 32px;
+    text-shadow: 0 1px 8px rgba(0,0,0,.85);
+  }
+  .btn-login-rect { padding: 7px 14px; font-size: 10px; letter-spacing: 1.2px; white-space: nowrap; }
+  .nav-display-name { display: none; }
+  .btn-dashboard-pill { padding: 4px; }
+  .btn-signout-rect { padding: 7px 10px !important; font-size: 10px; white-space: nowrap; }
+}

@@ -674,3 +674,25 @@
   .cw2-section-page{padding:150px 14px 20px}
   .cw2-live-grid{grid-template-columns:1fr}
 }
+
+/* Landscape phone: movie/theater fills the display, seat panel and
+   cameras fit the short height instead of the portrait layout. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .cw2-fullscreen { flex-direction: row; height: 100dvh; }
+  .cw2-fullscreen .cw2-room, .cw2-fullscreen .cw2-stage, .cw2-full-stage { height: 100dvh; }
+  .cw2-fullscreen .cw2-chat { width: min(30vw, 300px); flex: 0 0 min(30vw, 300px); height: 100dvh; }
+  .cw2-fullscreen .cw2-chat-overlay { width: min(300px, 42vw); height: calc(100dvh - 24px); }
+  .cw2-seat-panel {
+    left: 10px; top: 50%; bottom: auto; transform: translateY(-50%);
+    width: min(330px, 46vw); max-height: calc(100dvh - 20px); padding: 12px 14px;
+  }
+  .cw2-seat-map-seat, .cw2-map-seat { width: 15px; height: 13px; }
+  .cw2-seat-panel-open { top: auto; bottom: 12px; left: 10px; padding: 8px 12px; font-size: 12.5px; opacity: .92 !important; pointer-events: auto !important; }
+  .cw2-duo-faces, .cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-duo-faces { left: 10px; bottom: 52px; gap: 6px; }
+  .cw2-face, .cw2-face-canvas { width: calc(var(--face-size, 118px) * .52); height: calc(var(--face-size, 118px) * .52); }
+  .cw2-face-avatar, .cw2-face-avatar-img, .cw2-face-waiting { width: calc(var(--face-size, 118px) * .52 - 6px); height: calc(var(--face-size, 118px) * .52 - 6px); }
+  .cw2-theater-hud { bottom: 10px; padding: 6px 10px; font-size: 12px; max-width: 92vw; }
+  .cw2-theater-enhance { top: 10px; right: 10px; padding: 5px 8px; }
+  .cw2-theater-shop { max-height: calc(100dvh - 20px); overflow: auto; }
+  .cw-player-controls { padding: 6px 10px; }
+}

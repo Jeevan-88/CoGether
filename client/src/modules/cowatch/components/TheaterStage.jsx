@@ -95,6 +95,9 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [groupSeats, setGroupSeats] = useState([]); // sit-together block (mine or suggested)
   const [aspect, setAspect] = useState('imax70');
   const [panelOpen, setPanelOpen] = useState(true);
+  // Seat selection is manual + hideable: it auto-hides once seated so
+  // the film fills the display, and the pill reopens it any time.
+  useEffect(() => { if (mode === 'seated') setPanelOpen(false); }, [mode]);
   const [selected, setSelected] = useState(-1); // seat-map selection (preview before reserve)
   const [started, setStarted] = useState(false); // movie starts only after sitting; CoWatch slate till then
   const [occupiedList, setOccupiedList] = useState([]);
