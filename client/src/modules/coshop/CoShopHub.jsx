@@ -145,18 +145,21 @@ export default function CoShopHub({
   const [loading, setLoading] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
-  // Beauty card hover video (owner 2026-12-21): his lipstick video,
-  // background keyed out, plays in the flat lipstick's exact place on
-  // the wooden table; mouse-leave returns to the flat card.
-  const [beautyPlaying, setBeautyPlaying] = useState(false);
-  const beautyVideoRef = useRef(null);
-  const beautyTouchTapRef = useRef(false);
-  const beautyHoverRef = useRef(false);
-  const startBeautyVideo = () => {
+  // Category hover videos (owner 2026-12-21): his product videos,
+  // background keyed out (transparent VP9), play over the empty plate
+  // — same wooden table, label and gold frame. Beauty/Home stay in
+  // the flat product's place; Women/Men pop half out of the card
+  // (shop.com style). Mouse-leave returns to the flat original card.
+  const HOVER_VIDEO_CATS = { beauty: '?v=2', women: '?v=1', men: '?v=1', home: '?v=1', fitness: '?v=1', 'baby-toddler': '?v=1', sporting: '?v=1', 'food-drinks': '?v=1', 'toys-games': '?v=1', 'pet-supplies': '?v=1' };
+  const [hoverPlayingCat, setHoverPlayingCat] = useState(null);
+  const hoverVideoRefs = useRef({});
+  const hoverTouchTapRef = useRef(null);
+  const hoverIntentRef = useRef(null);
+  const startHoverVideo = (catId) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const v = beautyVideoRef.current;
+    const v = hoverVideoRefs.current[catId];
     if (!v) return;
-    beautyHoverRef.current = true;
+    hoverIntentRef.current = catId;
     // React's muted prop does not reliably set the property before
     // autoplay checks in every browser; set it directly.
     v.muted = true;
@@ -164,22 +167,22 @@ export default function CoShopHub({
     v.playsInline = true;
     // Versioned URL: a hover during the deploy window cached the SPA
     // HTML fallback for the bare .webm URL, which then never plays.
-    if (!v.src) v.src = '/coshop/reference/cat-beauty-hover.webm?v=2';
+    if (!v.src) v.src = `/coshop/reference/cat-${catId}-hover.webm${HOVER_VIDEO_CATS[catId]}`;
     // Seeking before metadata loads can abort the play() in some
     // browsers; only rewind once the video is actually seekable.
     if (v.readyState > 0 && v.currentTime > 0.05) v.currentTime = 0;
-    setBeautyPlaying(true);
-    const attempt = () => { if (beautyHoverRef.current) v.play().catch(() => {}); };
+    setHoverPlayingCat(catId);
+    const attempt = () => { if (hoverIntentRef.current === catId) v.play().catch(() => {}); };
     attempt();
     if (v.paused) v.addEventListener('canplay', attempt, { once: true });
   };
-  const stopBeautyVideo = () => {
+  const stopHoverVideo = (catId) => {
     // Touch taps fire a synthetic mouseleave right after click; on
     // hover-less devices the video keeps playing until the next tap.
     if (window.matchMedia('(hover: none)').matches) return;
-    beautyHoverRef.current = false;
-    const v = beautyVideoRef.current;
-    setBeautyPlaying(false);
+    if (hoverIntentRef.current === catId) hoverIntentRef.current = null;
+    const v = hoverVideoRefs.current[catId];
+    setHoverPlayingCat((cur) => (cur === catId ? null : cur));
     if (v) { v.pause(); if (v.readyState > 0) v.currentTime = 0; }
   };
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
@@ -1077,22 +1080,22 @@ export default function CoShopHub({
             ].map((cat) => (
               <div
                 key={cat.id}
-                className={`coshop-cat-grid-card${cat.id === 'beauty' && beautyPlaying ? ' is-beauty-playing' : ''}`}
+                className={`coshop-cat-grid-card${hoverPlayingCat === cat.id ? ' is-hover-playing' : ''}`}
                 data-category={cat.id}
                 data-hover-art="true"
                 style={{ backgroundColor: cat.color }}
-                onMouseEnter={cat.id === 'beauty' ? startBeautyVideo : undefined}
-                onPointerDown={cat.id === 'beauty' ? (e) => {
-                  if (e.pointerType === 'touch' && !beautyPlaying) {
-                    beautyTouchTapRef.current = true;
-                    startBeautyVideo();
+                onMouseEnter={HOVER_VIDEO_CATS[cat.id] ? () => startHoverVideo(cat.id) : undefined}
+                onPointerDown={HOVER_VIDEO_CATS[cat.id] ? (e) => {
+                  if (e.pointerType === 'touch' && hoverPlayingCat !== cat.id) {
+                    hoverTouchTapRef.current = cat.id;
+                    startHoverVideo(cat.id);
                   }
                 } : undefined}
-                onMouseLeave={cat.id === 'beauty' ? stopBeautyVideo : undefined}
+                onMouseLeave={HOVER_VIDEO_CATS[cat.id] ? () => stopHoverVideo(cat.id) : undefined}
                 onClick={() => {
-                  // Touch: first tap plays the lipstick, second tap opens.
-                  if (cat.id === 'beauty' && beautyTouchTapRef.current) {
-                    beautyTouchTapRef.current = false;
+                  // Touch: first tap plays the product, second tap opens.
+                  if (hoverTouchTapRef.current === cat.id) {
+                    hoverTouchTapRef.current = null;
                     return;
                   }
                   setActiveCuratedCategory(cat.id);
@@ -1100,12 +1103,12 @@ export default function CoShopHub({
                 }}
               >
                 <img src={`/coshop/reference/cat-${cat.id}.webp`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
-                {cat.id === 'beauty' && (
+                {HOVER_VIDEO_CATS[cat.id] && (
                   <>
-                    <img src="/coshop/reference/cat-beauty-empty.webp" alt="" aria-hidden="true" className="coshop-beauty-empty-img" loading="lazy" />
-                    <video ref={(el) => { beautyVideoRef.current = el; if (el) { el.muted = true; el.defaultMuted = true; } }}
-                      className="coshop-beauty-hover-video"
-                      src="/coshop/reference/cat-beauty-hover.webm?v=2"
+                    <img src={`/coshop/reference/cat-${cat.id}-empty.webp`} alt="" aria-hidden="true" className="coshop-cat-empty-img" loading="lazy" />
+                    <video ref={(el) => { hoverVideoRefs.current[cat.id] = el; if (el) { el.muted = true; el.defaultMuted = true; } }}
+                      className="coshop-cat-hover-video"
+                      src={`/coshop/reference/cat-${cat.id}-hover.webm${HOVER_VIDEO_CATS[cat.id]}`}
                       muted loop playsInline preload="metadata" aria-hidden="true" />
                   </>
                 )}
