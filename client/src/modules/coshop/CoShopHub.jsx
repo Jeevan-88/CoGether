@@ -861,7 +861,7 @@ export default function CoShopHub({
           {/* Exact reference scene at full image quality. Owner rejected
               the procedural 3D remake as cheap; only the real working
               buttons overlay the image, in the reference positions. */}
-          <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-green.webp"
+          <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-reference.webp"
             alt="CoShop — glossy green 3D letters above a watch, phone, headphones, earbuds and tablet on a round wooden podium"
             fetchPriority="high" />
           <div className="coshop-hero-light" aria-hidden="true" />

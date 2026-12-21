@@ -10,7 +10,7 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   const hero = page.getByTestId('coshop-smart-hero');
   await expect(hero).toBeVisible({ timeout: 20000 });
   // Reference hero: glossy green 3D CoShop scene, top icons, catalogue below.
-  await expect(hero.locator('img')).toHaveAttribute('src', /hero-coshop-green\.webp/);
+  await expect(hero.locator('img')).toHaveAttribute('src', /hero-coshop-reference\.webp/);
   await expect(hero.locator('img')).toHaveAttribute('alt', /^CoShop/);
   await expect(page.getByTestId('coshop-hero-menu')).toBeVisible();
   await expect(page.getByTestId('coshop-hero-search')).toBeVisible();

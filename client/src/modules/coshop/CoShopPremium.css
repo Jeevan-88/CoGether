@@ -1168,3 +1168,170 @@
 @media(max-width:700px){
   .coshop-pixel-root .coshop-product-grid{gap:30px 12px;padding:24px 30px 40px}
 }
+
+/* ── Cart + PDP exact reference plates (owner 2026-12-21): keep the
+   exact reference image, overlay live content — no reconstructed
+   marble/wood. Plates from scripts/generate-coshop-cart-pdp-plates.py:
+   cart image-1302dcbb cropped below its nav (site header sits there),
+   1672x841; PDP image-f365b1e8 cropped below its header/pills (site
+   header has both), 1740x708. Only live-content areas blanked, so no
+   fake product/price/GST/Apple Pay/free-delivery claim shows through.
+   Product images fill their area: cover, centre crop, no letterbox. */
+.coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-img img,
+.coshop-pixel-root .coshop-shop-card-img img{
+  width:100%;height:100%;object-fit:cover;object-position:center}
+.coshop-cart-item-img,.coshop-recom-thumb-img,.coshop-pdp-hero-img,
+.coshop-pdp-thumb-img,.coshop-pdp-rec-card img,.coshop-pdp-swatch-img{
+  object-fit:cover!important;object-position:center!important}
+.coshop-cart-remove-btn{background:none;border:0;cursor:pointer;color:#8a6a35;
+  display:grid;place-items:center;padding:8px;border-radius:50%}
+.coshop-cart-remove-btn:hover{color:#b3261e;background:rgba(179,38,30,.08)}
+
+@media(min-width:1025px){
+  /* Cart stage: slots measured on 1672x841 plate (vw = 16.72px) */
+  .coshop-pixel-root .coshop-full-cart-page{
+    width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    container-type:inline-size;position:relative;border:0!important;border-radius:0;
+    box-shadow:none;padding:1.7vw 4.6vw 3vw 4.07vw;min-height:50.3vw;
+    background:url('/coshop/cart-reference-plate.webp') center top/100% auto no-repeat #faf6ee!important}
+  .coshop-pixel-root .coshop-cart-head{margin:0 0 .5vw 1.6vw;align-items:center;min-height:6.4vw}
+  .coshop-pixel-root .coshop-cart-head>svg{width:2.9vw;height:2.9vw}
+  .coshop-pixel-root .coshop-cart-head h1{font-size:3.05vw;line-height:1.05}
+  .coshop-pixel-root .coshop-cart-head p{font-size:1.02vw;margin-top:.45vw}
+  .coshop-pixel-root .coshop-cart-grid-layout{
+    display:grid;grid-template-columns:56.8vw 32.9vw;column-gap:1.6vw;row-gap:1.7vw;align-items:start}
+  .coshop-pixel-root .coshop-cart-recom-col{grid-row:span 2}
+  .coshop-pixel-root .coshop-store-cart-card,
+  .coshop-pixel-root .coshop-empty-cart-card{
+    background:transparent!important;border:0;box-shadow:none;border-radius:1.7vw;
+    padding:.8vw 2.2vw 1vw;min-height:31.1vw}
+  .coshop-pixel-root .coshop-store-cart-card::after{display:none}
+  .coshop-pixel-root .coshop-store-cart-header{padding:0 0 .3vw;border-bottom:0}
+  .coshop-pixel-root .coshop-store-badge-avatar{width:26px;height:26px;font-size:11px}
+  .coshop-pixel-root .coshop-store-items-list{gap:0}
+  .coshop-pixel-root .coshop-cart-item-row{
+    display:grid;grid-template-columns:9.5vw 1fr auto auto;align-items:center;
+    column-gap:1.6vw;padding:.55vw 0;border-bottom:1px solid rgba(198,161,91,.35)}
+  .coshop-pixel-root .coshop-cart-item-row:last-child{border-bottom:0}
+  .coshop-pixel-root .coshop-cart-item-img{
+    width:9.5vw;height:7.4vw;border-radius:1vw;border:0;background:#f3e7d3}
+  .coshop-pixel-root .coshop-cart-item-title{font-size:1.38vw;color:#10261a;line-height:1.25}
+  .coshop-pixel-root .coshop-cart-item-variant{font-size:1vw;color:#5c6a60}
+  .coshop-pixel-root .coshop-cart-item-unit-price{font-size:1.45vw;margin-top:.5vw;display:block}
+  .coshop-pixel-root .coshop-cart-qty-counter{
+    padding:.55vw 1.1vw;gap:1.1vw;background:#fffdf7;border:1px solid rgba(198,161,91,.65)}
+  .coshop-pixel-root .coshop-cart-counter-btn{font-size:1.25vw;padding:.1vw .3vw}
+  .coshop-pixel-root .coshop-cart-counter-val{font-size:1.15vw;min-width:1.2vw}
+  .coshop-pixel-root .coshop-order-summary{
+    background:transparent;border:0;box-shadow:none;border-radius:1.7vw;
+    padding:1.9vw 2.3vw;margin:0;min-height:34.3vw;display:flex;flex-direction:column}
+  .coshop-pixel-root .coshop-order-summary h2{font-size:1.95vw;margin:0 0 1.2vw}
+  .coshop-pixel-root .coshop-summary-row{font-size:1.12vw;padding:.85vw 0}
+  .coshop-pixel-root .coshop-summary-total{font-size:1.65vw;padding-top:1.2vw}
+  .coshop-pixel-root .coshop-order-summary .coshop-store-checkout-btn{
+    min-height:3.7vw;font-size:1.18vw;margin-top:1.5vw}
+  .coshop-pixel-root .coshop-secure-note{font-size:1vw;margin-top:1.3vw}
+  /* Honest trust text over the plate's own walnut bar */
+  .coshop-pixel-root .coshop-cart-trustbar{
+    background:transparent;box-shadow:none;border-radius:1.2vw;margin:0;
+    min-height:4.5vw;padding:.7vw 1vw;align-items:center}
+  .coshop-pixel-root .coshop-cart-trustbar b{font-size:1.05vw}
+  .coshop-pixel-root .coshop-cart-trustbar small{font-size:.82vw}
+  .coshop-pixel-root .coshop-recom-card{margin-top:3.5vw}
+
+  /* PDP stage: slots measured on 1740x708 plate (vw = 17.4px) */
+  .coshop-pixel-root .coshop-pdp-container{
+    width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    container-type:inline-size;position:relative;border:0!important;border-radius:0;
+    box-shadow:none;padding:.75vw 4vw 3vw 3.45vw;min-height:40.7vw;
+    background:url('/coshop/pdp-reference-plate.webp') center top/100% auto no-repeat #faf6ee!important}
+  .coshop-pixel-root .coshop-pdp-back-btn{
+    position:absolute;left:3.6vw;top:.9vw;z-index:6;background:rgba(255,253,247,.92);
+    border:1px solid rgba(198,161,91,.65);border-radius:999px;padding:.45vw 1.1vw;
+    font-size:.95vw;font-weight:700;color:#0b3d22;cursor:pointer}
+  .coshop-pixel-root .coshop-pdp-main-row{
+    display:grid;grid-template-columns:37.9vw 1fr;column-gap:2.6vw;align-items:start}
+  .coshop-pixel-root .coshop-pdp-thumbs-strip{
+    position:absolute;left:4.6vw;top:2.6vw;width:5.5vw;display:flex;
+    flex-direction:column;gap:.8vw;z-index:5}
+  .coshop-pixel-root .coshop-pdp-thumb-btn{
+    width:5.5vw;height:4.6vw;border-radius:.8vw;overflow:hidden;padding:0;
+    border:1.5px solid rgba(198,161,91,.55);background:#fffdf7;cursor:pointer}
+  .coshop-pixel-root .coshop-pdp-thumb-btn.active{border-color:#0b5135}
+  .coshop-pixel-root .coshop-pdp-thumb-img{width:100%;height:100%}
+  .coshop-pixel-root .coshop-pdp-hero-image-wrap{
+    margin-left:6.9vw;background:transparent;border:0;box-shadow:none;
+    border-radius:1.4vw;overflow:visible;padding:1.9vw 0 0}
+  .coshop-pixel-root .coshop-pdp-hero-image-wrap::after{display:none}
+  /* Fuller product image: fills the gallery area above the plate's
+     walnut pedestal, cover centre-crop, no letterbox */
+  .coshop-pixel-root .coshop-pdp-hero-img{
+    width:100%;height:25.6vw;display:block;border-radius:1.2vw;background:#f3e7d3}
+  .coshop-pixel-root .coshop-pdp-no-image{
+    display:grid;place-items:center;height:25.6vw;color:#5c6a60;font-size:1.1vw}
+  .coshop-pixel-root .coshop-pdp-details-col{padding-top:1.6vw;max-width:47.5vw}
+  .coshop-pixel-root .coshop-pdp-title{font-size:2.35vw;line-height:1.18;margin:.8vw 0 .7vw}
+  .coshop-pixel-root .coshop-pdp-desc{font-size:1.05vw;line-height:1.55}
+  .coshop-pixel-root .coshop-pdp-current-price{font-size:2vw}
+  .coshop-pixel-root .coshop-pdp-add-cart-btn,
+  .coshop-pixel-root .coshop-pdp-buy-now-btn{min-height:3.6vw;font-size:1.15vw;width:100%}
+  .coshop-pixel-root .coshop-pdp-share-row{justify-content:center;gap:1.2vw;margin-top:1.2vw}
+  .coshop-pixel-root .coshop-pdp-tool-btn{
+    background:rgba(255,253,247,.92);border:1px solid rgba(198,161,91,.5);
+    border-radius:999px;padding:.65vw 1.8vw;font-size:1.02vw;font-weight:650;color:#10261a}
+  .coshop-pixel-root .coshop-pdp-offers,
+  .coshop-pixel-root .coshop-pdp-reviews,
+  .coshop-pixel-root .coshop-pdp-catalog-section{margin-top:3.5vw}
+}
+/* Small screens: same exact plates as the frame, live cards readable
+   over them (overlay slots would be unreadable at phone width) */
+@media(max-width:1024px){
+  .coshop-pixel-root .coshop-full-cart-page{
+    width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    border:0!important;border-radius:0;box-shadow:none;padding:20px 16px 36px;
+    background:url('/coshop/cart-reference-plate.webp') center top/210% auto no-repeat #faf6ee!important}
+  .coshop-pixel-root .coshop-store-cart-card,
+  .coshop-pixel-root .coshop-empty-cart-card,
+  .coshop-pixel-root .coshop-order-summary,
+  .coshop-pixel-root .coshop-recom-card{
+    background:rgba(255,253,247,.96)!important;border:1px solid rgba(198,161,91,.55);
+    border-radius:22px;box-shadow:0 18px 40px rgba(90,55,20,.16)}
+  .coshop-pixel-root .coshop-store-cart-card::after{display:none}
+  .coshop-pixel-root .coshop-cart-item-row{
+    display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:12px;
+    padding:12px 0;border-bottom:1px solid rgba(198,161,91,.35)}
+  .coshop-pixel-root .coshop-cart-item-img{width:76px;height:76px;border-radius:14px}
+  .coshop-pixel-root .coshop-cart-qty-counter{grid-column:2}
+  .coshop-pixel-root .coshop-cart-remove-btn{grid-column:3;grid-row:1}
+  .coshop-pixel-root .coshop-cart-trustbar{margin-top:18px}
+  .coshop-pixel-root .coshop-pdp-container{
+    width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    border:0!important;border-radius:0;box-shadow:none;padding:16px 16px 36px;
+    background:url('/coshop/pdp-reference-plate.webp') center top/210% auto no-repeat #faf6ee!important}
+  .coshop-pixel-root .coshop-pdp-hero-image-wrap{
+    background:transparent;border:0;box-shadow:none;padding:0;overflow:visible}
+  .coshop-pixel-root .coshop-pdp-hero-image-wrap::after{display:none}
+  .coshop-pixel-root .coshop-pdp-hero-img{
+    width:100%;height:min(88vw,460px);display:block;border-radius:20px;background:#f3e7d3}
+  .coshop-pixel-root .coshop-pdp-details-col{
+    background:rgba(255,253,247,.94);border:1px solid rgba(198,161,91,.45);
+    border-radius:22px;padding:20px;margin-top:16px}
+}
+
+/* Hero exact reference (image-87de7487, owner 2026-12-21): marble/gold
+   scene kept, text corrected CoShol -> CoShop in the same glossy green
+   balloon letters, baked corner icons removed. Live buttons overlay at
+   the reference positions: menu left, green C centre (in the image,
+   button transparent over it), search/profile/bag right in gold. */
+.coshop-reference-hero{aspect-ratio:1672/944;height:min(100svh,calc(100vw * 944 / 1672))}
+.coshop-hero-icon{color:#a97c2f;filter:drop-shadow(0 1px 2px rgba(255,250,235,.9))}
+.coshop-hero-icon:hover{color:#8a5f1d;background:rgba(248,245,239,.45)}
+.coshop-hero-c{color:transparent;text-shadow:none;top:1.2%;width:7%;height:13%}
+.coshop-hero-c:hover{color:transparent;opacity:1}
+.coshop-hero-bag-badge{background:#0b5135;color:#fff}
+@media(max-width:700px){
+  .coshop-reference-hero{height:auto;aspect-ratio:1672/944}
+  .coshop-reference-hero-img{object-fit:cover;object-position:center}
+  .coshop-hero-icon{background:rgba(248,245,239,.72);backdrop-filter:blur(6px)}
+  .coshop-hero-c{top:0;width:12%;height:16%}
+}

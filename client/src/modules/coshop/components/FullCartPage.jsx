@@ -123,48 +123,52 @@ export default function FullCartPage({
                           <img src={item.thumbnail} alt="" className="coshop-cart-item-img" loading="lazy" />
                         )}
                         <div className="coshop-cart-item-details">
-                          <div className="coshop-cart-item-title-row">
-                            <h3 className="coshop-cart-item-title">{item.title}</h3>
-                            <span
-                              className="coshop-cart-item-unit-price"
-                              aria-label={price != null ? `Price ${money(currency, price)}` : 'Check price at retailer'}
-                            >
-                              {price != null ? money(currency, price) : 'Check price'}
-                            </span>
-                          </div>
+                          <h3 className="coshop-cart-item-title">{item.title}</h3>
                           {item.variant && item.variant !== group.storeName && (
                             <span className="coshop-cart-item-variant">{item.variant}</span>
                           )}
-
-                          <div className="coshop-cart-item-controls-row">
-                            <div className="coshop-cart-qty-counter" role="group" aria-label={`Quantity for ${item.title}`}>
-                              <button
-                                type="button"
-                                className="coshop-cart-counter-btn"
-                                onClick={() => handleQtyChange(group.storeId, item.id, -1)}
-                                aria-label={quantity === 1 ? `Remove ${item.title} from cart` : `Decrease quantity of ${item.title}`}
-                              >
-                                {quantity === 1 ? <Trash2 size={14} aria-hidden="true" /> : '−'}
-                              </button>
-                              <span className="coshop-cart-counter-val" aria-live="polite" aria-label={`Quantity ${quantity}`}>
-                                {quantity}
-                              </span>
-                              <button
-                                type="button"
-                                className="coshop-cart-counter-btn"
-                                onClick={() => handleQtyChange(group.storeId, item.id, 1)}
-                                aria-label={`Increase quantity of ${item.title}`}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
+                          <span
+                            className="coshop-cart-item-unit-price"
+                            aria-label={price != null ? `Price ${money(currency, price)}` : 'Check price at retailer'}
+                          >
+                            {price != null ? money(currency, price) : 'Check price'}
+                          </span>
                         </div>
+                        <div className="coshop-cart-qty-counter" role="group" aria-label={`Quantity for ${item.title}`}>
+                          <button
+                            type="button"
+                            className="coshop-cart-counter-btn"
+                            onClick={() => handleQtyChange(group.storeId, item.id, -1)}
+                            aria-label={quantity === 1 ? `Remove ${item.title} from cart` : `Decrease quantity of ${item.title}`}
+                          >
+                            −
+                          </button>
+                          <span className="coshop-cart-counter-val" aria-live="polite" aria-label={`Quantity ${quantity}`}>
+                            {quantity}
+                          </span>
+                          <button
+                            type="button"
+                            className="coshop-cart-counter-btn"
+                            onClick={() => handleQtyChange(group.storeId, item.id, 1)}
+                            aria-label={`Increase quantity of ${item.title}`}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="coshop-cart-remove-btn"
+                          onClick={() => handleQtyChange(group.storeId, item.id, -quantity)}
+                          aria-label={`Remove ${item.title} from cart`}
+                        >
+                          <Trash2 size={19} aria-hidden="true" />
+                        </button>
                       </div>
                     );
                   })}
                 </div>
 
+                {safeGroups.length > 1 && (
                 <div className="coshop-store-cart-footer">
                   <div className="coshop-store-subtotal-row">
                     <span className="coshop-store-subtotal-label">
@@ -185,6 +189,7 @@ export default function FullCartPage({
                     Continue to checkout
                   </button>
                 </div>
+                )}
               </section>
             );
           })}
@@ -222,7 +227,14 @@ export default function FullCartPage({
             </p>
           </div>
 
-          {recs.length > 0 && (
+        </div>
+      <div className="coshop-cart-trustbar">
+        <span><Truck size={26} aria-hidden="true" /><b>Delivery<small>Terms set by each merchant</small></b></span>
+        <span><Package size={26} aria-hidden="true" /><b>Returns<small>Per merchant policy</small></b></span>
+        <span><ShieldCheck size={26} aria-hidden="true" /><b>Payment<small>On the merchant&apos;s site</small></b></span>
+      </div>
+      </div>
+      {recs.length > 0 && (
             <div className="coshop-recom-card">
               <h2 className="coshop-recom-card-title">You might also like</h2>
               <div className="coshop-recom-items-list">
@@ -271,14 +283,7 @@ export default function FullCartPage({
               </div>
             </div>
           )}
-        </div>
-      </div>
 
-      <div className="coshop-cart-trustbar">
-        <span><Truck size={26} aria-hidden="true" /><b>Delivery<small>Terms set by each merchant</small></b></span>
-        <span><Package size={26} aria-hidden="true" /><b>Returns<small>Per merchant policy</small></b></span>
-        <span><ShieldCheck size={26} aria-hidden="true" /><b>Payment<small>On the merchant&apos;s site</small></b></span>
-      </div>
     </div>
   );
 }
