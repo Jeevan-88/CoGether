@@ -150,7 +150,7 @@ export default function CoShopHub({
   // — same wooden table, label and gold frame. Beauty/Home stay in
   // the flat product's place; Women/Men pop half out of the card
   // (shop.com style). Mouse-leave returns to the flat original card.
-  const HOVER_VIDEO_CATS = { beauty: '?v=2', women: '?v=1', men: '?v=1', home: '?v=1', fitness: '?v=1', 'baby-toddler': '?v=1', sporting: '?v=1', 'food-drinks': '?v=1', 'toys-games': '?v=1', 'pet-supplies': '?v=1' };
+  const HOVER_VIDEO_CATS = { beauty: '?v=4', women: '?v=4', men: '?v=4', home: '?v=4', fitness: '?v=4', 'baby-toddler': '?v=4', sporting: '?v=4', 'food-drinks': '?v=4', 'toys-games': '?v=4', 'pet-supplies': '?v=4' };
   const [hoverPlayingCat, setHoverPlayingCat] = useState(null);
   const hoverVideoRefs = useRef({});
   const hoverTouchTapRef = useRef(null);
@@ -1102,10 +1102,10 @@ export default function CoShopHub({
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
-                <img src={`/coshop/reference/cat-${cat.id}.webp`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
+                <img src={`/coshop/reference/cat-${cat.id}.webp?v=4`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
                 {HOVER_VIDEO_CATS[cat.id] && (
                   <>
-                    <img src={`/coshop/reference/cat-${cat.id}-empty.webp`} alt="" aria-hidden="true" className="coshop-cat-empty-img" loading="lazy" />
+                    <img src={`/coshop/reference/cat-${cat.id}-empty.webp?v=4`} alt="" aria-hidden="true" className="coshop-cat-empty-img" loading="lazy" />
                     <video ref={(el) => { hoverVideoRefs.current[cat.id] = el; if (el) { el.muted = true; el.defaultMuted = true; } }}
                       className="coshop-cat-hover-video"
                       src={`/coshop/reference/cat-${cat.id}-hover.webm${HOVER_VIDEO_CATS[cat.id]}`}

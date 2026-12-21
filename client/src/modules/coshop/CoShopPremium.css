@@ -1377,34 +1377,37 @@
 .coshop-cat-empty-img{border-radius:22px}
 .coshop-pixel-root .coshop-cat-grid-card.is-hover-playing:hover .coshop-cat-reference-img{transform:none}
 .coshop-cat-empty-img{position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;opacity:0;transition:opacity .3s ease;pointer-events:none}
+  object-fit:cover;opacity:0;transition:opacity .18s ease;pointer-events:none}
 .coshop-cat-hover-video{position:absolute;object-fit:fill;opacity:0;z-index:3;
-  transition:opacity .3s ease;pointer-events:none;
+  transition:opacity .18s ease;pointer-events:none;
   filter:drop-shadow(0 18px 22px rgba(60,40,15,.28))}
 .coshop-cat-grid-card[data-category="beauty"] .coshop-cat-hover-video{
-  left:26%;top:-3.4%;width:68%;height:89.5%}
+  left:27.55%;top:-7.51%;width:47.54%;height:62.59%}
 .coshop-cat-grid-card[data-category="home"] .coshop-cat-hover-video{
-  left:12%;top:0%;width:76%;height:96%}
+  left:26.63%;top:-4.95%;width:59.07%;height:74.71%}
 .coshop-cat-grid-card[data-category="women"] .coshop-cat-hover-video{
-  left:7.5%;top:-52%;width:85%;height:140%}
+  left:24.13%;top:-2.11%;width:67.61%;height:107.69%}
 .coshop-cat-grid-card[data-category="men"] .coshop-cat-hover-video{
-  left:6%;top:-52%;width:88%;height:140%}
+  left:9.34%;top:-67.24%;width:95.9%;height:147.46%}
 .coshop-cat-grid-card[data-category="fitness"] .coshop-cat-hover-video{
-  left:2%;top:2%;width:96%;height:89%}
+  left:-1.91%;top:-25.2%;width:108.32%;height:100.67%}
 .coshop-cat-grid-card[data-category="baby-toddler"] .coshop-cat-hover-video{
-  left:1%;top:6%;width:98%;height:81%}
+  left:17.05%;top:-3.59%;width:85.0%;height:70.53%}
 .coshop-cat-grid-card[data-category="sporting"] .coshop-cat-hover-video{
-  left:6%;top:-24%;width:76%;height:112%}
+  left:30.4%;top:4.4%;width:59.9%;height:84.5%}
 .coshop-cat-grid-card[data-category="food-drinks"] .coshop-cat-hover-video{
-  left:4%;top:8%;width:92%;height:75%}
+  left:-1.09%;top:-9.56%;width:97.92%;height:80.37%}
 .coshop-cat-grid-card[data-category="toys-games"] .coshop-cat-hover-video{
-  left:1%;top:14%;width:98%;height:67%}
+  left:14.13%;top:8.87%;width:89.77%;height:61.19%}
 .coshop-cat-grid-card[data-category="pet-supplies"] .coshop-cat-hover-video{
-  left:3%;top:12%;width:94%;height:70%}
+  left:-10.59%;top:-12.92%;width:127.83%;height:94.71%}
 .coshop-cat-grid-card.is-hover-playing .coshop-cat-reference-img{opacity:0}
 .coshop-cat-grid-card.is-hover-playing .coshop-cat-empty-img,
 .coshop-cat-grid-card.is-hover-playing .coshop-cat-hover-video{opacity:1}
-.coshop-cat-grid-card .coshop-cat-reference-img{transition:opacity .3s ease}
+.coshop-cat-grid-card .coshop-cat-reference-img{transition:opacity .18s ease;border-radius:inherit}
+.coshop-pixel-root .coshop-cat-grid-card:hover .coshop-cat-reference-img{transform:none}
+.coshop-pixel-root .coshop-cat-grid-card{overflow:visible}
+.coshop-pixel-root .coshop-cat-grid-card.is-hover-playing{z-index:30}
 @media(prefers-reduced-motion:reduce){
   .coshop-cat-empty-img,.coshop-cat-hover-video{display:none}
 }
