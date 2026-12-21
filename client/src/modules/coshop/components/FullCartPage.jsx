@@ -1,91 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Trash2, MoreHorizontal, Plus, Minus, ArrowRight, Check } from 'lucide-react';
 import './FullCartPage.css';
 
-export const INITIAL_CART_GROUPS = [
-  {
-    storeId: 'lskd',
-    storeName: 'LSKD',
-    storeRating: 'Retailer',
-    storeLogo: 'L',
-    items: [
-      {
-        id: 'cart-lskd-1',
-        title: 'O.G. Fusion Ultra High-Rise Full Length Legging Pockets - Black',
-        variant: 'Black / 2XS',
-        price: 95.0,
-        currency: 'A$',
-        quantity: 3,
-        thumbnail: '/coshop/products/cart_lskd_item.png'
-      }
-    ]
-  },
-  {
-    storeId: 'unbound-merino',
-    storeName: 'Unbound Merino',
-    storeRating: 'Retailer',
-    storeLogo: 'UM',
-    items: [
-      {
-        id: 'cart-merino-1',
-        title: "Men's Merino Crew Neck T-Shirt",
-        variant: 'Black / S',
-        price: 98.0,
-        currency: '$',
-        quantity: 1,
-        thumbnail: '/coshop/products/cart_merino_item.png'
-      }
-    ]
-  }
-];
 
-export const YOU_MIGHT_ALSO_LIKE_ITEMS = [
-  {
-    id: 'rec-1',
-    title: "Men's Long Sleeve Merino Crew",
-    variant: 'Black / S',
-    price: '$115.00',
-    thumbnail: '/coshop/products/recom_merino_crew.png'
-  },
-  {
-    id: 'rec-2',
-    title: 'CORE™ Waffle Knit Henley',
-    variant: 'Admiral / SM',
-    price: '₹6,700.00',
-    originalPrice: '₹9,600.00',
-    thumbnail: '/coshop/products/recom_waffle_knit.png'
-  },
-  {
-    id: 'rec-3',
-    title: "Men's Merino V-Neck T-Shirt",
-    variant: 'Black / S',
-    price: '$98.00',
-    thumbnail: '/coshop/products/recom_vneck.png'
-  },
-  {
-    id: 'rec-4',
-    title: 'MOAB® Stretch Canvas...',
-    variant: 'Dark Khaki / 30 / 30',
-    price: '₹8,600.00',
-    originalPrice: '₹12,400.00',
-    thumbnail: '/coshop/products/recom_stretch_canvas.png'
-  },
-  {
-    id: 'rec-5',
-    title: "Men's Compact Travel Hoodie",
-    variant: 'Black / S',
-    price: '$198.00',
-    thumbnail: '/coshop/products/recom_hoodie.png'
-  }
-];
 
 export default function FullCartPage({
   cartGroups = [],
+  recommendations = [],
   onUpdateQuantity,
   onCheckoutGroup,
   onAddRecommendation
 }) {
   const [groups, setGroups] = useState(cartGroups);
+  useEffect(() => { setGroups(cartGroups); }, [cartGroups]);
   const [addedRecIds, setAddedRecIds] = useState([]);
 
   const handleQtyChange = (storeId, itemId, delta) => {
@@ -131,7 +58,7 @@ export default function FullCartPage({
             }}>
               <h3 style={{ margin: '0 0 8px', fontSize: '18px', color: '#111827' }}>Your CoShop bag is empty</h3>
               <p style={{ margin: 0, fontSize: '14px', color: '#6b7280' }}>
-                Add items from any curated brand or live room to compare offers and check out together.
+                Add something you love.
               </p>
             </div>
           ) : groups.map((group) => {
@@ -164,7 +91,7 @@ export default function FullCartPage({
                         <div className="coshop-cart-item-title-row">
                           <h3 className="coshop-cart-item-title">{item.title}</h3>
                           <span className="coshop-cart-item-unit-price">
-                            {currency}{item.price.toFixed(2)}
+                            {currency}{Number(item.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </div>
                         <span className="coshop-cart-item-variant">{item.variant}</span>
@@ -206,7 +133,7 @@ export default function FullCartPage({
                       Subtotal ({totalCount} {totalCount === 1 ? 'item' : 'items'})
                     </span>
                     <span className="coshop-store-subtotal-price">
-                      {currency}{groupTotal.toFixed(2)}
+                      {currency}{groupTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
 
@@ -232,15 +159,15 @@ export default function FullCartPage({
             <h2 className="coshop-recom-card-title">You might also like</h2>
             
             <div className="coshop-recom-items-list">
-              {YOU_MIGHT_ALSO_LIKE_ITEMS.map((item) => {
+              {recommendations.map((item) => {
                 const isItemAdded = addedRecIds.includes(item.id);
                 return (
                   <div key={item.id} className="coshop-recom-item-row">
-                    <img src={item.thumbnail} alt={item.title} className="coshop-recom-thumb-img" />
+                    <img src={item.image || item.thumbnail} alt={item.title} className="coshop-recom-thumb-img" />
                     
                     <div className="coshop-recom-meta-block">
                       <h4 className="coshop-recom-item-title">{item.title}</h4>
-                      <span className="coshop-recom-variant-label">{item.variant}</span>
+                      <span className="coshop-recom-variant-label">{item.retailerName || item.variant}</span>
                       
                       <div className="coshop-recom-action-row">
                         <button
@@ -261,10 +188,7 @@ export default function FullCartPage({
                     </div>
 
                     <div className="coshop-recom-price-col">
-                      <span className="coshop-recom-price">{item.price}</span>
-                      {item.originalPrice && (
-                        <span className="coshop-recom-orig-price">{item.originalPrice}</span>
-                      )}
+                      <span className="coshop-recom-price">₹{Number(item.priceValue ?? item.price ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 );

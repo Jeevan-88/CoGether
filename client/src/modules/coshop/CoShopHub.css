@@ -3199,3 +3199,37 @@
 .coshop-pagination{display:flex;gap:16px;align-items:center;justify-content:center;padding:28px 0 10px;font-weight:600;color:#444;flex-wrap:wrap}
 .coshop-pagination button{border:1px solid #e5e7eb;background:#111;color:#fff;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer}
 .coshop-pagination button:disabled{opacity:.35;cursor:default}
+
+/* ── Whole-page audit: minimal, real-photo 3D categories ── */
+.coshop-pill-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.coshop-pill-circle{overflow:hidden;padding:0}
+.coshop-pill-pop-photo{position:absolute;top:50%;left:50%;width:74px;height:74px;object-fit:cover;border-radius:20px;opacity:0;pointer-events:none;z-index:20;
+  transform:translate(-50%,-50%) rotateX(24deg) rotateY(-18deg) scale(.7);
+  box-shadow:0 26px 40px rgba(20,83,45,.45);transition:transform .38s cubic-bezier(.2,.9,.3,1.45),opacity .2s}
+.coshop-plain-pill:hover .coshop-pill-pop-photo,.coshop-plain-pill:focus-visible .coshop-pill-pop-photo{
+  opacity:1;transform:translate(-50%,-72%) translateZ(50px) rotateX(0) rotateY(0) rotate(-4deg) scale(1.35)}
+.coshop-cat-photo{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block;
+  box-shadow:0 24px 38px rgba(0,0,0,.35);transition:transform .45s cubic-bezier(.2,.9,.3,1.4)}
+.coshop-cat-grid-card:hover .coshop-cat-photo{transform:translateZ(40px) translateY(-12px) rotate(-3deg) scale(1.07)}
+.coshop-huge-title{padding:52px 0 38px}
+.coshop-huge-title button.on{animation:coshopHugeIn .55s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes coshopHugeIn{from{opacity:.2;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+.coshop-huge-float{left:auto;right:4%;width:104px;height:132px;border-radius:20px;z-index:2;
+  animation:coshopHugeFloat .6s cubic-bezier(.2,.9,.3,1.35) both,coshopFloat 4.5s ease-in-out .6s infinite}
+@keyframes coshopHugeFloat{from{opacity:0;transform:translateY(30px) rotate(6deg) scale(.8)}to{opacity:1;transform:translateY(-50%) rotate(-7deg)}}
+.coshop-smart-page{max-width:1180px;margin:0 auto;padding:26px 18px 60px}
+.coshop-smart-page h1{font-size:clamp(38px,5vw,60px);letter-spacing:-.03em;margin:10px 0 22px;color:#14532d}
+.coshop-back-link{background:none;border:0;font:inherit;font-weight:800;cursor:pointer;color:#3f6212;padding:6px 0}
+.coshop-footer-min{display:flex;justify-content:space-between;align-items:center;max-width:1180px;margin:0 auto;padding:28px 18px 6px}
+.coshop-footer-min strong{font-size:24px}.coshop-footer-min strong span{color:#65a30d}
+.coshop-footer-min nav{display:flex;gap:22px}.coshop-footer-min a{color:#444;text-decoration:none;font-weight:600}
+.coshop-avatar-initial{width:38px;height:38px;border-radius:50%;background:#65a30d;color:#fff;display:grid;place-items:center;font-weight:800}
+.coshop-rail-icon-btn{position:relative}
+.coshop-cart-count-badge{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;border-radius:999px;background:#65a30d;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+@media(prefers-reduced-motion:reduce){.coshop-huge-title button.on,.coshop-huge-float{animation:none}.coshop-pill-pop-photo,.coshop-cat-photo{transition:none}}
+.coshop-footer{width:100%}
+.coshop-footer-min{width:100%;box-sizing:border-box}
+.coshop-huge-float{right:14%;top:50%}
+@keyframes coshopHugeFloat{from{opacity:0;transform:translateY(-20%) rotate(6deg) scale(.8)}to{opacity:1;transform:translateY(-50%) rotate(-7deg)}}
+.coshop-huge-float{animation:coshopHugeBob 4.5s ease-in-out infinite}
+@keyframes coshopHugeBob{0%,100%{transform:translateY(-54%) rotate(-7deg)}50%{transform:translateY(-62%) rotate(-3deg)}}

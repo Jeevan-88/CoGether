@@ -22,16 +22,51 @@ import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
 import { curatedCategoryData } from './curatedData.js';
-import CategoryArt3D from './components/CategoryArt3D.jsx';
 import { AFFILIATE_DISCLOSURE, AFFILIATE_LINK_REL } from './affiliate.js';
 import { searchCatalogProducts, resolveGoLink, formatIndicativePrice } from './catalog.js';
 import { SHOWROOM_CATEGORIES } from './coshopRoomCatalog.js';
-import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, paginate, CATALOG_COUNTS, subcategoriesFor } from './storefront.js';
+import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, paginate, subcategoriesFor } from './storefront.js';
 import './CoShopHub.css';
 
+// Real HD product photo per category (lipstick, dress, shirt, cricket
+// bat...). Hover pops the photo out of its circle in 3D, shop.com style.
+const U = '/coshop/products/unique/';
+const CATEGORY_PHOTO = {
+  beauty: `${U}beauty-matte-lipstick.webp`,
+  women: `${U}women-floral-midi-dress.webp`,
+  men: `${U}men-checked-casual-shirt.webp`,
+  electronics: `${U}electronics-noise-cancelling-headphones.webp`,
+  'baby-toddler': `${U}baby-toddler-baby-onesie-cotton-set.webp`,
+  sporting: `${U}sporting-cricket-bat-english-willow.webp`,
+  fitness: `${U}fitness-anti-skid-yoga-mat-6mm.webp`,
+  'food-drinks': `${U}food-drinks-roasted-almonds.webp`,
+  'toys-games': `${U}toys-games-jigsaw-puzzle-1000-pieces.webp`,
+  'pet-supplies': `${U}pet-supplies-dog-collar-leather.webp`,
+  home: `${U}home-accent-chair-boucle.webp`,
+};
+const categoryPhoto = (id) => CATEGORY_PHOTO[id] || CATEGORY_PHOTO.beauty;
+
+// Stored carts from before the price fix carry Rs135000 + a legging
+// thumbnail for a Rs1,350 serum. Rebuild every stored item from the
+// catalog (exact price/image/store) on load; unknown items are dropped.
+function sanitizeCart(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byKey = new Map(STOREFRONT_PRODUCTS.map((p) => [p.id, p]));
+  const byTitle = new Map(STOREFRONT_PRODUCTS.map((p) => [p.title.toLowerCase(), p]));
+  const out = [];
+  for (const item of raw) {
+    const prod = byKey.get(item?.slug) || byKey.get(item?.id)
+      || byTitle.get(String(item?.title || '').toLowerCase());
+    if (!prod) continue;
+    const found = out.find((i) => i.id === prod.id);
+    if (found) found.quantity += Math.max(1, item.quantity || 1);
+    else out.push({ ...prod, slug: prod.id, price: prod.priceValue,
+      thumbnail: prod.image, quantity: Math.max(1, item.quantity || 1) });
+  }
+  return out;
+}
+
 const PILL_TO_SHOWROOM_CATEGORY = {
-  'holiday sale': 'beauty',
-  gifts: 'home',
   beauty: 'beauty',
   women: 'women',
   men: 'men',
@@ -178,7 +213,7 @@ export default function CoShopHub({
   };
 
   // Cart & Wishlist State
-  const [cartItems, setCartItems] = useState(() => { try { return JSON.parse(localStorage.getItem('coshop-cart')) || []; } catch { return []; } });
+  const [cartItems, setCartItems] = useState(() => { try { return sanitizeCart(JSON.parse(localStorage.getItem('coshop-cart'))); } catch { return []; } });
   useEffect(() => { localStorage.setItem('coshop-cart', JSON.stringify(cartItems)); setCartCount(cartItems.reduce((n,i)=>n+(i.quantity||1),0)); }, [cartItems]);
   const [wishlist, setWishlist] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -196,7 +231,7 @@ export default function CoShopHub({
     setLoading(true);
     const params = new URLSearchParams();
     if (submittedQuery) params.set('q', submittedQuery);
-    if (selectedCategory !== 'all' && selectedCategory !== 'Holiday Sale' && selectedCategory !== 'Gifts') {
+    if (selectedCategory !== 'all') {
       params.set('category', selectedCategory);
     }
     if (selectedRetailers.length > 0) params.set('retailer', selectedRetailers.join(','));
@@ -210,10 +245,7 @@ export default function CoShopHub({
     fetch(`${API_URL}/api/coshop/products?${params.toString()}`)
       .then((r) => r.json())
       .then((data) => {
-        let fetchedProducts = data.products || [];
-        if (selectedCategory === 'Holiday Sale') {
-          fetchedProducts = fetchedProducts.filter(p => (p.discount && p.discount >= 15));
-        }
+        const fetchedProducts = data.products || [];
         setProducts(fetchedProducts);
         setTotalCount(data.total || fetchedProducts.length);
         if (data.facets) setFacets(data.facets);
@@ -325,11 +357,10 @@ export default function CoShopHub({
   // 7 category pills with original CoShop 3D-style SVG artwork
   // (CategoryArt3D) in a changed palette — same size/placement as before.
   const categoriesList = [
-    { id: 'Holiday Sale', label: 'Holiday Sale', color: '#dc2626', art: 'holiday-sale', isSpecial: true },
-    { id: 'Gifts', label: 'Gifts', color: '#2563eb', art: 'gifts', isSpecial: true },
     { id: 'Beauty', label: 'Beauty', color: '#f59e0b', art: 'beauty' },
     { id: 'Women', label: 'Women', color: '#be185d', art: 'women' },
     { id: 'Men', label: 'Men', color: '#1e40af', art: 'men' },
+    { id: 'electronics', label: 'Electronics', color: '#0f766e', art: 'electronics' },
     { id: 'Family', label: 'Baby & toddler', color: '#0284c7', art: 'baby-toddler' },
     { id: 'Sports', label: 'Sporting goods', color: '#15803d', art: 'sporting' },
     { id: 'Fitness', label: 'Fitness & nutrition', color: '#334155', art: 'fitness' },
@@ -387,6 +418,7 @@ export default function CoShopHub({
             <nav className="coshop-top-links" aria-label="CoShop">
               <button type="button" onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>Explore</button>
               <button type="button" onClick={() => { setSortBy('price-asc'); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>Deals</button>
+              <button type="button" data-testid="coshop-smart-cart-link" onClick={() => { setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>Smart Cart</button>
             </nav>
 
             {/* Large Centered Pill-Shaped Search Bar */}
@@ -530,12 +562,10 @@ export default function CoShopHub({
                     data-hover-ready="true"
                   >
                     <div className="coshop-pill-media-wrap">
-                      <div className={`coshop-pill-circle ${cat.isSpecial ? 'is-special' : ''}`} style={{ backgroundColor: cat.color }}>
-                        <div className="coshop-pill-rest-crop">
-                          <CategoryArt3D id={cat.art} className="coshop-pill-rest-art" />
-                        </div>
+                      <div className="coshop-pill-circle" style={{ backgroundColor: cat.color }}>
+                        <img src={categoryPhoto(cat.art)} alt="" className="coshop-pill-photo" loading="lazy" />
                       </div>
-                      <CategoryArt3D id={cat.art} className="coshop-pill-pop-art" />
+                      <img src={categoryPhoto(cat.art)} alt="" className="coshop-pill-pop-photo" loading="lazy" />
                     </div>
                     <span className="coshop-cat-label">{cat.label}</span>
                   </button>
@@ -615,16 +645,8 @@ export default function CoShopHub({
             title="Your Cart"
             data-testid="cart-indicator"
           >
-            <div className="coshop-cart-thumb-box">
-              <img
-                src={latestCartThumbnail || '/coshop/products/cart_lskd_item.png'}
-                alt="Product in cart"
-                className="coshop-cart-inner-thumb"
-              />
-              <span className="coshop-cart-count-badge">
-                {cartCount}
-              </span>
-            </div>
+            <ShoppingCart size={20} strokeWidth={2.2} />
+            {cartCount > 0 && <span className="coshop-cart-count-badge">{cartCount}</span>}
           </button>
 
           {/* 4. Deals — tag icon */}
@@ -780,11 +802,9 @@ export default function CoShopHub({
             {profile?.avatarConfig ? (
               <CogetherAvatarRenderer avatarConfig={profile.avatarConfig} size={38} showBackdrop={false} />
             ) : (
-              <img
-                src={profile?.avatar || '/assets/cinema/cowatch_user_avatar.png'}
-                alt={currentUsername}
-                className="coshop-real-avatar-img"
-              />
+              profile?.avatar
+                ? <img src={profile.avatar} alt={currentUsername} className="coshop-real-avatar-img" />
+                : <span className="coshop-avatar-initial">{(currentUsername || 'G')[0].toUpperCase()}</span>
             )}
             <span className="coshop-avatar-online-dot" />
           </button>
@@ -800,9 +820,8 @@ export default function CoShopHub({
         <section className="coshop-sale-hero" data-testid="coshop-smart-hero" aria-label="Sale">
           <div className="coshop-sale-hero-main">
             <div className="coshop-sale-copy">
-              <span className="coshop-sale-eyebrow">CoShop · Amazon · Myntra · Nykaa · Flipkart · AJIO</span>
               <h1>Big sale,<br />smart cart.</h1>
-              <p>Real products, sharp photos, every marketplace price in one place.</p>
+              <p>One cart. Every store. Pay less.</p>
               <div className="coshop-smart-hero-ctas">
                 <button type="button" className="coshop-sale-shop-btn"
                   onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
@@ -811,7 +830,9 @@ export default function CoShopHub({
                 <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
                   <Users size={16} /> Shop with friends
                 </button>
-                <span className="coshop-smart-cart-count"><ShoppingCart size={15} /> {cartCount} in cart</span>
+                <button type="button" className="coshop-smart-cta-ghost" onClick={() => { setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>
+                  <Sparkles size={16} /> Smart Cart
+                </button>
               </div>
             </div>
             <div className="coshop-sale-photos" aria-hidden="true">
@@ -846,7 +867,18 @@ export default function CoShopHub({
 
       <main className="coshop-content-viewport" data-id="content-wrapper-root">
 
-        {activeView === 'product' ? (
+        {activeView === 'smart-cart' ? (
+          <section className="coshop-smart-page" data-testid="coshop-smart-page">
+            <button type="button" className="coshop-back-link"
+              onClick={() => { setActiveView('discovery'); window.scrollTo({ top: 0 }); }}>← Shop</button>
+            <h1>Smart Cart</h1>
+            <Suspense fallback={null}>
+              <SmartShopPanel cartItems={cartItems} onRemoveItem={handleRemoveFromCart}
+                onStartRoom={handleStartSharedRoom}
+                onBrowse={() => setActiveView('discovery')} />
+            </Suspense>
+          </section>
+        ) : activeView === 'product' ? (
           <Suspense fallback={null}>
           <ProductDetailPage
             product={viewingProduct}
@@ -854,7 +886,7 @@ export default function CoShopHub({
               handleAddToCart(prod);
               setTimeout(() => {
                 setCartCount((c) => c + 1);
-                setLatestCartThumbnail(prod.thumbnail || '/coshop/products/lskd_thumb_1.png');
+                setLatestCartThumbnail(prod.thumbnail || prod.image || '');
                 setIsCartBouncing(true);
                 setTimeout(() => setIsCartBouncing(false), 650);
               }, 750);
@@ -873,7 +905,7 @@ export default function CoShopHub({
               acc[store] = acc[store] || { storeId: store, storeName: store, storeRating: '', storeLogo: store[0], items: [] };
               acc[store].items.push({ id: item.slug || item.id, title: item.title, variant: item.retailerName || '',
                 price: item.price?.indicativeMin ?? item.indicativeMin ?? (typeof item.price === 'number' ? item.price : 0),
-                currency: '₹', quantity: item.quantity || 1, thumbnail: item.thumbnail || item.image || '/coshop/products/lskd_thumb_1.png' });
+                currency: '₹', quantity: item.quantity || 1, thumbnail: item.image || item.thumbnail || '' });
               return acc;
             }, {}))}
             onCheckoutGroup={(groupOrStore) => {
@@ -884,12 +916,12 @@ export default function CoShopHub({
                 setActiveView('discovery');
               }
             }}
-            onAddRecommendation={(rec) => {
-              setCartCount((c) => c + 1);
-              setLatestCartThumbnail(rec.thumbnail);
-              setIsCartBouncing(true);
-              setTimeout(() => setIsCartBouncing(false), 650);
-            }}
+            recommendations={STOREFRONT_PRODUCTS.filter((x) => x.listingType === 'curated').slice(0, 5)}
+            onUpdateQuantity={(storeId, itemId, delta) => setCartItems((prev) =>
+              prev.map((i) => (i.slug || i.id) === itemId
+                ? { ...i, quantity: (i.quantity || 1) + delta } : i)
+                .filter((i) => (i.quantity || 1) > 0))}
+            onAddRecommendation={(rec) => handleAddToCart({ ...rec, price: rec.priceValue, slug: rec.id })}
           />
           </Suspense>
         ) : (
@@ -966,7 +998,7 @@ export default function CoShopHub({
                 <span className="coshop-cat-grid-label">{cat.name}</span>
                 <div className="coshop-cat-art-clip">
                   <div className="coshop-cat-art-inner">
-                    <CategoryArt3D id={cat.id} title={cat.name} className="coshop-cat-art-svg" />
+                    <img src={categoryPhoto(cat.id)} alt={cat.name} className="coshop-cat-photo" loading="lazy" />
                   </div>
                 </div>
               </div>
@@ -993,6 +1025,8 @@ export default function CoShopHub({
         <section id="coshop-curated-products" className="coshop-storefront">
           {/* Huge category title, neighbours grey, floating 3D product */}
           <div className="coshop-huge-title" data-testid="coshop-huge-title">
+            <img key={activeCat.id} src={categoryPhoto(activeCat.id)} alt=""
+              className="coshop-huge-float" aria-hidden="true" />
             {catList.map((c, i) => (
               <button key={c.id} type="button"
                 className={c.id === activeCat.id ? 'on' : ''}
@@ -1003,37 +1037,12 @@ export default function CoShopHub({
             ))}
           </div>
 
-          {/* Filters */}
-          <div className="coshop-filter-bar" data-testid="coshop-filters">
-            <span className="coshop-filter-label"><SlidersHorizontal size={15} /> Filters</span>
-            {stores.map((st) => (
-              <button key={st} type="button" className={storeFilter === st ? 'on' : ''}
-                onClick={() => setStoreFilter(st)}>{st === 'all' ? 'All stores' : st}</button>
-            ))}
-            <span className="coshop-filter-sep" />
-            {[['all', 'Any price'], ['u1k', 'Under ₹1,000'], ['1-5k', '₹1,000–5,000'], ['5k+', '₹5,000+']].map(([id, label]) => (
-              <button key={id} type="button" className={priceBand === id ? 'on' : ''}
-                onClick={() => setPriceBand(id)}>{label}</button>
-            ))}
-            <select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="relevance">Featured</option>
-              <option value="price-asc">Price: low to high</option>
-              <option value="price-desc">Price: high to low</option>
-            </select>
-          </div>
-
-          <p className="coshop-catalog-count" data-testid="coshop-catalog-count">
-            <strong>{items.length.toLocaleString('en-IN')}</strong> listings
-            {searchQuery.trim() ? ' matching your search' : ` in ${activeCat.label}`}
-            {' '}· {CATALOG_COUNTS.total.toLocaleString('en-IN')} total in CoShop
-            {' '}({CATALOG_COUNTS.curated} curated picks + {CATALOG_COUNTS.variants.toLocaleString('en-IN')} colour/size variant picks)
-          </p>
           {!searchQuery.trim() && (
           <div className="coshop-subcat-row" data-testid="coshop-subcategories">
-            <button type="button" className={subcategory === 'all' ? 'on' : ''} onClick={() => setSubcategory('all')}>All {activeCat.label}</button>
+            <button type="button" className={subcategory === 'all' ? 'on' : ''} onClick={() => setSubcategory('all')}>All</button>
             {subs.map((sub) => (
               <button key={sub.name} type="button" className={subcategory === sub.name ? 'on' : ''}
-                onClick={() => setSubcategory(sub.name)}>{sub.name} <em>{sub.count}</em></button>
+                onClick={() => setSubcategory(sub.name)}>{sub.name}</button>
             ))}
           </div>)}
           <div className="coshop-product-grid">
@@ -1056,8 +1065,7 @@ export default function CoShopHub({
                       <Star key={n} size={13} fill={n <= Math.round(prod.rating) ? '#111' : 'none'} color="#111" />
                     ))}
                     <em>{prod.rating}{prod.reviewCount ? ` (${prod.reviewCount})` : ''}</em>
-                  </span>) : <span className="coshop-shop-curated">{prod.listingType === 'variant' ? `Variant pick · ${prod.variant}` : `${prod.categoryLabel} · Curated`} · {prod.retailerName}</span>}
-                  <p className="coshop-shop-desc">{prod.description}</p>
+                  </span>) : null}
                   <div className="coshop-shop-price-row">
                     <strong>{fmtMoney(prod.priceValue)}</strong>
                     <span>{prod.retailerName}</span>
@@ -1082,111 +1090,34 @@ export default function CoShopHub({
             ))}
             {items.length === 0 && (
               <p className="coshop-shop-empty" data-testid="coshop-catalog-empty">
-                Nothing here yet — try another category or clear filters.
+                Nothing here yet.
               </p>
             )}
           </div>
           {pageData.pages > 1 && (
           <nav className="coshop-pagination" data-testid="coshop-pagination" aria-label="Catalogue pages">
             <button type="button" disabled={pageData.page <= 1} onClick={() => setCatalogPage(pageData.page - 1)}>← Prev</button>
-            <span>Page <strong>{pageData.page}</strong> of {pageData.pages.toLocaleString('en-IN')} · showing {pageData.items.length} of {pageData.total.toLocaleString('en-IN')}</span>
+            <span>{pageData.page} / {pageData.pages}</span>
             <button type="button" disabled={pageData.page >= pageData.pages} onClick={() => setCatalogPage(pageData.page + 1)}>Next →</button>
           </nav>)}
         </section>
           );
         })()}
 
-        {/* Smart Cart: split + coupons + duo, right under the picks */}
-        <Suspense fallback={null}>
-          <SmartShopPanel cartItems={cartItems} onRemoveItem={handleRemoveFromCart}
-            onStartRoom={handleStartSharedRoom}
-            onBrowse={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })} />
-        </Suspense>
 
 
-        {/* ── 4E. CURATED DEPARTMENT SECTION: HOME > (EXACT REPLICA OF SCREENSHOT 5) ── */}
-        <section className="coshop-department-section" data-testid="department-home-section">
-          <div className="coshop-section-title-wrap">
-            <h2 className="coshop-department-heading">
-              <span>Home</span>
-              <ChevronRight size={20} className="coshop-heading-arrow" />
-            </h2>
-          </div>
-
-          <div className="coshop-department-editorial-grid">
-            <div className="coshop-editorial-card large">
-              <img src="/coshop/editorial/Home.jpeg" alt="Flamingo Estate Home" loading="lazy" />
-              <div className="coshop-editorial-overlay">
-                <span className="coshop-editorial-tag">Flamingo Estate</span>
-                <h3>Pure Botanical Essentials For The Sanctuary</h3>
-              </div>
-            </div>
-            <div className="coshop-editorial-card">
-              <img src="/coshop/editorial/TASCHEN_DALI.jpeg" alt="TASCHEN Dali" loading="lazy" />
-              <div className="coshop-editorial-overlay">
-                <span className="coshop-editorial-tag">TASCHEN Books</span>
-                <h3>Salvador Dali — The Definitive Hardcover Paintings</h3>
-              </div>
-            </div>
-            <div className="coshop-editorial-card">
-              <img src="/coshop/editorial/COVER_RUG.jpeg" alt="Revival Rugs" loading="lazy" />
-              <div className="coshop-editorial-overlay">
-                <span className="coshop-editorial-tag">Revival Rugs</span>
-                <h3>Handcrafted Vintage Wool Area Rugs</h3>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ── 5. FOOTER ── */}
         <footer className="coshop-footer" data-testid="footer-next">
-          <div className="coshop-footer-inner">
-            {/* Quick Link Columns */}
-            <div className="coshop-footer-cols">
-              <div className="coshop-footer-col">
-                <span className="coshop-footer-col-title">Features</span>
-                <span className="coshop-footer-link">Multi-Store Search</span>
-                <span className="coshop-footer-link">Indicative Price Ranges</span>
-                <span className="coshop-footer-link">Party Shopping Rooms</span>
-                <span className="coshop-footer-link">AI Shopping Assistant</span>
-                <span className="coshop-footer-link">Shared Group Cart</span>
-              </div>
-
-              <div className="coshop-footer-col">
-                <span className="coshop-footer-col-title">Supported Stores</span>
-                <span className="coshop-footer-link">Amazon India</span>
-                <span className="coshop-footer-link">Flipkart</span>
-                <span className="coshop-footer-link">Myntra</span>
-                <span className="coshop-footer-link">AJIO</span>
-                <span className="coshop-footer-link">Nykaa</span>
-              </div>
-
-              <div className="coshop-footer-col">
-                <span className="coshop-footer-col-title">CoGether Suite</span>
-                <span className="coshop-footer-link">CoWatch Cinema</span>
-                <span className="coshop-footer-link">CoPlay Games Arena</span>
-                <span className="coshop-footer-link">CoStudy Focus Lounge</span>
-                <span className="coshop-footer-link">Universal Video Call</span>
-              </div>
-
-              <div className="coshop-footer-col">
-                <span className="coshop-footer-col-title">Trust & Legal</span>
-                <a className="coshop-footer-link" href="/privacy" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/privacy'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Privacy Policy</a>
-                <a className="coshop-footer-link" href="/terms" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/terms'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Terms of Service</a>
-                <a className="coshop-footer-link" href="/dashboard" onClick={(e) => { e.preventDefault(); if (onOpenProfile) onOpenProfile(); }}>Member Card</a>
-                <a className="coshop-footer-link" href="https://github.com/Jeevan-88/CoGether" target="_blank" rel="noopener noreferrer">Open Architecture</a>
-              </div>
-            </div>
+          <div className="coshop-footer-min">
+            <strong>Co<span>Shop</span></strong>
+            <nav>
+              <a href="/privacy" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/privacy'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Privacy</a>
+              <a href="/terms" onClick={(e) => { e.preventDefault(); window.history.pushState({}, '', '/terms'); window.dispatchEvent(new PopStateEvent('popstate')); }}>Terms</a>
+            </nav>
           </div>
-
-          {/* Sub-Footer */}
           <p className="coshop-footer-disclosure">{AFFILIATE_DISCLOSURE}</p>
-          <div className="coshop-sub-footer" data-testid="sub-footer-next">
-            <span>© 2026 CoGether. All rights reserved.</span>
-            <span>
-              Real-time shared cart and collaborative live shopping experience.
-            </span>
-          </div>
+          <div className="coshop-sub-footer"><span>© 2026 CoGether</span></div>
         </footer>
         </>
       )}
