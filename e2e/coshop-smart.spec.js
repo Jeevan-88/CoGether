@@ -9,16 +9,18 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await page.goto('/coshop');
   const hero = page.getByTestId('coshop-smart-hero');
   await expect(hero).toBeVisible({ timeout: 20000 });
-  await expect(hero).toContainText('Shop together');
-  await expect(page.getByTestId('coshop-duo-card')).toContainText('Smart Cart');
-  await expect(hero).toContainText('Shop now');
+  // Reference hero: glossy green 3D CoShop scene, top icons, catalogue below.
+  await expect(hero.locator('img')).toHaveAttribute('src', /hero-coshop-green\.webp/);
+  await expect(hero.locator('img')).toHaveAttribute('alt', /^CoShop/);
+  await expect(page.getByTestId('coshop-hero-menu')).toBeVisible();
+  await expect(page.getByTestId('coshop-hero-search')).toBeVisible();
+  await expect(page.getByTestId('coshop-hero-profile')).toBeVisible();
+  await expect(page.getByTestId('coshop-header-cart')).toBeVisible();
   const heroBox = await hero.boundingBox();
-  expect(heroBox.y).toBeLessThan(700);
+  expect(heroBox.y).toBeLessThan(300);
   // No disclosure wall up top
-  await expect(page.locator('header')).not.toContainText('Affiliate disclosure');
-  await page.waitForTimeout(3500); // GLB models load + first frames
-  await expect(page.getByTestId('coshop-hero-3d')).toBeVisible();
-  await expect(page.locator('[data-testid="coshop-hero-3d"] canvas')).toHaveCount(1);
+  await expect(page.locator('header')).toHaveCount(0);
+  await page.waitForTimeout(1200); // hero scene image loads
   await hero.screenshot({ path: 'workspace/coplay-screenshots/coshop-landing-top.png', timeout: 30000 });
   await page.getByTestId('coshop-3d-strip').scrollIntoViewIfNeeded();
   await page.waitForTimeout(3000);
@@ -31,8 +33,7 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await expect(page.getByTestId('coshop-huge-title')).toContainText('Beauty');
   await page.waitForTimeout(700);
   await page.getByTestId('coshop-huge-title').screenshot({ path: 'workspace/coplay-screenshots/coshop-huge-title.png', timeout: 30000 });
-  await expect(page.locator('header')).not.toContainText('Holiday Sale');
-  await expect(page.locator('header')).not.toContainText('Gifts');
+  await expect(page.locator('body')).not.toContainText('Holiday Sale');
   await expect(page.getByTestId('coshop-filters')).toHaveCount(0);
   await expect(page.getByTestId('coshop-catalog-count')).toHaveCount(0);
   await expect(page.getByTestId('coshop-smart-panel')).toHaveCount(0);
@@ -73,6 +74,7 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await cartPage.screenshot({ path: 'workspace/coplay-screenshots/coshop-cart.png', timeout: 30000 });
   // Smart Cart is its own page
   await page.goto('/coshop');
+  await page.getByTestId('coshop-hero-menu').click();
   await page.getByTestId('coshop-smart-cart-link').click();
   await expect(page.getByTestId('coshop-smart-page')).toBeVisible({ timeout: 20000 });
   const panel = page.getByTestId('coshop-smart-panel');

@@ -287,3 +287,58 @@
 .coshop-pixel-root .coshop-huge-title button.on{animation:none!important}
 .coshop-pixel-root .coshop-huge-float{transform:translateY(-50%)}
 @media(max-width:860px){.coshop-pixel-root .coshop-huge-float{display:none}}
+
+/* ── Reference hero: white wall, leaf shadows, glossy green 3D CoShop,
+   wooden round podium with green watch/phone/headphones/earbuds/tablet.
+   Scene image carries the exact quality; real buttons sit on top in the
+   reference positions (menu left, C centre, search/profile/bag right).
+   Catalogue scrolls below. ── */
+.coshop-reference-hero{position:relative;width:100%;aspect-ratio:1952/1088;max-height:100svh;
+  overflow:hidden;background:#f4f1ea}
+.coshop-reference-hero-img{position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;object-position:center;display:block}
+.coshop-hero-topbar{position:absolute;top:0;left:0;right:0;z-index:5;
+  display:flex;align-items:flex-start;justify-content:space-between;
+  padding:clamp(14px,2.2vw,34px) clamp(18px,3vw,48px)}
+.coshop-hero-icon{position:relative;background:none;border:0;cursor:pointer;color:#0b4a26;
+  padding:6px;display:grid;place-items:center;transition:transform .3s var(--cs-ease),opacity .3s}
+.coshop-hero-icon:hover{transform:translateY(-1px);opacity:.75}
+.coshop-hero-c{position:absolute;left:50%;top:clamp(10px,1.8vw,28px);transform:translateX(-50%);
+  background:none;border:0;cursor:pointer;color:#0b4a26;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,sans-serif;
+  font-size:clamp(34px,3.4vw,52px);font-weight:850;letter-spacing:-.04em;line-height:1;padding:2px 10px;
+  transition:opacity .3s}
+.coshop-hero-c:hover{opacity:.75}
+.coshop-hero-top-actions{display:flex;align-items:center;gap:clamp(14px,2.4vw,38px)}
+.coshop-hero-bag-badge{position:absolute;top:0;right:-2px;min-width:19px;height:19px;padding:0 5px;
+  border-radius:999px;background:#0b4a26;color:#fff;font-size:11px;font-weight:800;
+  display:grid;place-items:center}
+.coshop-hero-menu-panel{position:absolute;z-index:6;top:clamp(64px,7vw,104px);left:clamp(18px,3vw,48px);
+  display:grid;gap:2px;min-width:230px;padding:12px;border-radius:22px;
+  background:rgba(255,255,255,.9);backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:0 30px 70px rgba(6,53,31,.22);border:1px solid rgba(6,53,31,.08)}
+.coshop-hero-menu-panel button{background:none;border:0;cursor:pointer;text-align:left;
+  font:inherit;font-weight:650;font-size:16px;color:var(--cs-green);
+  padding:9px 14px;border-radius:14px;transition:background .25s}
+.coshop-hero-menu-panel button:hover{background:rgba(6,53,31,.07)}
+.coshop-hero-search-panel{position:absolute;z-index:6;top:clamp(64px,7vw,104px);
+  left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 36px));
+  display:flex;align-items:center;gap:12px;padding:10px 12px 10px 22px;border-radius:999px;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:0 30px 70px rgba(6,53,31,.22);border:1px solid rgba(6,53,31,.08);color:var(--cs-green)}
+.coshop-hero-search-panel input{flex:1;border:0;outline:0;background:none;font:inherit;
+  font-size:17px;color:var(--cs-green);min-width:0}
+.coshop-hero-scroll{position:absolute;z-index:5;left:50%;bottom:14px;
+  transform:translateX(-50%) rotate(90deg);background:rgba(255,255,255,.75);border:0;cursor:pointer;
+  color:#0b4a26;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  backdrop-filter:blur(8px);box-shadow:0 12px 30px rgba(6,53,31,.18);
+  transition:transform .3s var(--cs-ease)}
+.coshop-hero-scroll:hover{transform:translateX(-50%) rotate(90deg) translateX(2px)}
+@media(max-width:700px){
+  .coshop-reference-hero{aspect-ratio:auto;height:48svh;background:linear-gradient(180deg,#f6f3ec,#efe9dd)}
+  .coshop-reference-hero-img{object-fit:contain;object-position:center 58%}
+  .coshop-hero-topbar{padding:14px 16px}
+  .coshop-hero-top-actions{gap:4px}
+  .coshop-hero-icon svg{width:24px;height:24px}
+  .coshop-hero-c{font-size:34px;top:12px}
+}

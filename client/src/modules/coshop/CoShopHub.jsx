@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { 
   Search, Sparkles, ShoppingBag, Heart, Users, Filter, 
   ArrowRight, Check, Star, ChevronRight, X, Compass, LayoutGrid, SlidersHorizontal, RotateCcw,
-  Tag, Play, Camera, Home, ShoppingCart, Gift, Flame, Package, PackagePlus, ExternalLink
+  Tag, Play, Camera, Home, ShoppingCart, Gift, Flame, Package, PackagePlus, ExternalLink, Menu, User
 } from 'lucide-react';
 // Code-split everything not needed for first paint. The 3D showroom pulls
 // in three.js (~660 KB) and a multi-MB room GLB; statically importing it
@@ -143,6 +143,8 @@ export default function CoShopHub({
   const [facets, setFacets] = useState({});
   const [loading, setLoading] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [heroMenuOpen, setHeroMenuOpen] = useState(false);
+  const [heroSearchOpen, setHeroSearchOpen] = useState(false);
 
   // Filter & Sort State
   const [selectedRetailers, setSelectedRetailers] = useState([]);
@@ -400,7 +402,9 @@ export default function CoShopHub({
   return (
     <div className="coshop-pixel-root">
       
-      {/* ── 1. HEADER (REPLICATE SCREENSHOT 2) ── */}
+      {/* Header only off the discovery landing: the landing first screen is
+          the reference hero (menu / C / search / profile / bag on top). */}
+      {activeView !== 'discovery' && (
       <header className="coshop-pixel-header" data-testid="HeaderWrapper">
         <div className="coshop-header-inner">
           
@@ -601,6 +605,7 @@ export default function CoShopHub({
 
         </div>
       </header>
+      )}
 
       {/* ── 2. LEFT FLOATING SIDEBAR — EXACT REFERENCE REPLICATION ── */}
       <aside className="coshop-left-nav-rail" aria-label="CoShop Navigation Rail">
@@ -830,33 +835,64 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className="coshop-sale-hero coshop-premium-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
-          <div className="coshop-hero-copy">
-            <span className="coshop-wood-sign">CO-SHOP</span>
-            <h1>Shop<br /><GoldWord text="together." /><br />Pay less.</h1>
-            <p>Every store. One cart. Split with a friend.</p>
-            <div className="coshop-smart-hero-ctas">
-              <button type="button" className="coshop-sale-shop-btn"
-                onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
-                Shop now
+        <section className="coshop-reference-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
+          <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-green.webp"
+            alt="CoShop — glossy green 3D letters above a watch, phone, headphones, earbuds and tablet on a round wooden podium"
+            fetchPriority="high" />
+          <div className="coshop-hero-topbar">
+            <button type="button" className="coshop-hero-icon" aria-label="Menu" title="Menu"
+              data-testid="coshop-hero-menu" aria-expanded={heroMenuOpen}
+              onClick={() => { setHeroMenuOpen((v) => !v); setHeroSearchOpen(false); }}>
+              <Menu size={30} strokeWidth={1.9} />
+            </button>
+            <button type="button" className="coshop-hero-c" aria-label="CoShop home" title="CoShop home"
+              onClick={() => { setHeroMenuOpen(false); setHeroSearchOpen(false); handleResetFilters(); }}>C</button>
+            <div className="coshop-hero-top-actions">
+              <button type="button" className="coshop-hero-icon" aria-label="Search" title="Search"
+                data-testid="coshop-hero-search" aria-expanded={heroSearchOpen}
+                onClick={() => { setHeroSearchOpen((v) => !v); setHeroMenuOpen(false); }}>
+                <Search size={28} strokeWidth={1.9} />
               </button>
-              <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
-                <Users size={16} /> Shop with friends
+              <button type="button" className="coshop-hero-icon" aria-label="Profile" title={`Account: ${currentUsername}`}
+                data-testid="coshop-hero-profile"
+                onClick={() => { if (user && !user.isGuest && onOpenProfile) onOpenProfile(); else if (onOpenAuth) onOpenAuth('signin'); }}>
+                <User size={29} strokeWidth={1.9} />
+              </button>
+              <button type="button" className="coshop-hero-icon coshop-hero-bag" aria-label="Shopping bag" title="Cart"
+                data-testid="coshop-header-cart"
+                onClick={() => { setActiveView('cart'); window.scrollTo({ top: 0 }); }}>
+                <ShoppingBag size={28} strokeWidth={1.9} />
+                {cartCount > 0 && <span className="coshop-hero-bag-badge">{cartCount}</span>}
               </button>
             </div>
-            <button type="button" className="coshop-duo-card" data-testid="coshop-duo-card"
-              onClick={() => { setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>
-              <span className="coshop-duo-faces"><i>You</i><i>Friend</i></span>
-              <span className="coshop-duo-lines"><strong>Smart Cart</strong><small>Me · Friend · Both — each pays their own</small></span>
-              <span className="coshop-duo-arrow">→</span>
-            </button>
           </div>
-          <div className="coshop-hero-stage">
-            <Suspense fallback={<div className="coshop-3d-loading">Loading 3D…</div>}>
-              <CategoryModels3D variant="hero" onSelect={(id) => { setActiveCuratedCategory(id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }} />
-            </Suspense>
-            <span className="coshop-wood-sign coshop-wood-sign-stage">CO-SHOP</span>
-          </div>
+          {heroMenuOpen && (
+            <nav className="coshop-hero-menu-panel" aria-label="CoShop menu" data-testid="coshop-hero-menu-panel">
+              <button type="button" onClick={() => { setHeroMenuOpen(false); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>Explore</button>
+              <button type="button" onClick={() => { setHeroMenuOpen(false); setSortBy('price-asc'); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>Deals</button>
+              <button type="button" data-testid="coshop-smart-cart-link" onClick={() => { setHeroMenuOpen(false); setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>Smart Cart</button>
+              <button type="button" data-testid="coshop-duo-card" onClick={() => { setHeroMenuOpen(false); handleStartSharedRoom(); }}>Shop with friends</button>
+              <button type="button" onClick={() => { setHeroMenuOpen(false); setIsWishlistModalOpen(true); }}>Wishlist</button>
+              {categoriesList.map((cat) => (
+                <button key={cat.id} type="button" onClick={() => { setHeroMenuOpen(false); handleSelectCategory(cat.id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>{cat.label}</button>
+              ))}
+            </nav>
+          )}
+          {heroSearchOpen && (
+            <form className="coshop-hero-search-panel" data-testid="coshop-hero-search-panel"
+              onSubmit={(e) => { handleSearchSubmit(e); setHeroSearchOpen(false); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
+              <Search size={20} strokeWidth={2.2} />
+              <input type="text" autoFocus data-testid="search-input" placeholder="What are you shopping for today?"
+                value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+              <button type="button" className="coshop-ask-btn" onClick={() => setIsAiModalOpen(true)}>
+                <Sparkles size={15} /> Ask
+              </button>
+            </form>
+          )}
+          <button type="button" className="coshop-hero-scroll" aria-label="Scroll to catalogue"
+            onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
+            <ChevronRight size={22} strokeWidth={2.2} />
+          </button>
         </section>
       )}
 
