@@ -212,6 +212,14 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
   // sticky animation section has enough time to fully play through.
   // ─────────────────────────────────────────────────────────────────────────────
   useEffect(() => {
+    // Touch devices scroll natively: this wheel limiter's rAF loop pins the
+    // page to its own scroll position every frame, which fights every swipe
+    // and leaves the hero stuck on phones/tablets. The scroll-driven
+    // animations below read window.scrollY directly, so they still play
+    // exactly as before under native touch scrolling.
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!finePointer) return undefined;
+
     let targetScrollY = window.scrollY;
     let currentScrollY = window.scrollY;
     let scrollRafId;
@@ -228,6 +236,8 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
     };
 
     const onKeyDown = (e) => {
+      // Never hijack arrow/page keys while typing in a field.
+      if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
@@ -245,6 +255,15 @@ export default function LandingPage({ onStartWatchParty, onStartGames, onStartMe
     };
 
     const scrollLoop = () => {
+      // Native scroll wins: touch swipe (hybrid laptops), scrollbar drag,
+      // anchor/logo scroll-to-top or browser restore move the page outside
+      // this loop. Adopt that position instead of snapping back to the
+      // stale one — snapping back is what made the hero feel stuck.
+      if (Math.abs(window.scrollY - currentScrollY) > 2) {
+        currentScrollY = window.scrollY;
+        targetScrollY = window.scrollY;
+      }
+
       // Smooth lerp: page glides slowly toward target (factor 0.07 = silky glide)
       currentScrollY += (targetScrollY - currentScrollY) * 0.07;
 
