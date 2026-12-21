@@ -1355,3 +1355,24 @@
   .coshop-hero-icon{background:rgba(248,245,239,.72);backdrop-filter:blur(6px)}
   .coshop-hero-c{top:0;width:12%;height:16%}
 }
+
+/* Beauty hover video (owner 2026-12-21): his lipstick video with the
+   cream background keyed out (VP9 alpha, scripts/generate-coshop-
+   beauty-hover-video.py) plays over the empty Beauty plate — same
+   wooden table, label and gold frame, product in its original place.
+   Overlay geometry measured so the video lipstick's base sits on the
+   wood where the flat lipstick stood; mouse-leave fades back to flat. */
+.coshop-pixel-root .coshop-cat-grid-card[data-category="beauty"]{position:relative;overflow:hidden}
+.coshop-pixel-root .coshop-cat-grid-card[data-category="beauty"]:hover .coshop-cat-reference-img{transform:none}
+.coshop-beauty-empty-img{position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;opacity:0;transition:opacity .3s ease;pointer-events:none}
+.coshop-beauty-hover-video{position:absolute;left:26%;top:-3.4%;
+  width:68%;height:89.5%;object-fit:fill;opacity:0;
+  transition:opacity .3s ease;pointer-events:none}
+.coshop-cat-grid-card.is-beauty-playing .coshop-cat-reference-img{opacity:0}
+.coshop-cat-grid-card.is-beauty-playing .coshop-beauty-empty-img,
+.coshop-cat-grid-card.is-beauty-playing .coshop-beauty-hover-video{opacity:1}
+.coshop-cat-grid-card[data-category="beauty"] .coshop-cat-reference-img{transition:opacity .3s ease}
+@media(prefers-reduced-motion:reduce){
+  .coshop-beauty-empty-img,.coshop-beauty-hover-video{display:none}
+}

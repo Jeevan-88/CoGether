@@ -145,6 +145,29 @@ export default function CoShopHub({
   const [loading, setLoading] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
+  // Beauty card hover video (owner 2026-12-21): his lipstick video,
+  // background keyed out, plays in the flat lipstick's exact place on
+  // the wooden table; mouse-leave returns to the flat card.
+  const [beautyPlaying, setBeautyPlaying] = useState(false);
+  const beautyVideoRef = useRef(null);
+  const beautyTouchTapRef = useRef(false);
+  const startBeautyVideo = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const v = beautyVideoRef.current;
+    if (!v) return;
+    if (!v.src) v.src = '/coshop/reference/cat-beauty-hover.webm';
+    v.currentTime = 0;
+    setBeautyPlaying(true);
+    v.play().catch(() => {});
+  };
+  const stopBeautyVideo = () => {
+    // Touch taps fire a synthetic mouseleave right after click; on
+    // hover-less devices the video keeps playing until the next tap.
+    if (window.matchMedia('(hover: none)').matches) return;
+    const v = beautyVideoRef.current;
+    setBeautyPlaying(false);
+    if (v) { v.pause(); v.currentTime = 0; }
+  };
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
 
   // Filter & Sort State
@@ -1040,16 +1063,36 @@ export default function CoShopHub({
             ].map((cat) => (
               <div
                 key={cat.id}
-                className="coshop-cat-grid-card"
+                className={`coshop-cat-grid-card${cat.id === 'beauty' && beautyPlaying ? ' is-beauty-playing' : ''}`}
                 data-category={cat.id}
                 data-hover-art="true"
                 style={{ backgroundColor: cat.color }}
+                onMouseEnter={cat.id === 'beauty' ? startBeautyVideo : undefined}
+                onPointerDown={cat.id === 'beauty' ? (e) => {
+                  if (e.pointerType === 'touch' && !beautyPlaying) {
+                    beautyTouchTapRef.current = true;
+                    startBeautyVideo();
+                  }
+                } : undefined}
+                onMouseLeave={cat.id === 'beauty' ? stopBeautyVideo : undefined}
                 onClick={() => {
+                  // Touch: first tap plays the lipstick, second tap opens.
+                  if (cat.id === 'beauty' && beautyTouchTapRef.current) {
+                    beautyTouchTapRef.current = false;
+                    return;
+                  }
                   setActiveCuratedCategory(cat.id);
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
                 <img src={`/coshop/reference/cat-${cat.id}.webp`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
+                {cat.id === 'beauty' && (
+                  <>
+                    <img src="/coshop/reference/cat-beauty-empty.webp" alt="" aria-hidden="true" className="coshop-beauty-empty-img" loading="lazy" />
+                    <video ref={beautyVideoRef} className="coshop-beauty-hover-video"
+                      muted loop playsInline preload="none" aria-hidden="true" />
+                  </>
+                )}
               </div>
             ))}
           </div>
