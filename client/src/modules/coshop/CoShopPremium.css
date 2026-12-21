@@ -980,3 +980,54 @@
   .coshop-pixel-root .coshop-cat-grid-card:hover,
   .coshop-pixel-root .coshop-pdp-rec-card:hover{transform:none}
 }
+
+/* ── Critical correction 2026-12-21: categories on continuous
+   full-bleed Calacatta marble, NO outer rectangular box/panel.
+   Marble flows behind cards and into surrounding whitespace;
+   catalogue heading row sits on the same surface. ── */
+.coshop-pixel-root{overflow-x:clip}
+.coshop-pixel-root .coshop-categories-grid-section,
+.coshop-pixel-root .coshop-storefront{
+  width:100vw;max-width:none;
+  margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+  margin-top:0;border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-image:url('/coshop/marble-calacatta.webp')!important;
+  background-size:cover;background-position:center top;background-repeat:no-repeat;
+  padding:clamp(36px,4vw,64px) max(clamp(18px,3.4vw,54px),calc((100vw - 1720px)/2)) clamp(28px,3vw,48px);
+}
+.coshop-pixel-root .coshop-storefront{background-position:center 62%;padding-top:clamp(10px,1.6vw,24px)}
+.coshop-pixel-root .coshop-categories-heading{margin-bottom:clamp(20px,2.4vw,34px)}
+/* Exact reference cards: reflective marble pedestal is in the photo;
+   fine champagne edge + soft contact shadow, gentle sheen on hover */
+.coshop-pixel-root .coshop-cat-grid-card{
+  border:1px solid rgba(198,161,91,.55)!important;border-radius:24px;
+  box-shadow:0 22px 44px rgba(90,64,28,.16),inset 0 1px 0 rgba(255,255,255,.85);
+}
+.coshop-pixel-root .coshop-cat-grid-card::after{
+  content:"";display:block!important;position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,248,228,.38) 46%,transparent 60%);
+  transform:translateX(-120%);transition:transform .8s ease;height:auto;box-shadow:none;
+}
+.coshop-pixel-root .coshop-cat-grid-card:hover::after{transform:translateX(120%)}
+.coshop-pixel-root .coshop-cat-grid-card:hover{
+  transform:translateY(-5px);
+  box-shadow:0 36px 68px rgba(90,64,28,.24),0 0 0 1px rgba(198,161,91,.5)}
+@media(max-width:700px){
+  .coshop-pixel-root .coshop-categories-grid-section,
+  .coshop-pixel-root .coshop-storefront{padding:26px 14px 22px}
+}
+@media(prefers-reduced-motion:reduce){
+  .coshop-pixel-root .coshop-cat-grid-card::after{display:none!important}
+}
+.coshop-pixel-root .coshop-content-viewport{background-image:url('/coshop/marble-calacatta.webp');background-size:cover;background-position:center top}
+.coshop-pixel-root .coshop-categories-grid-section,
+.coshop-pixel-root .coshop-storefront{margin-top:0!important;margin-bottom:0!important}
+.coshop-pixel-root .coshop-cat-reference-img{transform:scale(1.035)}
+.coshop-pixel-root .coshop-cat-grid-card:hover .coshop-cat-reference-img{transform:scale(1.075)}
+/* One continuous marble surface: texture lives on the viewport,
+   sections transparent so veins flow uninterrupted across them */
+.coshop-pixel-root .coshop-content-viewport{
+  background-image:url('/coshop/marble-calacatta.webp');
+  background-size:100vw auto;background-repeat:repeat-y;background-position:center top}
+.coshop-pixel-root .coshop-categories-grid-section,
+.coshop-pixel-root .coshop-storefront{background-image:none!important;background-color:transparent!important}
