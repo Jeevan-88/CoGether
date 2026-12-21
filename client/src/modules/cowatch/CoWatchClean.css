@@ -638,3 +638,39 @@
 @media(max-width:860px){.cw2-duo-faces{left:10px;bottom:64px;gap:8px}.cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-duo-faces{left:10px;bottom:calc(62dvh + 76px)}.cw2-face{width:calc(var(--face-size,118px)*.72);height:calc(var(--face-size,118px)*.72)}.cw2-face-canvas{width:calc(var(--face-size,118px)*.72);height:calc(var(--face-size,118px)*.72)}.cw2-face-avatar,.cw2-face-avatar-img,.cw2-face-waiting{width:calc(var(--face-size,118px)*.72 - 8px);height:calc(var(--face-size,118px)*.72 - 8px)}}
 /* Pokemon discoverability: top nav must fit when sidebar is hidden */
 @media(max-width:860px){.cw2-nav{flex-wrap:wrap;padding:12px 14px;row-gap:8px}.cw2-sections{margin-left:0;overflow-x:auto;max-width:100%}.cw2-search{order:3;flex:1 1 100%;max-width:none;min-width:0}.cw2-pokemon{padding-top:158px}.cw2-filter-title{padding-top:158px}.cw2-filter-title.after-pokemon{padding-top:26px}.cw2-pokemon-seasons{grid-template-columns:1fr}}
+
+/* ── Mobile browser polish (2026-12-21): compact two-row nav,
+   hero actions in one tidy grid, poster rows show ~2.3 cards so
+   browsing feels like a phone app, not a shrunk desktop. ── */
+@media(max-width:640px){
+  .cw2-nav{padding:calc(10px + env(safe-area-inset-top)) 12px 10px;row-gap:8px;column-gap:10px}
+  .cw2-nav-logo{font-size:20px;padding:4px 14px 6px}
+  .cw2-sections{order:3;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .cw2-sections::-webkit-scrollbar{display:none}
+  .cw2-sections button{min-height:40px;padding:8px 12px;font-size:14px}
+  .cw2-search{order:2;flex:1 1 120px;min-width:0;font-size:16px;padding:10px 16px;min-height:44px}
+  .cw2-hero{height:auto;min-height:0;aspect-ratio:4/5;max-height:78svh}
+  .cw2-hero-copy{left:16px;right:16px;bottom:34px}
+  .cw2-hero-copy h1{font-size:clamp(34px,10vw,46px)}
+  .cw2-hero-copy p{font-size:15px;margin-bottom:14px}
+  .cw2-hero-btns{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .cw2-hero-btns .cw2-btn{grid-column:span 2;min-height:48px;padding:11px 4px;font-size:13.5px;text-align:center}
+  .cw2-hero-btns .cw2-btn:first-child{grid-column:1/-1;font-size:16px}
+  .cw2-hero-arrow{display:none}
+  .cw2-dots{right:50%;transform:translateX(50%);bottom:14px}
+  .cw2-dots button{height:14px;background:transparent;position:relative}
+  .cw2-dots button::after{content:"";position:absolute;left:0;right:0;top:5px;height:3px;background:#6d6d6e}
+  .cw2-dots button.on{background:transparent}
+  .cw2-dots button.on::after{background:var(--red)}
+  .cw2-row{padding:0 14px;margin-top:22px}
+  .cw2-rowtitle{font-size:20px}
+  .cw2-rowscroll{gap:10px;-webkit-overflow-scrolling:touch}
+  .cw2-rowscroll .cw2-card{flex-basis:44vw;max-width:190px}
+  .cw2-card:hover{transform:none}
+  .cw2-card b{font-size:15px}
+  .cw2-top10 .cw2-card{flex-basis:38vw;max-width:160px}
+  .cw2-top10-num{font-size:88px;min-width:36px}
+  .cw2-grid{grid-template-columns:repeat(2,1fr);gap:10px;padding:6px 14px 0}
+  .cw2-section-page{padding:150px 14px 20px}
+  .cw2-live-grid{grid-template-columns:1fr}
+}

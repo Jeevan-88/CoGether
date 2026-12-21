@@ -115,6 +115,12 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
       const h = mount.clientHeight || 320;
       renderer.setSize(w, h);
       camera.aspect = w / h;
+      // Phone-width canvas: pull the camera back so all five models
+      // fit inside the frame instead of clipping at both edges.
+      if (!isHero) {
+        const fitZ = 11.6 / (2 * Math.tan(THREE.MathUtils.degToRad(19)) * camera.aspect);
+        camera.position.z = Math.max(8.4, fitZ);
+      }
       camera.updateProjectionMatrix();
     };
     resize();

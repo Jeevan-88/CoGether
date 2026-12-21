@@ -2089,3 +2089,25 @@
 .coplay-friends-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:22px;padding:9px 18px;border:3px solid #111;border-radius:999px;background:#fff;color:#111;font-family:'Fredoka','Outfit',system-ui,sans-serif;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #111;transition:transform .15s,background .15s}
 .coplay-friends-back:hover{background:#ffe500;transform:translateY(-2px)}
 @media(max-width:640px){.coplay-friends-page{padding-left:20px;padding-top:76px}}
+
+/* ── Mobile browser polish (2026-12-21): top bar wraps instead of
+   pushing Join/Log In off-screen; one menu button only (the yellow
+   sidebar FAB), moved to thumb reach so it never covers card art. ── */
+@media(max-width:640px){
+  .coplay-top-nav{height:auto;flex-wrap:wrap;gap:8px;padding:10px 12px}
+  .coplay-mobile-toggle{display:none}
+  .coplay-search-pill{flex:1 1 150px;width:auto;min-width:0}
+  .coplay-search-pill input{font-size:16px;padding:11px 14px 11px 36px;min-height:44px}
+  .coplay-join-form{order:3;flex:1 1 100%;min-width:0;max-width:100%}
+  .coplay-join-form input{flex:1 1 0;width:0;min-width:0;font-size:16px;min-height:44px}
+  .coplay-join-form .btn-coplay-yellow{min-height:44px;padding:10px 18px}
+  .coplay-top-nav .btn-coplay-ghost{min-height:44px;padding:10px 16px}
+  .coplay-sidebar-toggle{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));left:12px;width:48px;height:48px;border-radius:16px}
+  .coplay-shelf{padding:18px 14px calc(84px + env(safe-area-inset-bottom))}
+  .coplay-shelf-head h1.coplay-googly-title{font-size:clamp(52px,16vw,72px)}
+  .coplay-googly-eye{width:62px;height:62px}
+  .coplay-shelf-head p{font-size:15.5px;margin-bottom:18px}
+  .coplay-shelf-grid{gap:14px}
+  .coplay-thumb-card{border-width:2.5px;border-radius:20px}
+  .coplay-thumb-card:hover{transform:none}
+}

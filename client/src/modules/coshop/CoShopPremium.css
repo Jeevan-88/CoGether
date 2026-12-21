@@ -546,3 +546,26 @@
 @media(max-width:640px){
   .coshop-pixel-root .coshop-cat-grid-label{left:10px;bottom:10px;font-size:13px;padding:7px 13px}
 }
+
+/* ── Mobile browser polish (2026-12-21): hero keeps the exact
+   reference scene full-bleed at its own aspect (no beige letterbox
+   bands), buttons stay on the image; 3D strip labels get real tap
+   height and stop squeezing; catalogue stays a clean 2-up grid. ── */
+@media(max-width:700px){
+  .coshop-reference-hero{height:auto;aspect-ratio:1952/1088;min-height:0}
+  .coshop-reference-hero-img{object-fit:cover;object-position:center}
+  .coshop-hero-icon{min-width:44px;min-height:44px;border-radius:50%;
+    background:rgba(255,255,255,.72);backdrop-filter:blur(10px);
+    box-shadow:0 8px 24px rgba(6,53,31,.16)}
+  .coshop-hero-top-actions{gap:2px}
+  .coshop-pixel-root .coshop-3d-section{padding:18px 12px 8px;border-radius:24px}
+  .coshop-3d-strip{height:250px}
+  .coshop-3d-labels button{min-height:44px;font-size:12.5px;padding:6px 2px}
+  .coshop-pixel-root .coshop-categories-grid-section{padding:22px 14px}
+  .coshop-pixel-root .coshop-categories-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+  .coshop-pixel-root .coshop-storefront{padding:18px 12px;border-radius:24px}
+  .coshop-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
+  .coshop-shop-add,.coshop-shop-buy{min-height:44px}
+  .coshop-hero-search-panel{top:64px}
+  .coshop-hero-search-panel input{font-size:16px}
+}
