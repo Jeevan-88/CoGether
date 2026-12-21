@@ -1176,10 +1176,30 @@
    1672x841; PDP image-f365b1e8 cropped below its header/pills (site
    header has both), 1740x708. Only live-content areas blanked, so no
    fake product/price/GST/Apple Pay/free-delivery claim shows through.
-   Product images fill their area: cover, centre crop, no letterbox. */
-.coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-img img,
-.coshop-pixel-root .coshop-shop-card-img img{
-  width:100%;height:100%;object-fit:cover;object-position:center}
+   Catalogue product images (owner 2026-12-21): the image area is
+   filled edge-to-edge AND the full product stays visible — a blurred
+   cover copy of the same photo fills the slot behind the sharp,
+   contained product photo. No cropping, no empty letterbox. */
+.coshop-pixel-root .coshop-shop-card-img{position:relative;overflow:hidden}
+.coshop-pixel-root .coshop-shop-card-img .coshop-shop-card-img-fill{
+  position:absolute;inset:-12%;width:124%;height:124%;max-width:none;
+  object-fit:cover;object-position:center;
+  filter:blur(36px) saturate(1.08) brightness(1.03);transform:scale(1.02)}
+.coshop-pixel-root .coshop-shop-card-img .coshop-shop-card-img-main{
+  position:relative;z-index:1;width:100%;height:100%;
+  object-fit:contain;object-position:center;
+  /* Fade the photo's side edges into the blurred fill so the image
+     reads as one full-bleed picture, product itself untouched */
+  -webkit-mask-image:linear-gradient(90deg,transparent 22%,#000 37%,#000 63%,transparent 78%);
+  mask-image:linear-gradient(90deg,transparent 22%,#000 37%,#000 63%,transparent 78%)}
+.coshop-pixel-root .coshop-shop-card:hover .coshop-shop-card-img-main{
+  transform:scale(1.03)}
+.coshop-pixel-root .coshop-shop-card .coshop-shop-heart{z-index:2}
+@media(max-width:1024px){
+  .coshop-pixel-root .coshop-shop-card-img .coshop-shop-card-img-main{
+    -webkit-mask-image:linear-gradient(90deg,transparent 4%,#000 18%,#000 82%,transparent 96%);
+    mask-image:linear-gradient(90deg,transparent 4%,#000 18%,#000 82%,transparent 96%)}
+}
 .coshop-cart-item-img,.coshop-recom-thumb-img,.coshop-pdp-hero-img,
 .coshop-pdp-thumb-img,.coshop-pdp-rec-card img,.coshop-pdp-swatch-img{
   object-fit:cover!important;object-position:center!important}
@@ -1334,18 +1354,4 @@
   .coshop-reference-hero-img{object-fit:cover;object-position:center}
   .coshop-hero-icon{background:rgba(248,245,239,.72);backdrop-filter:blur(6px)}
   .coshop-hero-c{top:0;width:12%;height:16%}
-}
-
-/* Transparent 360 category spin: canvas overlays the card photograph,
-   alpha only — marble/wood/label behind stay visible. Photo softens so
-   the 3D product reads as emerging from it; layout never moves. */
-.coshop-cat-spin360{position:absolute;inset:0 0 12% 0;z-index:3;pointer-events:none;
-  opacity:0;transition:opacity .45s ease}
-.coshop-cat-spin360.is-ready{opacity:1}
-.coshop-pixel-root .coshop-cat-grid-card.is-spinning .coshop-cat-reference-img{
-  transform:scale(1.0);filter:saturate(.82) brightness(1.03) blur(.6px)}
-.coshop-pixel-root .coshop-cat-grid-card:focus-visible{outline:2px solid #c6a15b;outline-offset:2px}
-@media (prefers-reduced-motion: reduce){
-  .coshop-cat-spin360{display:none}
-  .coshop-pixel-root .coshop-cat-grid-card.is-spinning .coshop-cat-reference-img{filter:none}
 }

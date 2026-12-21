@@ -255,60 +255,7 @@ function liquidGoldBlob() {
   return g;
 }
 
-
-// --- 360 category products: yoga mat, teddy, almond bowl, controller, collar ---
-function yogaMat(){const g=new THREE.Group();const green=M(0x14532d,0,0.75);
- const roll=mesh(cyl(0.52,0.52,2.4,64),green,0,0,0);roll.rotation.z=Math.PI/2;roll.rotation.y=0.5;g.add(roll);
- for(let i=0;i<4;i++){const ring=mesh(new THREE.TorusGeometry(0.52-i*0.11,0.035,12,48),M(i%2?0x1d6b3c:0x0d3d20,0,0.8),-1.13,0,0.62);ring.rotation.y=Math.PI/2-0.5;g.add(ring);}
- const strap=mesh(new THREE.TorusGeometry(0.55,0.05,12,48),GOLD,0.45,0,-0.24);strap.rotation.y=Math.PI/2-0.5;g.add(strap);
- // gold dumbbell beside mat
- const db=new THREE.Group();const bar=mesh(cyl(0.07,0.07,0.95,24),GOLD_DARK);bar.rotation.z=Math.PI/2;db.add(bar);
- for(const sx of[-0.42,0.42]){const w=mesh(cyl(0.3,0.3,0.2,36),GOLD,sx,0,0);w.rotation.z=Math.PI/2;db.add(w);}
- db.position.set(0.7,-0.62,0.85);db.rotation.y=-0.4;g.add(db);return g;}
-function teddy(){const g=new THREE.Group();const fur=M(0xc9ae87,0,0.95),cream=M(0xf7efe0,0,0.95),dark=M(0x2b2118,0,0.5);
- const body=mesh(new THREE.SphereGeometry(0.72,48,36),fur,0,-0.45,0);body.scale.set(1,1.1,0.85);g.add(body);
- const belly=mesh(new THREE.SphereGeometry(0.5,40,30),cream,0,-0.5,0.38);belly.scale.set(0.9,1.05,0.55);g.add(belly);
- g.add(mesh(new THREE.SphereGeometry(0.58,48,36),fur,0,0.72,0));
- for(const sx of[-0.48,0.48]){g.add(mesh(new THREE.SphereGeometry(0.24,32,24),fur,sx,1.18,0));
-  g.add(mesh(new THREE.SphereGeometry(0.13,24,18),cream,sx,1.18,0.14));
-  const arm=mesh(new THREE.SphereGeometry(0.3,32,24),fur,sx*1.55,-0.25,0.15);arm.scale.set(0.75,1.35,0.75);arm.rotation.z=sx*0.7;g.add(arm);
-  const leg=mesh(new THREE.SphereGeometry(0.34,32,24),fur,sx*1.15,-1.25,0.35);leg.scale.set(0.9,0.7,1.25);g.add(leg);
-  g.add(mesh(new THREE.SphereGeometry(0.07,20,16),dark,sx*0.38,0.88,0.52));}
- const muzzle=mesh(new THREE.SphereGeometry(0.3,36,26),cream,0,0.55,0.45);muzzle.scale.set(1.15,0.75,0.7);g.add(muzzle);
- g.add(mesh(new THREE.SphereGeometry(0.09,20,16),M(0x5b3a29,0,0.4),0,0.66,0.68));
- // emerald bow
- for(const sx of[-1,1]){const b=mesh(new THREE.ConeGeometry(0.16,0.34,24),M(0x14532d,0,0.6),sx*0.18,0.08,0.62);b.rotation.z=sx*Math.PI/2;g.add(b);}
- g.add(mesh(new THREE.SphereGeometry(0.09,20,16),M(0x0d3d20,0,0.6),0,0.08,0.64));return g;}
-function almondBowl(){const g=new THREE.Group();
- const pts=[new THREE.Vector2(0.01,-0.55),new THREE.Vector2(0.55,-0.52),new THREE.Vector2(0.95,-0.25),new THREE.Vector2(1.1,0.15),new THREE.Vector2(1.12,0.28)];
- g.add(mesh(new THREE.LatheGeometry(pts,64),M(0x1d4d33,0.15,0.3)));
- const rim=mesh(new THREE.TorusGeometry(1.11,0.035,14,72),GOLD,0,0.28,0);rim.rotation.x=Math.PI/2;g.add(rim);
- let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- for(let i=0;i<70;i++){const a=rnd()*Math.PI*2,r=Math.sqrt(rnd())*0.85;
-  const al=mesh(new THREE.SphereGeometry(0.16,20,14),M(i%3?0xb06a32:0x8a4f22,0,0.65),Math.cos(a)*r,0.32+(1-r)*0.34+rnd()*0.08,Math.sin(a)*r);
-  al.scale.set(0.65,0.45,1.25);al.rotation.set(rnd()*3,rnd()*3,rnd()*3);g.add(al);}
- for(let i=0;i<3;i++){const leaf=mesh(new THREE.SphereGeometry(0.22,24,16),M(0x2e7d32,0,0.55),0.75+i*0.18,0.72+i*0.16,-0.25+i*0.1);
-  leaf.scale.set(0.45,1.1,0.12);leaf.rotation.z=-0.7+i*0.35;g.add(leaf);}return g;}
-function controller(){const g=new THREE.Group();const white=M(0xd9d2c2,0.05,0.32),green=M(0x14532d,0.1,0.4);
- const body=mesh(new THREE.SphereGeometry(1,56,40),white);body.scale.set(1.35,0.78,0.42);g.add(body);
- for(const sx of[-1,1]){const grip=mesh(new THREE.SphereGeometry(0.42,36,28),white,sx*1.12,-0.55,0);grip.scale.set(0.8,1.5,0.75);grip.rotation.z=sx*0.35;g.add(grip);
-  const stick=mesh(cyl(0.17,0.2,0.16,32),green,sx*0.45,-0.12,0.42);stick.rotation.x=Math.PI/2;g.add(stick);
-  g.add(mesh(new THREE.SphereGeometry(0.17,28,20),M(0x0d3d20,0,0.5),sx*0.45,-0.12,0.52));}
- const cols=[0xc8102e,0x2e7d32,0x1565c0,0xf9a825];
- [[0.82,0.32],[1.02,0.12],[0.62,0.12],[0.82,-0.08]].forEach(([x,y],i)=>g.add(mesh(new THREE.SphereGeometry(0.09,22,16),M(cols[i],0.1,0.35),x,y,0.4)));
- for(const [x,y] of [[-0.82,0.28],[-0.82,0.02],[-0.95,0.15],[-0.69,0.15]])
-  g.add(mesh(new THREE.BoxGeometry(0.13,0.13,0.08),green,x,y,0.4));
- g.add(mesh(new THREE.SphereGeometry(0.08,20,14),GOLD,0,0.28,0.42));return g;}
-function collar(){const g=new THREE.Group();const leather=M(0x14532d,0.05,0.45);
- const band=mesh(new THREE.TorusGeometry(0.95,0.17,28,96),leather);band.scale.set(1,1,0.55);g.add(band);
- for(let i=0;i<18;i++){const a=i/18*Math.PI*2;g.add(mesh(new THREE.SphereGeometry(0.035,12,10),GOLD,Math.cos(a)*0.95,Math.sin(a)*0.95,0.1));}
- const buckle=mesh(new THREE.TorusGeometry(0.24,0.05,14,40),GOLD,-0.95,0,0.08);buckle.scale.set(0.75,1.15,1);g.add(buckle);
- const tag=mesh(cyl(0.2,0.2,0.05,40),GOLD,0.35,-1.18,0.08);tag.rotation.x=Math.PI/2;g.add(tag);
- g.add(mesh(new THREE.SphereGeometry(0.07,18,14),M(0x5b3a12,0.6,0.4),0.35,-1.18,0.13));
- for(const [x,y] of [[0.24,-1.06],[0.46,-1.06],[0.28,-1.3],[0.42,-1.3]])
-  g.add(mesh(new THREE.SphereGeometry(0.04,14,10),M(0x5b3a12,0.6,0.4),x,y,0.13));return g;}
-
-const MODELS = { lipstick, shirt, bat, headphones, 'liquid-gold': liquidGoldBlob, 'yoga-mat': yogaMat, teddy, 'almond-bowl': almondBowl, controller, collar };
+const MODELS = { lipstick, shirt, bat, headphones, 'liquid-gold': liquidGoldBlob };
 mkdirSync(new URL('../client/public/coshop/models/category/', import.meta.url), { recursive: true });
 
 for (const [name, build] of Object.entries(MODELS)) {
