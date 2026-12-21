@@ -95,6 +95,26 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
   const [groupSeats, setGroupSeats] = useState([]); // sit-together block (mine or suggested)
   const [aspect, setAspect] = useState('imax70');
   const [panelOpen, setPanelOpen] = useState(true);
+  // Theater is a landscape experience: on a portrait phone prompt to
+  // rotate, and the button (a user gesture) tries fullscreen +
+  // landscape orientation lock. Dismissable — portrait stays usable
+  // with the compact panel/bar layout.
+  const [portraitPhone, setPortraitPhone] = useState(false);
+  const [rotateDismissed, setRotateDismissed] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+    const sync = () => setPortraitPhone(mq.matches);
+    sync(); mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+  const goLandscape = async () => {
+    try {
+      const el = document.querySelector('.cw2-fullscreen') || document.documentElement;
+      if (!document.fullscreenElement) await el.requestFullscreen?.();
+      await window.screen?.orientation?.lock?.('landscape');
+    } catch { /* iOS Safari: no orientation lock — prompt text still guides */ }
+    setRotateDismissed(true);
+  };
   // Seat selection is manual + hideable: it auto-hides once seated so
   // the film fills the display, and the pill reopens it any time.
   useEffect(() => { if (mode === 'seated') setPanelOpen(false); }, [mode]);
@@ -1477,6 +1497,18 @@ export default function TheaterStage({ seat = 'middle', lightsDim = true, onSeat
       ) : (
         <button type="button" className="cw2-seat-panel-open" data-testid="cowatch-seat-panel-open"
           onClick={() => setPanelOpen(true)}>← Back to seat selection</button>
+      )}
+      {portraitPhone && !rotateDismissed && (
+        <div className="cw2-rotate-prompt" data-testid="cowatch-rotate-prompt" role="dialog" aria-label="Rotate for Theater">
+          <span className="cw2-rotate-phone" aria-hidden="true" />
+          <b>Rotate for Theater</b>
+          <span>The big screen, seats and friends fit in landscape.</span>
+          <button type="button" data-testid="cowatch-rotate-landscape" onClick={goLandscape}>
+            Fullscreen landscape
+          </button>
+          <button type="button" className="ghost" data-testid="cowatch-rotate-dismiss"
+            onClick={() => setRotateDismissed(true)}>Continue portrait</button>
+        </div>
       )}
       <div className={`cw2-cine-bars ${mode === 'sitting' ? 'on' : ''}`} aria-hidden="true"><span /><span /></div>
       <div className="cw2-theater-vignette" aria-hidden="true" />

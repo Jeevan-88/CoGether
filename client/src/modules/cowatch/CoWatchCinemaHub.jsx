@@ -103,7 +103,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   const [lightsDim, setLightsDim] = useState(() => localStorage.getItem('cw-theater-lights') !== 'bright');
   const [soloUi, setSoloUi] = useState(true); // solo top-left overlay, auto-hides when idle
   const soloTimer = useRef(null);
-  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), 3500); };
+  const wakeSolo = () => { setSoloUi(true); clearTimeout(soloTimer.current); soloTimer.current = setTimeout(() => setSoloUi(false), window.matchMedia('(pointer: coarse)').matches ? 9000 : 3500); };
   const holdSolo = () => { clearTimeout(soloTimer.current); setSoloUi(true); };
   useEffect(() => () => clearTimeout(soloTimer.current), []);
   const [soundVol, setSoundVol] = useState(90);
@@ -207,8 +207,22 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
   };
   // Experience is chosen before watching, every time. Default is
   // Normal - nobody is dropped straight into the theater.
+  // Theater is landscape-only on phones: entering it (a tap, so a
+  // user gesture) tries fullscreen + landscape orientation lock.
+  // Failure is fine — TheaterStage shows a rotate prompt in portrait.
+  const tryLandscapeTheater = () => {
+    if (!window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return;
+    (async () => {
+      try {
+        const el = document.querySelector('.cw2-fullscreen') || document.documentElement;
+        if (!document.fullscreenElement) await el.requestFullscreen?.();
+        await window.screen?.orientation?.lock?.('landscape');
+      } catch { /* orientation lock unsupported (iOS) */ }
+    })();
+  };
   const startExperience = (mode) => {
     if (!pending) return;
+    if (mode === 'theater') tryLandscapeTheater();
     setViewMode(mode); localStorage.removeItem('cw-view-mode');
     if (pending.kind === 'room') {
       setRoom({ movie: pending.movie, code: pending.code, solo: pending.solo });
@@ -219,7 +233,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
     }
     setPending(null); wakeSolo();
   };
-  const chooseViewMode = (mode) => { setViewMode(mode); };
+  const chooseViewMode = (mode) => { if (mode === 'theater') tryLandscapeTheater(); setViewMode(mode); };
   const chooseSeat = (next) => {
     setSeat(next); localStorage.setItem('cw-seat', next);
     // Theatrical sound per seat: front = loud + wide spatial, back = softer.
@@ -300,7 +314,7 @@ export default function CoWatchCinemaHub({ onBackToHome, onOpenProfile, onOpenAu
       {sub && <span className="cw2-chat-sub">{sub}</span>}
       <div className="cw2-chat-actions">
         {invite && (
-          <button className="cw2-btn ghost cw2-invite-btn" onClick={async () => {
+          <button className="cw2-btn ghost cw2-invite-btn" aria-label={copied ? 'Link copied' : 'Invite friend'} onClick={async () => {
             // Mobile <-> PC: share sheet on phones (WhatsApp etc.),
             // clipboard on desktop; the link opens the same room anywhere.
             try {

@@ -615,7 +615,7 @@
 .cw2-map-seat{height:15px}
 .cw2-seat-map{gap:3px}
 .cw2-reserve{margin:14px 0 14px;padding:13px 16px}
-.cw2-seat-panel-collapse{left:auto;right:12px;bottom:auto;top:10px;width:26px;height:26px}
+.cw2-seat-panel-collapse{left:auto;right:12px;bottom:auto;top:9px;width:26px;height:26px}
 .cw2-seat-panel select{padding-right:26px}
 .cw2-wear-glasses span{border-width:3px;border-color:rgba(10,10,14,.45)}
 @media(max-width:860px){.cw2-seat-panel{top:auto}}
@@ -695,4 +695,82 @@
   .cw2-theater-enhance { top: 10px; right: 10px; padding: 5px 8px; }
   .cw2-theater-shop { max-height: calc(100dvh - 20px); overflow: auto; }
   .cw-player-controls { padding: 6px 10px; }
+}
+
+/* Theater portrait phone (owner screenshot): the room bar, avatar
+   strip and seat panel stacked over each other. Theater is
+   landscape-first — a rotate prompt offers fullscreen landscape —
+   and portrait falls back to a compact bar + hideable bottom panel
+   with nothing overlapping. */
+.cw2-rotate-prompt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(320px,calc(100vw - 40px));display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 22px;border-radius:24px;background:rgba(10,9,8,.92);border:1px solid rgba(201,161,92,.45);color:#f5efe4;box-shadow:0 30px 80px rgba(0,0,0,.75);backdrop-filter:blur(16px)}
+.cw2-rotate-prompt b{font-size:20px;letter-spacing:-.01em}
+.cw2-rotate-prompt span{color:#b8ae9c;font-size:13.5px;line-height:1.45}
+.cw2-rotate-phone{width:34px;height:58px;border:2.5px solid #d8b878;border-radius:8px;position:relative;animation:cw2-rotate-hint 1.8s ease-in-out infinite}
+.cw2-rotate-phone::after{content:"";position:absolute;left:50%;bottom:5px;width:12px;height:2.5px;border-radius:2px;background:#d8b878;transform:translateX(-50%)}
+@keyframes cw2-rotate-hint{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.cw2-rotate-phone{animation:none}}
+.cw2-rotate-prompt button{width:100%;padding:13px 16px;border:0;border-radius:13px;background:linear-gradient(180deg,#d8b878,#c39a52);color:#1c1508;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.cw2-rotate-prompt button.ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#eee;font-weight:600;padding:10px 16px}
+@media (orientation:portrait) and (max-width:640px){
+  /* compact top bar: one tight block, icon-only invite/fullscreen */
+  .cw2-solo-bar{top:8px;left:8px;right:8px;max-width:none;padding:7px 9px;border-radius:18px}
+  .cw2-solo-bar .cw2-chat-top{gap:6px}
+  .cw2-solo-bar .cw2-chat-title{gap:6px}
+  .cw2-solo-bar .cw2-chat-title b{font-size:13.5px;max-width:96px}
+  .cw2-solo-bar .cw2-back-btn{padding:6px 10px;font-size:12px;min-height:34px}
+  .cw2-solo-bar .cw2-invite-btn{font-size:0;gap:0;padding:6px 9px;min-height:34px;min-width:38px;justify-content:center}
+  .cw2-solo-bar .cw2-av-row{gap:14px;margin-top:2px}
+  .cw2-solo-bar .cw2-circle-btn{width:34px;height:34px}
+  .cw2-solo-bar .cw2-av-arrow{height:13px}
+  .cw2-solo-bar .cw2-viewmodes{margin-top:5px;padding:2px;gap:2px;flex-wrap:nowrap}
+  .cw2-solo-bar .cw2-viewmodes button{font-size:11.5px;padding:5px 9px;white-space:nowrap}
+  .cw2-theater-enhance{display:none}
+  /* seat panel: bottom sheet, compact, clearly hideable */
+  .cw2-seat-panel{left:8px;right:8px;bottom:132px;width:auto;max-height:44dvh;padding:46px 15px 12px;border-radius:20px}
+  .cw2-seat-panel-row{margin-top:8px}
+  .cw2-seat-panel select{font-size:16px}
+  .cw2-seat-panel-row b{font-size:17px}
+  .cw2-seat-panel-sub{font-size:12px}
+  .cw2-reserve{margin:11px 0 11px;padding:12px 14px;font-size:15px}
+  .cw2-seat-search{margin-bottom:11px}
+  .cw2-seat-search input{padding:8px 13px;font-size:16px}
+  .cw2-seat-search button{padding:8px 15px}
+  .cw2-map-seat{height:16px}
+  .cw2-seat-legend{margin-top:9px;gap:13px;font-size:11.5px}
+  .cw2-seat-quick{margin-top:11px}
+  .cw2-seat-quick button{padding:8px 2px;font-size:12px}
+  .cw2-ambience{margin-top:10px;padding:7px 13px}
+  .cw2-seat-panel-collapse{left:auto;right:12px;bottom:auto;top:9px;width:auto;height:30px;padding:0 12px;border-radius:999px;font-size:0;background:rgba(201,161,92,.16);border-color:rgba(201,161,92,.55);color:#ffd9a0}
+  .cw2-seat-panel-collapse::after{content:"Hide seats";font-size:12px;font-weight:700}
+  .cw2-seat-panel-open{left:8px;bottom:132px;padding:10px 15px;font-size:13.5px}
+  /* camera strip: mine + friend video tiles pinned bottom-left,
+     above chat, below the seat panel — never over either */
+  .cw2-duo-faces,.cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-duo-faces{left:10px;bottom:56px;gap:8px;padding-top:0;z-index:14}
+  .cw2-face,.cw2-face-canvas{width:64px;height:64px}
+  .cw2-face-avatar,.cw2-face-avatar-img,.cw2-face-waiting{width:58px;height:58px;font-size:22px}
+  .cw2-face-name{bottom:3px;font-size:10px;padding:2px 7px;max-width:96%}
+  .cw2-group-count{top:-24px}
+  .cw2-face.waiting .cw2-face-name{display:none}
+  .cw2-viewstage.theater-3d.controls-hidden .cw2-seat-panel-open{opacity:1;pointer-events:auto}
+  .cw2-theater-joystick{left:auto;right:14px;bottom:64px;width:88px;height:88px}
+  .cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-theater-joystick{display:none}
+  .cw2-theater-hud{right:8px;bottom:10px;max-width:calc(100vw - 128px);padding:6px 7px 6px 12px;font-size:12px}
+  .cw2-theater-hud-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cw2-chat-show{left:8px;bottom:10px;height:36px;padding:0 14px}
+}
+
+/* Mobile camera overlay: real mine/friend video tiles at the bottom
+   (not only the 3D character / segmentation cutout, which can blank
+   on phones). Desktop keeps the floating cutout. */
+@media(max-width:860px){
+  .cw2-face.live .cw2-face-video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:20px;border:2px solid rgba(201,161,92,.8);background:#000;box-shadow:0 12px 28px rgba(0,0,0,.65)}
+  .cw2-face.live .cw2-face-video.mirror{transform:scaleX(-1)}
+  .cw2-face.live .cw2-face-canvas{display:none}
+  .cw2-face .cw2-face-name{z-index:2}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .cw2-duo-faces,.cw2-viewstage.theater-3d:has(.cw2-seat-panel) .cw2-duo-faces{left:auto;right:10px;bottom:54px;padding-top:0;z-index:14}
+  .cw2-face-name{bottom:3px;font-size:10px;padding:2px 7px;max-width:96%}
+  .cw2-group-count{display:none}
+  .cw2-face.waiting .cw2-face-name{display:none}
 }
