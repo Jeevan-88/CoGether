@@ -225,3 +225,170 @@
 .coshop-shop-card-img::after{bottom:0;height:16px}
 .coshop-categories-grid{gap:clamp(18px,2.4vw,32px)}
 .coshop-3d-section{background:#fff}
+
+/* ── Dripping liquid-gold type, wooden CO-SHOP signs, liquid borders ── */
+/* Curvy molten letters: wavy baseline, fat rounded forms, hanging drips,
+   left-to-right shine sweep, soft reflection under the word. */
+.coshop-liquid-text{display:inline-block;font-style:normal;white-space:nowrap;
+  font-family:ui-rounded,"Arial Rounded MT Bold","SF Pro Rounded",-apple-system,sans-serif;
+  font-weight:900;letter-spacing:-.055em;
+  -webkit-box-reflect:below -0.32em linear-gradient(transparent 62%,rgba(212,175,55,.22))}
+.coshop-liquid-letter{position:relative;display:inline-block;
+  background:linear-gradient(172deg,#fffbe0 0%,#ffe98a 16%,#f0c64a 34%,#a8740f 50%,
+    #f7dc7a 60%,#fff3b0 70%,#b8860b 86%,#6e4708 100%);
+  background-size:100% 240%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  transform:translateY(calc(sin(var(--i)*1.15)*0.045em)) rotate(calc(sin(var(--i)*0.9)*3deg)) scaleY(1.07);
+  animation:csLiquidWobble 3.8s ease-in-out infinite alternate,csGoldPour 6s ease-in-out infinite alternate;
+  animation-delay:calc(var(--i)*.14s),calc(var(--i)*.2s);
+  filter:drop-shadow(0 1px 0 rgba(255,246,200,.95)) drop-shadow(0 4px 3px rgba(110,71,8,.4))
+    drop-shadow(0 12px 24px rgba(212,175,55,.32))}
+.coshop-liquid-letter::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.9) 50%,transparent 60%);
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:csGoldShine 3.8s ease-in-out infinite;animation-delay:calc(var(--i)*.12s)}
+.coshop-liquid-drip{position:absolute;left:38%;top:88%;width:.13em;height:.34em;border-radius:99px;
+  background:linear-gradient(180deg,#f0c64a,#b8860b 70%,#8a5a12);
+  box-shadow:inset -2px 0 3px rgba(110,71,8,.55),inset 2px 0 3px rgba(255,246,200,.8),
+    0 6px 12px rgba(212,175,55,.4);
+  transform-origin:top;animation:csDripStretch 3.2s ease-in-out infinite alternate}
+.coshop-liquid-drip::after{content:"";position:absolute;left:50%;bottom:-.09em;width:.17em;height:.17em;
+  border-radius:50%;transform:translateX(-50%);
+  background:radial-gradient(circle at 35% 30%,#fff8d6,#f0c64a 55%,#8a5a12)}
+@keyframes csLiquidWobble{from{scale:1 1}to{scale:1.015 1.045}}
+@keyframes csDripStretch{from{transform:scaleY(.72)}to{transform:scaleY(1.18)}}
+/* Wooden CO-SHOP sign, like the carved wooden letters on the homepage:
+   walnut grain, carved cream letters, rusty nail heads in the corners. */
+.coshop-wood-sign{position:relative;display:inline-block;padding:9px 22px 11px;border-radius:10px;
+  font-family:ui-rounded,"Arial Rounded MT Bold",-apple-system,sans-serif;
+  font-weight:900;letter-spacing:.14em;font-size:15px;color:#fff3d6;
+  text-shadow:0 2px 0 rgba(46,26,8,.85),0 -1px 0 rgba(255,226,170,.5),0 6px 14px rgba(46,26,8,.45);
+  background:
+    radial-gradient(ellipse 70px 12px at 24% 60%,rgba(46,26,8,.5),transparent 70%),
+    radial-gradient(ellipse 56px 10px at 78% 36%,rgba(46,26,8,.42),transparent 70%),
+    repeating-linear-gradient(92deg,rgba(46,26,8,.3) 0 2px,transparent 2px 22px,
+      rgba(255,214,150,.18) 22px 24px,transparent 24px 46px),
+    repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 6px),
+    linear-gradient(180deg,#b07a45,#8a5a2e 30%,#6e4420 68%,#4e2e13);
+  box-shadow:0 16px 34px rgba(62,36,14,.38),inset 0 2px 0 rgba(255,226,170,.8),
+    inset 0 -3px 0 rgba(212,175,55,.75)}
+.coshop-wood-sign::before,.coshop-wood-sign::after{content:"";position:absolute;top:7px;width:9px;height:9px;
+  border-radius:50%;background:radial-gradient(circle at 35% 30%,#c97b3d,#7a3b16 58%,#3d1e08);
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.55),0 1px 2px rgba(0,0,0,.4)}
+.coshop-wood-sign::before{left:8px}.coshop-wood-sign::after{right:8px}
+.coshop-wood-sign-stage{position:absolute;right:6%;bottom:5%;transform:rotate(-3deg);
+  animation:csFloat 6s ease-in-out infinite alternate;z-index:3}
+/* Gold + green liquid dripping border along section tops, white catalogue. */
+.coshop-premium-hero,.coshop-3d-section,.coshop-storefront{position:relative}
+.coshop-liquid-edge{position:absolute;left:0;right:0;top:-4px;height:34px;pointer-events:none;z-index:2;
+  background:
+    radial-gradient(circle 15px at 6% 0,#0a4d2e 97%,transparent),
+    radial-gradient(circle 22px at 16% 0,#d4af37 97%,transparent),
+    radial-gradient(circle 11px at 27% 0,#f0c64a 97%,transparent),
+    radial-gradient(circle 18px at 38% 0,#06351f 97%,transparent),
+    radial-gradient(circle 26px at 50% 0,#e6b93d 97%,transparent),
+    radial-gradient(circle 12px at 62% 0,#0a4d2e 97%,transparent),
+    radial-gradient(circle 20px at 73% 0,#d4af37 97%,transparent),
+    radial-gradient(circle 10px at 84% 0,#06351f 97%,transparent),
+    radial-gradient(circle 17px at 94% 0,#f0c64a 97%,transparent),
+    linear-gradient(180deg,rgba(212,175,55,.9),rgba(212,175,55,0) 9px);
+  filter:drop-shadow(0 8px 14px rgba(212,175,55,.35))}
+.coshop-storefront{background:#fff}
+.coshop-shop-card{background:#fff!important}
+/* Category pills: bigger, detailed model photo, pops out on hover. */
+.coshop-pill-circle{width:64px!important;height:64px!important}
+.coshop-pill-photo{transform:scale(1.22)}
+.coshop-pill-pop-photo{display:block;position:absolute;left:50%;top:50%;width:88px;height:88px;
+  object-fit:cover;border-radius:50%;opacity:0;pointer-events:none;z-index:5;
+  border:2.5px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,var(--cs-gold) border-box;
+  box-shadow:0 26px 52px rgba(6,53,31,.3);
+  transform:translate(-50%,-50%) scale(.55) rotateY(38deg);
+  transition:transform .55s var(--cs-spring),opacity .3s}
+.coshop-category-item-btn:hover .coshop-pill-pop-photo{opacity:1;
+  transform:translate(-50%,-62%) scale(1) rotateY(0)}
+.coshop-pill-media-wrap{position:relative}
+/* Screenshot fixes: no reflection overlap, finer drips, uncrowded pills */
+.coshop-liquid-text{-webkit-box-reflect:none}
+.coshop-liquid-edge{height:20px;opacity:.92;background:
+  radial-gradient(circle 8px at 6% 0,#0a4d2e 97%,transparent),
+  radial-gradient(circle 12px at 16% 0,#d4af37 97%,transparent),
+  radial-gradient(circle 6px at 27% 0,#f0c64a 97%,transparent),
+  radial-gradient(circle 10px at 38% 0,#06351f 97%,transparent),
+  radial-gradient(circle 14px at 50% 0,#e6b93d 97%,transparent),
+  radial-gradient(circle 7px at 62% 0,#0a4d2e 97%,transparent),
+  radial-gradient(circle 11px at 73% 0,#d4af37 97%,transparent),
+  radial-gradient(circle 6px at 84% 0,#06351f 97%,transparent),
+  radial-gradient(circle 9px at 94% 0,#f0c64a 97%,transparent),
+  linear-gradient(180deg,rgba(212,175,55,.85),rgba(212,175,55,0) 6px)}
+.coshop-pill-circle{width:54px!important;height:54px!important;flex:none}
+.coshop-category-item-btn{display:inline-flex;align-items:center;gap:9px}
+.coshop-pill-pop-photo{width:76px;height:76px}
+.coshop-hero-copy h1{line-height:1.02}
+
+/* ── Awwwards layer: every button, card, catalogue, animation ── */
+.coshop-pixel-root ::selection{background:#d4af37;color:#06351f}
+.coshop-pixel-root button,.coshop-pixel-root a{-webkit-tap-highlight-color:transparent}
+.coshop-pixel-root button:focus-visible,.coshop-pixel-root a:focus-visible,
+.coshop-pixel-root input:focus-visible{outline:3px solid rgba(212,175,55,.85);outline-offset:3px;border-radius:12px}
+.coshop-pixel-root button:active{scale:.96}
+/* Liquid-gold underline grows under nav links */
+.coshop-top-links button{position:relative;padding:6px 2px}
+.coshop-top-links button::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:3px;
+  border-radius:99px;background:var(--cs-gold);transition:right .45s var(--cs-ease)}
+.coshop-top-links button:hover::after{right:0}
+/* Buttons: shine sweep + spring lift + deep soft shadow */
+.coshop-sale-shop-btn,.coshop-shop-add,.coshop-ask-btn{position:relative;overflow:hidden;isolation:isolate}
+.coshop-sale-shop-btn::before,.coshop-shop-add::before,.coshop-ask-btn::before{content:"";position:absolute;
+  inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(212,175,55,.55) 50%,transparent 65%);
+  transform:translateX(-120%);transition:transform .7s var(--cs-ease)}
+.coshop-sale-shop-btn:hover::before,.coshop-shop-add:hover::before,.coshop-ask-btn:hover::before{transform:translateX(120%)}
+.coshop-shop-buy{position:relative;overflow:hidden}
+.coshop-shop-buy::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,243,176,.75) 50%,transparent 60%);
+  transform:translateX(-130%);transition:transform .7s var(--cs-ease)}
+.coshop-shop-buy:hover::after{transform:translateX(130%)}
+/* Search pill breathes open on focus */
+.coshop-search-pill-form{transition:box-shadow .4s var(--cs-ease),transform .4s var(--cs-spring),border-color .4s}
+.coshop-search-pill-form:focus-within{border-color:rgba(212,175,55,.8);
+  box-shadow:0 18px 50px rgba(212,175,55,.28),0 8px 30px rgba(6,53,31,.1)}
+/* Catalogue cards: 3D tilt, gold rim glow, image parallax, staggered reveal */
+.coshop-product-grid{perspective:1400px}
+.coshop-shop-card{transform-style:preserve-3d}
+.coshop-shop-card:hover{transform:translateY(-10px) rotateX(2.5deg) rotateY(-2.5deg);
+  box-shadow:0 40px 80px rgba(6,53,31,.18),0 0 0 1.5px rgba(212,175,55,.65),0 24px 60px rgba(212,175,55,.25)}
+.coshop-shop-card:hover .coshop-shop-card-img img{transform:scale(1.12) translateY(-4px)}
+.coshop-shop-card-info{transform:translateZ(24px)}
+.coshop-shop-heart:hover{transform:scale(1.22) rotate(-8deg)}
+@supports (animation-timeline:view()){
+  .coshop-shop-card,.coshop-cat-grid-card,.coshop-3d-section,.coshop-huge-title{
+    animation:csReveal both;animation-timeline:view();animation-range:entry 0% entry 42%}
+  @keyframes csReveal{from{opacity:0;transform:translateY(46px) scale(.97)}to{opacity:1;transform:none}}
+}
+/* Category cards: full-bleed photo, label on wood shelf, deeper 3D pop */
+.coshop-cat-grid-card{min-height:190px}
+.coshop-cat-art-clip{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  border-radius:28px;overflow:hidden}
+.coshop-cat-art-inner{width:100%;height:100%}
+.coshop-cat-photo{width:100%;height:100%;object-fit:cover;object-position:center 28%}
+.coshop-cat-grid-card:hover .coshop-cat-photo{transform:scale(1.16) rotate(-1.5deg)}
+.coshop-cat-grid-label{position:absolute;left:16px;bottom:30px;z-index:3;background:rgba(255,255,255,.88);
+  backdrop-filter:blur(8px);padding:6px 14px;border-radius:999px;box-shadow:0 10px 26px rgba(6,53,31,.2)}
+/* Chips + pagination: gold active state, spring hover */
+.coshop-cat-switch button.on,.coshop-subcat-row button.on{background:var(--cs-green)!important;
+  box-shadow:0 12px 30px rgba(6,53,31,.3),inset 0 -3px 0 #d4af37}
+.coshop-pagination button:not(:disabled):hover{background:var(--cs-green);color:#fff;
+  box-shadow:0 14px 34px rgba(6,53,31,.3)}
+/* Hero entrance choreography */
+.coshop-hero-copy>*{animation:csHeroIn .9s var(--cs-ease) both}
+.coshop-hero-copy>*:nth-child(2){animation-delay:.08s}.coshop-hero-copy>*:nth-child(3){animation-delay:.16s}
+.coshop-hero-copy>*:nth-child(4){animation-delay:.24s}.coshop-hero-copy>*:nth-child(5){animation-delay:.32s}
+@keyframes csHeroIn{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+.coshop-hero-stage{animation:csHeroIn 1.1s var(--cs-ease) .15s both}
+/* Floating search + footer polish */
+.coshop-translucent-search-form{border-radius:999px!important}
+.coshop-footer-min strong{font-size:20px;letter-spacing:-.02em}
+@media(prefers-reduced-motion:reduce){
+  .coshop-shop-card,.coshop-cat-grid-card,.coshop-hero-copy>*,.coshop-hero-stage{animation:none!important}
+}
+.coshop-cat-art-inner{height:100%!important;width:100%!important}
+.coshop-cat-grid-card .coshop-cat-photo{height:100%!important;width:100%!important}

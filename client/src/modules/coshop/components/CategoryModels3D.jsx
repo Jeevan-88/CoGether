@@ -44,11 +44,14 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
           { id: 'women', url: '/coshop/room-models/women_heels.glb', size: 2.9, x: 0.25, y: -0.25, z: 0.6 },
           { id: 'beauty', url: '/coshop/models/category/lipstick.glb', size: 2.5, x: -2.15, y: -0.5, z: 0.2 },
           { id: 'electronics', url: '/coshop/models/category/headphones.glb', size: 2.1, x: 2.25, y: 0.75, z: -0.2 },
+          { id: 'sporting', url: '/coshop/models/category/bat.glb', size: 2.9, x: -2.95, y: 0.5, z: -0.7, lean: -0.42 },
         ]
       : CATEGORY_MODELS.map((m, i) => ({ ...m, x: (i - 2) * 2.35, y: 0, z: 0 }));
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -65,6 +68,8 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
     scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     const key = new THREE.DirectionalLight(0xfff2cf, 2.4);
     key.position.set(4, 6, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xd4af37, 1.5);
     rim.position.set(-6, 3, -4);
@@ -74,9 +79,10 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
     for (const it of items) {
       if (it.id === 'gold') continue;
       const disc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.95, 48),
-        new THREE.MeshBasicMaterial({ color: 0x06351f, transparent: true, opacity: 0.13 }),
+        new THREE.CircleGeometry(1.05, 48),
+        new THREE.ShadowMaterial({ color: 0x06351f, opacity: 0.22 }),
       );
+      disc.receiveShadow = true;
       disc.rotation.x = -Math.PI / 2;
       disc.position.set(it.x, -1.52, it.z);
       scene.add(disc);
@@ -91,7 +97,14 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
         const group = normalize(gltf.scene, it.size);
         group.position.set(it.x, it.y, it.z);
         group.userData = { ...it, baseY: it.y, spin: 0, vel: 0, phase: Math.random() * 6.28 };
-        group.traverse((o) => { o.userData.modelId = it.id; });
+        group.traverse((o) => {
+          o.userData.modelId = it.id;
+          if (o.isMesh) {
+            o.castShadow = true;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach((m) => { if ('envMapIntensity' in m) m.envMapIntensity = 1.25; });
+          }
+        });
         scene.add(group);
         groups.set(it.id, group);
       });
@@ -178,6 +191,7 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
           u.spin += u.vel + dt * 0.35; // gentle idle turntable
         }
         g.rotation.y = u.spin;
+        g.rotation.z = u.lean || 0;
         g.position.y = u.baseY + Math.sin(t * 1.4 + u.phase) * 0.07;
         const target = hovered === id ? 1.13 : 1;
         const s = g.scale.x + (target - g.scale.x) * 0.1;
@@ -206,7 +220,7 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
   }, [variant]);
 
   if (variant === 'hero') {
-    return <div ref={mountRef} className="coshop-3d-canvas" data-testid="coshop-hero-3d" aria-label="3D heel, lipstick and headphones on liquid gold. Drag to rotate." />;
+    return <div ref={mountRef} className="coshop-3d-canvas" data-testid="coshop-hero-3d" aria-label="3D heel, lipstick, headphones and cricket bat on liquid gold." />;
   }
   return (
     <div className="coshop-3d-strip" data-testid="coshop-3d-strip">
