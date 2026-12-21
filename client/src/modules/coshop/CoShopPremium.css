@@ -1064,3 +1064,57 @@
     background-size:190% auto!important;background-position:62% top!important;padding:26px 14px 24px}
   .coshop-pixel-root .coshop-categories-grid{grid-template-columns:repeat(2,1fr);gap:12px}
 }
+
+/* ── Final reference (image-72fbbbbd): wooden-base cards + bottom
+   walnut perfume display. Bottom plate is reconstructed from the
+   reference itself; live Beauty heading + search sit over it. ── */
+.coshop-pixel-root .coshop-storefront{
+  background-image:url('/coshop/marble-reference-bottom.webp')!important;
+  background-size:100% calc(100vw * 166 / 1849)!important;
+  background-position:center top!important;background-repeat:no-repeat!important;
+  background-color:#faf6ee!important}
+.coshop-pixel-root .coshop-huge-title{
+  min-height:calc(100vw * 166 / 1849);display:flex!important;flex-direction:column;justify-content:center;
+  padding-top:0;padding-bottom:clamp(10px,1vw,20px)}
+.coshop-pixel-root .coshop-category-head-row{flex-wrap:nowrap;padding-right:clamp(0px,24vw,460px)}
+.coshop-pixel-root .coshop-inline-search{max-width:680px}
+@media(max-width:1100px){
+  .coshop-pixel-root .coshop-category-head-row{padding-right:18vw}
+}
+@media(max-width:700px){
+  .coshop-pixel-root .coshop-storefront{background-size:220% auto!important;background-position:78% top!important}
+  .coshop-pixel-root .coshop-huge-title{min-height:150px}
+  .coshop-pixel-root .coshop-category-head-row{flex-wrap:wrap;padding-right:34%}
+  .coshop-pixel-root .coshop-inline-search{flex-basis:100%}
+}
+
+/* Heading row left-aligned like reference (legacy flex centred it) */
+.coshop-pixel-root .coshop-huge-title{align-items:stretch}
+.coshop-pixel-root .coshop-category-head-row{justify-content:flex-start;width:100%}
+.coshop-pixel-root .coshop-huge-title h2{margin:0;flex:none}
+/* Catalogue = wooden furniture shelf (image-9117a7ef): walnut slat
+   pillars, warm LED glow under a continuous thick shelf plank per row,
+   cream cards 4-up. */
+.coshop-pixel-root .coshop-product-grid{
+  gap:64px clamp(18px,2vw,34px);
+  padding:36px clamp(44px,4.5vw,84px) 56px;border-radius:18px;
+  background:
+    repeating-linear-gradient(90deg,#5d3717 0 7px,#8a5527 7px 13px,#6e421e 13px 20px) left top/54px 100% no-repeat,
+    repeating-linear-gradient(90deg,#5d3717 0 7px,#8a5527 7px 13px,#6e421e 13px 20px) right top/54px 100% no-repeat,
+    linear-gradient(180deg,#f3e3c8,#ecd9b8 55%,#f6e8d2);
+  box-shadow:inset 0 0 0 1px rgba(112,67,35,.4),inset 0 24px 44px rgba(255,176,72,.20),0 30px 60px rgba(90,55,20,.18)}
+.coshop-pixel-root .coshop-shop-card{border-radius:26px;overflow:visible;
+  box-shadow:0 24px 44px rgba(90,55,20,.22),inset 0 1px 0 #fff}
+.coshop-pixel-root .coshop-shop-card-img{aspect-ratio:4/3;border-radius:26px 26px 0 0;background:#f1e2cb}
+.coshop-pixel-root .coshop-shop-card-img img{width:100%;height:100%;object-fit:cover}
+.coshop-pixel-root .coshop-shop-card::after{
+  left:calc(-1 * clamp(18px,2vw,34px));right:calc(-1 * clamp(18px,2vw,34px));
+  bottom:-38px;height:28px;border-radius:5px;z-index:3;
+  background:linear-gradient(180deg,#c98d4e 0,#9c6530 22%,#7a4a22 62%,#59331a 100%);
+  box-shadow:inset 0 2px 0 rgba(255,236,200,.85),inset 0 -3px 0 rgba(43,24,10,.55),
+    0 14px 26px rgba(255,166,54,.55),0 22px 34px rgba(90,55,20,.35)}
+@media(max-width:700px){
+  .coshop-pixel-root .coshop-product-grid{gap:52px 12px;padding:24px 30px 44px;
+    background-size:26px 100%,26px 100%,auto}
+  .coshop-pixel-root .coshop-shop-card::after{left:-12px;right:-12px;bottom:-32px;height:22px}
+}

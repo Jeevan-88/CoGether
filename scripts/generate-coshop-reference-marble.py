@@ -6,7 +6,7 @@ liquid-gold veins (upper-left diagonal, upper-centre branching formation,
 upper-right sweep) are preserved pixel-for-pixel. Only the areas hidden
 behind category cards / heading text are diffusion-inpainted, and those
 areas sit behind the live cards again. The 10 category cards are also
-re-cropped from this same reference (marble pedestals, no wooden strip).
+re-cropped from this same reference (curved walnut wooden bases, emerald accents).
 
 Usage: python3 scripts/generate-coshop-reference-marble.py [reference.png]
 """
@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-REF = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "workspace/user/media_library/image/image-5f59065c.png"
+REF = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "workspace/user/media_library/image/image-72fbbbbd.png"
 OUT = ROOT / "client/public/coshop"
 CARDS = OUT / "reference"
 
@@ -88,11 +88,24 @@ def main() -> None:
             # Include the card's contact shadow below / beside it.
             mask[max(y - 10, 0):y + CARD_H + 30, max(x - 10, 0):x + CARD_W + 10] = True
     mask[38:108, 78:375] = True  # "Categories >" heading text
-    plate = Image.fromarray(inpaint(arr, mask)).crop((0, 0, 1849, PLATE_H))
+    filled = inpaint(arr, mask)
+    plate = Image.fromarray(filled).crop((0, 0, 1849, PLATE_H))
     # Gentle sharpen so metallic vein highlights stay crisp at full width.
     plate = plate.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
     plate.save(OUT / "marble-reference-plate.webp", quality=90, method=6)
     print("plate:", plate.size, "->", OUT / "marble-reference-plate.webp")
+
+    # 3) Bottom strip plate: Beauty heading row ground with the curved
+    # walnut perfume display + foliage at bottom-right preserved; only the
+    # reference heading text and search pill are inpainted (live heading +
+    # functional search sit there instead).
+    bmask = np.zeros(arr.shape[:2], dtype=bool)
+    bmask[748:851, 70:430] = True    # "Beauty" heading
+    bmask[758:842, 555:1260] = True  # search pill
+    bottom = Image.fromarray(inpaint(arr, bmask)).crop((0, PLATE_H, 1849, 851))
+    bottom = bottom.filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
+    bottom.save(OUT / "marble-reference-bottom.webp", quality=90, method=6)
+    print("bottom:", bottom.size, "->", OUT / "marble-reference-bottom.webp")
 
 
 if __name__ == "__main__":
