@@ -189,6 +189,51 @@ const allowAll = async () => ({ allowed: true });
     }
   });
 
+
+  await check('rate limited: 429 still carries disclosure + no-store', async () => {
+    const get = makeGet({ env: {}, consumeRateLimit: async () => ({ allowed: false }) });
+    const res = await get('/go/yoga-mat-6mm');
+    assert.strictEqual(res.status, 429);
+    assert.match((await res.json()).disclosure, /Affiliate disclosure/);
+    assert.strictEqual(res.headers.get('cache-control'), 'no-store');
+    assert.strictEqual(res.headers.get('location'), null);
+  });
+
+  await check('client affiliate: only allowlisted https merchants are wrapped/tagged', async () => {
+    const a = await import('../client/src/modules/coshop/affiliate.js');
+    // Legit paths unchanged: Amazon direct+tagged, others Cuelinks 291237.
+    assert.match(a.merchantAffiliateLink('Amazon', 'yoga mat'), /^https:\/\/www\.amazon\.in\/s\?k=yoga\+mat&tag=jeevan0f23-21&linkCode=ll1$/);
+    assert.match(a.merchantAffiliateLink('myntra', 'dress'), /^https:\/\/linksredirect\.com\/\?pub_id=291237&/);
+    assert.match(a.outboundHref({ title: 'Serum', merchant: 'Nykaa' }), /linksredirect\.com.*nykaa\.com/);
+    // Open-redirect / scheme abuse is refused, never wrapped or passed raw.
+    for (const evil of ['javascript:alert(1)', 'data:text/html,x', 'http://www.myntra.com/x',
+        'https://evil.example/phish', 'https://www.myntra.com.evil.example/x',
+        'https://user:pass@www.myntra.com/x', '//evil.example/x']) {
+      assert.strictEqual(a.cuelinksLink(evil), null, evil);
+      assert.ok(!a.outboundHref({ title: 'Shoes', url: evil }).includes('evil'), evil);
+      assert.ok(!a.outboundHref({ title: 'Shoes', url: evil }).startsWith('javascript:'), evil);
+    }
+    // Foreign Cuelinks pub_id (hijack) is re-wrapped under 291237, not passed through.
+    const hijack = 'https://linksredirect.com/?pub_id=999999&url=' + encodeURIComponent('https://www.myntra.com/dress');
+    const fixed = a.outboundHref({ title: 'Dress', affiliateUrl: hijack });
+    assert.match(fixed, /pub_id=291237/);
+    assert.ok(!fixed.includes('999999'));
+    const lookalike = 'https://linksredirect.com.evil.example/?pub_id=291237&url=https://www.myntra.com/dress';
+    assert.ok(!a.outboundHref({ title: 'Dress', affiliateUrl: lookalike }).includes('evil'));
+    // Amazon: http upgraded, credentials stripped, foreign tag replaced.
+    const amz = a.withAmazonTag('http://user:pass@www.amazon.in/dp/B012345678?tag=someoneelse-21');
+    assert.match(amz, /^https:\/\/www\.amazon\.in\/dp\/B012345678\?tag=jeevan0f23-21&linkCode=ll1$/);
+    // ASIN injection falls back to search; real ASIN still works.
+    assert.match(a.amazonLink('shoes', 'B012345678'), /\/dp\/B012345678\?tag=/);
+    assert.ok(!a.amazonLink('shoes', '../../evil?tag=x-21').includes('evil'));
+    // Unknown merchant: no silent Amazon link under another name.
+    assert.strictEqual(a.merchantAffiliateLink('Meesho', 'kurti'), null);
+    assert.strictEqual(a.merchantAffiliateLink('', 'kurti'), null);
+    // Placement/subid sanitised; slug never ends in a hyphen.
+    assert.strictEqual(a.goLink('yoga-mat', 'x'.repeat(200)), '/go/yoga-mat?p=catalog');
+    assert.ok(!a.slugify('a'.repeat(79) + ' b').endsWith('-'));
+  });
+
   console.log(`\nCoShop /go: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

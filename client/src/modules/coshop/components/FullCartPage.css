@@ -380,3 +380,41 @@
   color: #9ca3af;
   text-decoration: line-through;
 }
+
+
+/* ── Accessibility / responsive polish ── */
+.coshop-cart-stores-col, .coshop-cart-recom-col,
+.coshop-cart-item-details { min-width: 0; }
+.coshop-empty-cart-card {
+  background: #fff; border: 1px solid #ececef; border-radius: 18px;
+  padding: 48px 28px; text-align: center; color: #4b5563;
+}
+.coshop-empty-cart-card h2 { margin: 0 0 8px; font-size: 18px; color: #111827; }
+.coshop-empty-cart-card p { margin: 0; font-size: 14px; color: #6b7280; }
+.coshop-cart-item-unit-price, .coshop-store-subtotal-price,
+.coshop-recom-price, .coshop-summary-row strong { font-variant-numeric: tabular-nums; }
+.coshop-cart-counter-btn { min-width: 40px; min-height: 40px; }
+.coshop-recom-add-btn { min-height: 36px; padding: 6px 14px; }
+.coshop-recom-add-btn:disabled { cursor: default; }
+.coshop-store-checkout-btn:disabled {
+  opacity: .45; cursor: not-allowed; transform: none; box-shadow: none;
+}
+.coshop-full-cart-page button:focus-visible {
+  outline: 2px solid #739f20; outline-offset: 2px;
+}
+.coshop-cart-item-title { overflow-wrap: anywhere; }
+@media (max-width: 1024px) {
+  .coshop-cart-stores-col, .coshop-cart-recom-col { width: 100%; }
+}
+@media (max-width: 640px) {
+  .coshop-full-cart-page { padding: 24px 16px 90px; gap: 20px; }
+  .coshop-store-cart-card, .coshop-recom-card { padding: 20px; border-radius: 20px; }
+  .coshop-cart-item-title-row { flex-direction: column; gap: 2px; }
+  .coshop-cart-item-img { width: 52px; height: 52px; }
+  .coshop-store-badge-meta { flex-wrap: wrap; }
+  .coshop-recom-item-row { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coshop-store-checkout-btn, .coshop-recom-add-btn { transition: none; }
+  .coshop-store-checkout-btn:hover { transform: none; }
+}

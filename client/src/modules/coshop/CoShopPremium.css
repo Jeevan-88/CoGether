@@ -680,3 +680,303 @@
 .coshop-pixel-root .coshop-shop-card::after{background:linear-gradient(180deg,#8a5a33,var(--cs-walnut) 55%,#4e2c14);box-shadow:0 -1px 0 rgba(198,161,91,.8),0 10px 18px rgba(78,44,20,.35)}
 @media (max-width:700px){.coshop-lux-count{display:none}.coshop-lux-filters label{flex:1}.coshop-lux-filters select{width:100%}}
 @media (prefers-reduced-motion:reduce){.coshop-reference-hero-img{transform:none;transition:none}.coshop-hero-light{display:none}}
+
+/* ════════════════════════════════════════════════════════════════════
+   Agent 2 — 3D/Visual fidelity pass (2026-12-21)
+   Hero = the exact reference image (hero-coshop-green.webp) untouched:
+   no procedural remake, no dripping/AI animation, buttons stay at the
+   reference positions. Life comes only from (a) a few px of calm
+   pointer parallax, (b) a soft light that follows the pointer, and
+   (c) a very slow light/shadow "breath". Transform/opacity only.
+   Palette is exact: emerald #063B26 · forest #0B5135 ·
+   champagne #C6A15B · ivory #F8F5EF · marble #EEE8DC · walnut #704323.
+   Every other tone below is a color-mix()/rgba() of those six.
+   This section is appended last so it wins over earlier passes
+   without rewriting them.
+   ════════════════════════════════════════════════════════════════════ */
+.coshop-pixel-root{
+  --cs-emerald:#063B26; --cs-forest:#0B5135; --cs-champagne:#C6A15B;
+  --cs-ivory:#F8F5EF;  --cs-marble-solid:#EEE8DC; --cs-walnut:#704323;
+  --cs-ink:#17251C;
+  /* Static champagne gold: deep walnut-gold → champagne → ivory glint.
+     No background-position animation anywhere — letters stay still. */
+  --cs-gold:linear-gradient(115deg,
+    color-mix(in srgb,var(--cs-champagne) 62%,var(--cs-walnut)) 0%,
+    var(--cs-champagne) 34%,
+    color-mix(in srgb,var(--cs-champagne) 45%,var(--cs-ivory)) 52%,
+    var(--cs-champagne) 70%,
+    color-mix(in srgb,var(--cs-champagne) 62%,var(--cs-walnut)) 100%);
+  --cs-gold-line:var(--cs-gold);
+  /* Marble: ivory→marble ground, three hairline champagne veins and
+     two faint emerald-grey veins. (Restores the gradient that the
+     previous pass accidentally flattened to a solid colour.) */
+  --cs-marble:
+    linear-gradient(112deg,transparent 45.8%,rgba(198,161,91,.20) 46.4%,rgba(248,245,239,.55) 46.9%,rgba(198,161,91,.14) 47.4%,transparent 48.2%),
+    linear-gradient(63deg,transparent 65.6%,rgba(198,161,91,.15) 66.2%,transparent 67.1%),
+    linear-gradient(158deg,transparent 21.6%,rgba(6,59,38,.055) 22.2%,transparent 23%),
+    linear-gradient(97deg,transparent 78.4%,rgba(6,59,38,.045) 79%,transparent 79.8%),
+    radial-gradient(115% 85% at 88% -12%,rgba(198,161,91,.16),transparent 55%),
+    radial-gradient(90% 70% at -12% 112%,rgba(198,161,91,.12),transparent 55%),
+    linear-gradient(160deg,var(--cs-ivory) 0%,var(--cs-marble-solid) 58%,var(--cs-ivory) 100%);
+  /* Walnut: warm base, two grain directions, darker heartwood band. */
+  --cs-wood:
+    repeating-linear-gradient(93deg,rgba(43,24,10,.20) 0 1px,transparent 1px 24px,
+      rgba(248,225,190,.10) 24px 26px,transparent 26px 52px),
+    repeating-linear-gradient(88.5deg,rgba(43,24,10,.10) 0 2px,transparent 2px 39px),
+    linear-gradient(180deg,
+      color-mix(in srgb,var(--cs-walnut) 72%,var(--cs-ivory)) 0%,
+      var(--cs-walnut) 42%,
+      color-mix(in srgb,var(--cs-walnut) 78%,#000) 100%);
+  --cs-shadow-warm:0 24px 54px rgba(112,67,35,.16),0 4px 14px rgba(6,59,38,.07);
+  --cs-shadow-lift:0 34px 72px rgba(112,67,35,.22),0 6px 18px rgba(6,59,38,.09);
+  background:var(--cs-ivory)!important;color:var(--cs-emerald);
+}
+.coshop-pixel-root ::selection{background:var(--cs-champagne);color:var(--cs-emerald)}
+
+/* ── Hero: exact reference scene, subtle living light ── */
+.coshop-reference-hero{
+  --hx:0;--hy:0;position:relative;width:100%;overflow:hidden;isolation:isolate;
+  background:linear-gradient(180deg,var(--cs-ivory),var(--cs-marble-solid));
+  border-bottom:1px solid rgba(198,161,91,.45);
+  box-shadow:0 18px 44px rgba(112,67,35,.14);
+}
+/* Only 1.8% overscan so the scene stays the reference framing; the
+   pointer drift is ±6px/±4px — felt, not seen. 650ms ease keeps it
+   calm and stops the rubber-band lag of the old 1.2s transition. */
+.coshop-reference-hero-img{
+  position:absolute;inset:0;z-index:0;width:100%;height:100%;display:block;
+  object-fit:cover;object-position:center;
+  transform:scale(1.018) translate(calc(var(--hx)*-12px),calc(var(--hy)*-8px));
+  transition:transform .65s cubic-bezier(.22,1,.36,1);
+  will-change:transform;
+}
+/* Warm window light that leans toward the pointer and breathes
+   slowly (9s, opacity only). Normal blending at low alpha is
+   cheaper than mix-blend over a full-screen layer. */
+.coshop-hero-light{
+  position:absolute;inset:-12%;z-index:1;pointer-events:none;
+  background:radial-gradient(46% 38% at 50% 36%,
+    rgba(255,248,226,.30) 0%,rgba(198,161,91,.10) 45%,transparent 72%);
+  transform:translate(calc(var(--hx)*34px),calc(var(--hy)*22px));
+  transition:transform .9s cubic-bezier(.22,1,.36,1);
+  animation:cs-hero-breath 9s ease-in-out infinite alternate;
+  will-change:transform,opacity;
+}
+@keyframes cs-hero-breath{from{opacity:.62}to{opacity:1}}
+/* Leaf-shadow softness in the top corners + a fade into the ivory
+   page so the hero hands over to the marble sections seamlessly. */
+.coshop-reference-hero::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:
+    radial-gradient(38% 30% at 4% -6%,rgba(6,59,38,.10),transparent 70%),
+    radial-gradient(34% 28% at 97% -4%,rgba(6,59,38,.08),transparent 70%),
+    linear-gradient(180deg,transparent 82%,rgba(248,245,239,.55) 100%);
+  animation:cs-hero-breath 11s ease-in-out infinite alternate-reverse;
+}
+
+/* Buttons: reference positions unchanged (menu left, C centre,
+   search/profile/bag right). Only hit-area, colour and feedback. */
+.coshop-hero-topbar{z-index:5}
+.coshop-hero-icon,.coshop-hero-c{color:var(--cs-emerald);-webkit-tap-highlight-color:transparent}
+.coshop-hero-icon{
+  min-width:44px;min-height:44px;border-radius:50%;
+  transition:color .3s ease,transform .3s cubic-bezier(.22,1,.36,1),background .3s ease;
+}
+.coshop-hero-icon:hover{color:var(--cs-forest);transform:translateY(-1px);opacity:1;
+  background:rgba(248,245,239,.55)}
+.coshop-hero-icon:active,.coshop-hero-c:active{transform:scale(.96)}
+.coshop-hero-c{
+  color:var(--cs-emerald);
+  text-shadow:0 1px 0 rgba(248,245,239,.8),0 10px 26px rgba(6,59,38,.18);
+  transition:color .3s ease,transform .3s cubic-bezier(.22,1,.36,1);
+}
+.coshop-hero-c:hover{color:var(--cs-forest);opacity:1}
+.coshop-hero-icon:focus-visible,.coshop-hero-c:focus-visible{
+  outline:2px solid var(--cs-champagne);outline-offset:2px}
+.coshop-hero-bag-badge{
+  background:var(--cs-champagne);color:var(--cs-emerald);
+  box-shadow:0 4px 12px rgba(112,67,35,.35),inset 0 1px 0 rgba(248,245,239,.7);
+}
+/* Menu / search panels: frosted ivory marble, champagne hairline,
+   one calm 280ms entrance. */
+.coshop-hero-menu-panel,.coshop-hero-search-panel{
+  background:rgba(248,245,239,.90);
+  backdrop-filter:blur(18px) saturate(1.35);
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+  border:1px solid rgba(198,161,91,.55);
+  box-shadow:var(--cs-shadow-lift),inset 0 1px 0 rgba(255,255,255,.85);
+  animation:cs-panel-in .28s cubic-bezier(.22,1,.36,1);
+}
+@keyframes cs-panel-in{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+.coshop-hero-menu-panel button{color:var(--cs-emerald)}
+.coshop-hero-menu-panel button:hover{background:rgba(11,81,53,.08)}
+.coshop-hero-search-panel{color:var(--cs-emerald)}
+.coshop-hero-search-panel input{color:var(--cs-ink)}
+.coshop-hero-search-panel input::placeholder{color:rgba(23,37,28,.45)}
+
+/* ── Below-hero materials: marble ground, walnut shelves, gold trim ── */
+.coshop-pixel-root .coshop-3d-section,
+.coshop-pixel-root .coshop-categories-grid-section,
+.coshop-pixel-root .coshop-storefront,
+.coshop-pixel-root .coshop-continue-section,
+.coshop-pixel-root .coshop-full-cart-page,
+.coshop-pixel-root .coshop-pdp-container{
+  background:var(--cs-marble)!important;
+  border:1px solid rgba(198,161,91,.45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),var(--cs-shadow-warm);
+}
+.coshop-pixel-root .coshop-categories-heading,
+.coshop-pixel-root .coshop-huge-title h2,
+.coshop-pixel-root .coshop-cart-head h1,
+.coshop-pixel-root .coshop-pdp-title{color:var(--cs-emerald)!important}
+.coshop-pixel-root .coshop-heading-arrow{color:var(--cs-champagne)}
+.coshop-pixel-root .coshop-huge-title h2::after{background:var(--cs-gold)}
+/* Cards: ivory marble face, champagne edge, warm layered shadow;
+   hover is a 3px lift only — calm, no tilt/pop. */
+.coshop-pixel-root .coshop-shop-card,
+.coshop-pixel-root .coshop-cat-grid-card,
+.coshop-pixel-root .coshop-store-cart-card,
+.coshop-pixel-root .coshop-recom-card,
+.coshop-pixel-root .coshop-pdp-rec-card{
+  background:linear-gradient(180deg,#fffdf8,var(--cs-ivory))!important;
+  border:1px solid rgba(198,161,91,.50)!important;
+  box-shadow:var(--cs-shadow-warm),inset 0 1px 0 #fff;
+  transition:transform .45s cubic-bezier(.22,1,.36,1),box-shadow .45s ease;
+}
+.coshop-pixel-root .coshop-shop-card:hover,
+.coshop-pixel-root .coshop-cat-grid-card:hover,
+.coshop-pixel-root .coshop-pdp-rec-card:hover{
+  transform:translateY(-3px);
+  box-shadow:var(--cs-shadow-lift),0 0 0 1px rgba(198,161,91,.55),inset 0 1px 0 #fff;
+}
+/* Walnut shelf plank under cards: grain, polished top edge with a
+   champagne pinstripe, darker end grain at both ends. */
+.coshop-pixel-root .coshop-shop-card::after,
+.coshop-pixel-root .coshop-cat-grid-card::after,
+.coshop-pixel-root .coshop-store-cart-card::after,
+.coshop-pixel-root .coshop-recom-card::after,
+.coshop-pixel-root .coshop-pdp-rec-card::after,
+.coshop-pixel-root .coshop-pdp-hero-image-wrap::after{
+  background:
+    linear-gradient(90deg,rgba(43,24,10,.38),transparent 7%,transparent 93%,rgba(43,24,10,.38)),
+    var(--cs-wood);
+  box-shadow:inset 0 2px 0 rgba(248,225,190,.75),
+    inset 0 3px 0 rgba(198,161,91,.85),
+    0 10px 20px rgba(78,44,20,.32);
+}
+.coshop-pixel-root .coshop-product-grid{
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb,var(--cs-walnut) 88%,#000) 0 14px,
+      var(--cs-walnut) 14px 20px,transparent 20px calc(100% - 20px),
+      var(--cs-walnut) calc(100% - 20px) calc(100% - 14px),
+      color-mix(in srgb,var(--cs-walnut) 88%,#000) calc(100% - 14px)),
+    linear-gradient(180deg,var(--cs-ivory),var(--cs-marble-solid));
+  box-shadow:inset 0 0 0 1px rgba(112,67,35,.35),
+    inset 0 18px 34px rgba(112,67,35,.16);
+}
+.coshop-pixel-root .coshop-shop-card-img{background:var(--cs-ivory);
+  border-bottom:1px solid rgba(198,161,91,.40)}
+.coshop-pixel-root .coshop-shop-card:hover .coshop-shop-card-img img,
+.coshop-pixel-root .coshop-cat-grid-card:hover .coshop-cat-reference-img{transform:scale(1.025)}
+.coshop-cat-reference-img{transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.coshop-pixel-root .coshop-shop-brand{color:rgba(23,37,28,.55)}
+.coshop-pixel-root .coshop-shop-card-info h3,
+.coshop-pixel-root .coshop-shop-price-row strong,
+.coshop-pixel-root .coshop-pdp-current-price,
+.coshop-pixel-root .coshop-cart-item-unit-price,
+.coshop-pixel-root .coshop-recom-price{color:var(--cs-ink)!important}
+/* Actions: emerald primary, ivory + champagne secondary. */
+.coshop-pixel-root .coshop-shop-add,
+.coshop-pixel-root .coshop-pdp-add-cart-btn,
+.coshop-pixel-root .coshop-store-checkout-btn,
+.coshop-pixel-root .coshop-order-summary .coshop-store-checkout-btn{
+  background:linear-gradient(180deg,var(--cs-forest),var(--cs-emerald))!important;
+  color:var(--cs-ivory)!important;border:0;
+  box-shadow:0 12px 28px rgba(6,59,38,.28),inset 0 1px 0 rgba(248,245,239,.25);
+  transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,filter .35s ease;
+}
+.coshop-pixel-root .coshop-shop-add:hover,
+.coshop-pixel-root .coshop-pdp-add-cart-btn:hover,
+.coshop-pixel-root .coshop-store-checkout-btn:hover{
+  transform:translateY(-1px);filter:brightness(1.07);
+  box-shadow:0 16px 34px rgba(6,59,38,.32),inset 0 1px 0 rgba(248,245,239,.25);
+}
+.coshop-pixel-root .coshop-shop-buy,
+.coshop-pixel-root .coshop-pdp-buy-now-btn{
+  background:var(--cs-ivory)!important;color:var(--cs-emerald)!important;
+  border:1.5px solid rgba(198,161,91,.75)!important;
+  box-shadow:inset 0 1px 0 #fff,0 8px 20px rgba(112,67,35,.12);
+}
+.coshop-pixel-root .coshop-shop-heart{
+  background:rgba(248,245,239,.92);border:1px solid rgba(198,161,91,.60);
+  color:var(--cs-emerald);box-shadow:0 8px 20px rgba(6,59,38,.14);
+}
+.coshop-inline-search{
+  background:rgba(248,245,239,.96);border:1.5px solid rgba(198,161,91,.60);
+  box-shadow:var(--cs-shadow-warm),inset 0 1px 0 #fff;color:var(--cs-emerald);
+}
+.coshop-inline-search:focus-within{border-color:var(--cs-champagne);
+  box-shadow:0 0 0 3px rgba(198,161,91,.28),var(--cs-shadow-warm)}
+.coshop-inline-search button{
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--cs-champagne) 55%,var(--cs-ivory)),var(--cs-champagne));
+  color:var(--cs-emerald);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 18px rgba(112,67,35,.28);
+}
+.coshop-pixel-root .coshop-header-inner{
+  background:linear-gradient(180deg,var(--cs-forest),var(--cs-emerald))!important;
+  border-bottom:2px solid rgba(198,161,91,.70);
+}
+.coshop-cart-trustbar{
+  background:linear-gradient(180deg,var(--cs-walnut),
+    color-mix(in srgb,var(--cs-walnut) 72%,#000));
+  box-shadow:0 18px 40px rgba(78,44,20,.32),inset 0 1px 0 rgba(248,225,190,.35);
+}
+.coshop-pixel-root .coshop-pdp-hero-image-wrap{
+  border:1.5px solid rgba(198,161,91,.60);box-shadow:var(--cs-shadow-lift);
+}
+.coshop-pixel-root button:focus-visible,
+.coshop-pixel-root a:focus-visible,
+.coshop-pixel-root input:focus-visible,
+.coshop-pixel-root select:focus-visible{
+  outline:2px solid var(--cs-champagne);outline-offset:2px;
+}
+
+/* ── Responsive hero: the whole reference scene always fits ── */
+@media(max-width:700px){
+  /* Exact scene at its own aspect — no letterbox, no side crop of
+     the letters/podium. Icons stay plain on the white wall like the
+     reference (transparent 44px targets, no frosted chips). */
+  .coshop-reference-hero{height:auto;aspect-ratio:1952/1088;min-height:0}
+  .coshop-reference-hero-img{object-fit:cover;object-position:center}
+  .coshop-hero-icon{background:transparent;backdrop-filter:none;box-shadow:none}
+  .coshop-hero-icon:hover{background:rgba(248,245,239,.55)}
+  .coshop-hero-menu-panel{max-width:calc(100vw - 28px)}
+}
+@media(hover:none){
+  /* Touch: no pointer parallax, no sticky hover lift. The slow
+     light breath is the only motion, and it is opacity-only. */
+  .coshop-reference-hero-img{transform:scale(1.01)}
+  .coshop-hero-light{transform:none}
+  .coshop-pixel-root .coshop-shop-card:hover,
+  .coshop-pixel-root .coshop-cat-grid-card:hover,
+  .coshop-pixel-root .coshop-pdp-rec-card:hover{transform:none}
+  .coshop-pixel-root .coshop-shop-card:hover .coshop-shop-card-img img,
+  .coshop-pixel-root .coshop-cat-grid-card:hover .coshop-cat-reference-img{transform:none}
+}
+/* Reduced motion: hero is the exact still reference image. */
+@media(prefers-reduced-motion:reduce){
+  .coshop-reference-hero-img{transform:none;transition:none;will-change:auto}
+  .coshop-hero-light{animation:none;transform:none;transition:none;opacity:.75}
+  .coshop-reference-hero::after{animation:none}
+  .coshop-hero-menu-panel,.coshop-hero-search-panel{animation:none}
+  .coshop-hero-icon,.coshop-hero-c,
+  .coshop-pixel-root .coshop-shop-card,
+  .coshop-pixel-root .coshop-cat-grid-card,
+  .coshop-pixel-root .coshop-pdp-rec-card,
+  .coshop-cat-reference-img{transition:none}
+  .coshop-pixel-root .coshop-shop-card:hover,
+  .coshop-pixel-root .coshop-cat-grid-card:hover,
+  .coshop-pixel-root .coshop-pdp-rec-card:hover{transform:none}
+}

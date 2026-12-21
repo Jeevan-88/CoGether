@@ -26,23 +26,34 @@
 
 const express = require('express');
 const { logger } = require('../../packages/observability');
-const { resolveGoLink, sanitizePlacement } = require('../services/coshop/goRedirect');
+const { resolveGoLink, sanitizePlacement, AFFILIATE_DISCLOSURE } = require('../services/coshop/goRedirect');
 
 function createCoshopGoRouter(deps = {}) {
   const env = deps.env || process.env;
   const consumeRateLimit = deps.consumeRateLimit
     || ((key, limit, windowSeconds) => require('../../packages/redis').redis.consumeRateLimit(key, limit, windowSeconds));
-  const limitPerMin = parseInt(env.COSHOP_GO_RATE_LIMIT_PER_MIN || '60', 10);
+  // Clamp operator config: NaN/0/negative/huge values must not silently
+  // disable or weaponise the limiter.
+  const parsedLimit = parseInt(env.COSHOP_GO_RATE_LIMIT_PER_MIN || '60', 10);
+  const limitPerMin = Number.isFinite(parsedLimit)
+    ? Math.min(600, Math.max(1, parsedLimit))
+    : 60;
 
   const router = express.Router();
 
   router.get(['/', '/:slug'], async (req, res) => {
+    // Headers first so even the 429 carries them.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     try {
       const ip = req.ip || 'unknown';
       const rl = await consumeRateLimit(`coshop:go:${ip}`, limitPerMin, 60);
       if (rl && !rl.allowed) {
         return res.status(429).json({
-          success: false, error: 'RATE_LIMITED',
+          success: false, error: 'RATE_LIMITED', status: 'rate-limited',
+          disclosure: AFFILIATE_DISCLOSURE,
           message: 'Too many requests, please retry later.'
         });
       }
@@ -52,10 +63,22 @@ function createCoshopGoRouter(deps = {}) {
     const placement = sanitizePlacement(req.query.p);
     const wantsJson = req.query.format === 'json';
 
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-
     if (resolved.status === 'ready' && !wantsJson) {
+      // Defence in depth: the redirect target is built server-side from
+      // the catalog (never from request input), but refuse to emit it if
+      // it ever stops being an https Amazon.in URL — no open redirect.
+      let target = null;
+      try { target = new URL(resolved.affiliateUrl); } catch (_e) { /* handled below */ }
+      if (!target || target.protocol !== 'https:'
+          || !/^(www\.)?amazon\.in$/i.test(target.hostname)
+          || target.username || target.password) {
+        return res.status(503).json({
+          success: false, error: 'AFFILIATE_NOT_ACTIVE', status: 'not-active',
+          slug: resolved.product ? resolved.product.slug : null,
+          disclosure: resolved.disclosure,
+          message: 'This affiliate link is not active right now.'
+        });
+      }
       // Click log: slug + placement only (no IP/UA, no tag value).
       logger.info('CoShop /go redirect', { slug: resolved.product.slug, placement });
       return res.redirect(302, resolved.affiliateUrl);

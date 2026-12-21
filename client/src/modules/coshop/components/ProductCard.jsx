@@ -1,6 +1,15 @@
 import React from 'react';
-import { Star, Heart, Share2, Sparkles } from 'lucide-react';
+import { Heart, Share2, Sparkles } from 'lucide-react';
 import './ProductCard.css';
+
+// Original inline placeholder — no external hotlinks.
+const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="158" font-family="sans-serif" font-size="26" font-weight="700" fill="#ffffff" text-anchor="middle">CoShop</text></svg>');
+
+const positivePrice = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const fmt = (n) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export default function ProductCard({
   product,
@@ -13,70 +22,62 @@ export default function ProductCard({
   if (!product) return null;
 
   const {
-    title,
+    title = 'Product',
     brand,
-    price,
-    originalPrice,
-    discount,
-    rating,
-    reviewCount,
     thumbnail,
-    images = [],
     retailerName,
     retailerId,
-    description,
-    offers = []
+    description
   } = product;
-  const safePrice = Number.isFinite(Number(price)) ? Number(price) : null;
-  const safeOriginal = Number.isFinite(Number(originalPrice)) ? Number(originalPrice) : null;
-  const safeRating = Number.isFinite(Number(rating)) ? Number(rating) : null;
-
+  const images = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+  const offers = Array.isArray(product.offers) ? product.offers : [];
+  const safePrice = positivePrice(product.price ?? product.priceValue);
+  const safeOriginal = positivePrice(product.originalPrice);
+  const showOriginal = safePrice != null && safeOriginal != null && safeOriginal > safePrice;
+  // Derive the badge from the two prices actually shown; never trust a
+  // standalone discount value that could disagree with them.
+  const discount = showOriginal ? Math.round((1 - safePrice / safeOriginal) * 100) : 0;
   const storeCount = offers.length;
-  // Swatches: up to 3 thumbnails
-  const swatches = (images && images.length > 1) ? images.slice(0, 3) : [];
+  const swatches = [...new Set(images)].slice(0, 3);
+  const imageSrc = thumbnail || images[0] || PLACEHOLDER;
 
   return (
-    <div className="shop-product-card" onClick={() => onSelect?.(product)}>
-      {/* 20px inner radius product image frame */}
+    <article className="shop-product-card" onClick={() => onSelect?.(product)}>
       <div className="shop-card-image-frame">
         <img
-          src={thumbnail}
+          src={imageSrc}
           alt={title}
           className="shop-card-img"
           loading="lazy"
           onError={(e) => {
-            e.target.onerror = null;
-            // Original inline placeholder — no external hotlinks.
-            e.target.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="158" font-family="sans-serif" font-size="26" font-weight="700" fill="#ffffff" text-anchor="middle">CoShop</text></svg>');
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = PLACEHOLDER;
           }}
         />
 
-        {/* Discount badge */}
-        {discount > 0 && (
-          <span className="shop-discount-pill">
-            {discount}% off
+        {discount > 0 && <span className="shop-discount-pill">{discount}% off</span>}
+
+        {retailerName && (
+          <span className={`shop-retailer-pill ret-${retailerId || 'store'}`} title={retailerName}>
+            {retailerName}
           </span>
         )}
 
-        {/* Retailer identity pill */}
-        <span className={`shop-retailer-pill ret-${retailerId || 'store'}`}>
-          {retailerName}
-        </span>
+        {onToggleWishlist && (
+          <button
+            type="button"
+            className={`shop-card-wishlist-btn ${isWishlisted ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWishlist(product);
+            }}
+            aria-pressed={isWishlisted}
+            aria-label={isWishlisted ? `Remove ${title} from wishlist` : `Save ${title} to wishlist`}
+          >
+            <Heart size={16} aria-hidden="true" fill={isWishlisted ? '#739F20' : 'none'} color={isWishlisted ? '#739F20' : '#000000'} />
+          </button>
+        )}
 
-        {/* Wishlist button */}
-        <button
-          type="button"
-          className={`shop-card-wishlist-btn ${isWishlisted ? 'active' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleWishlist?.(product);
-          }}
-          aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-        >
-          <Heart size={14} fill={isWishlisted ? '#739F20' : 'none'} color={isWishlisted ? '#739F20' : '#000000'} />
-        </button>
-
-        {/* Room Mode: Send to Friend Action */}
         {inRoomMode && onSendToFriend && (
           <button
             type="button"
@@ -85,54 +86,55 @@ export default function ProductCard({
               e.stopPropagation();
               onSendToFriend(product);
             }}
-            title="Share to room"
+            aria-label={`Send ${title} to room`}
           >
-            <Share2 size={12} />
+            <Share2 size={12} aria-hidden="true" />
             <span>Send</span>
           </button>
         )}
       </div>
 
-      {/* Mini Swatches Strip */}
-      {swatches.length > 0 && (
-        <div className="shop-swatches-strip">
-          {swatches.map((img, idx) => (
-            <div key={idx} className="shop-swatch-thumb">
-              <img src={img} alt="" />
+      {swatches.length > 1 && (
+        <div className="shop-swatches-strip" aria-hidden="true">
+          {swatches.map((img) => (
+            <div key={img} className="shop-swatch-thumb">
+              <img src={img} alt="" loading="lazy" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} />
             </div>
           ))}
         </div>
       )}
 
-      {/* Product Body */}
       <div className="shop-card-body">
-        {/* Brand & Star Rating Row */}
-        <div className="shop-card-meta-row">
-          <span className="shop-brand-name">{brand}</span>
-        </div>
-
-        {/* Title */}
-        <h3 className="shop-card-title" title={title}>{title}</h3>
-        {description && <p className="shop-card-desc">{description}</p>}
-
-        {/* Multi-Store Comparison Pill */}
-        {storeCount > 1 ? (
-          <div className="shop-store-compare-pill">
-            <Sparkles size={11} className="compare-sparkle" />
-            <span>Offers from {storeCount} stores</span>
-          </div>
-        ) : (
-          <div className="shop-store-single-pill">
-            <span>{retailerName ? `Sold by ${retailerName}` : 'Retailer offer'} · merchant link</span>
+        {brand && (
+          <div className="shop-card-meta-row">
+            <span className="shop-brand-name" title={brand}>{brand}</span>
           </div>
         )}
 
-        {/* Price & Action Row */}
+        <h3 className="shop-card-title" title={title}>{title}</h3>
+        {description && <p className="shop-card-desc">{description}</p>}
+
+        {storeCount > 1 ? (
+          <div className="shop-store-compare-pill">
+            <Sparkles size={11} className="compare-sparkle" aria-hidden="true" />
+            <span>Offers from {storeCount} stores</span>
+          </div>
+        ) : retailerName ? (
+          <div className="shop-store-single-pill">Sold by {retailerName}</div>
+        ) : null}
+
         <div className="shop-price-row">
           <div className="shop-price-group">
-            <span className="shop-current-price">{safePrice != null ? `₹${safePrice.toLocaleString('en-IN')}` : 'Check price'}</span>
-            {safeOriginal != null && safePrice != null && safeOriginal > safePrice && (
-              <span className="shop-original-price">₹{safeOriginal.toLocaleString('en-IN')}</span>
+            <span
+              className="shop-current-price"
+              aria-label={safePrice != null ? `Price ${fmt(safePrice)}` : 'Check price at retailer'}
+            >
+              {safePrice != null ? fmt(safePrice) : 'Check price'}
+            </span>
+            {showOriginal && (
+              <s className="shop-original-price" aria-label={`Original price ${fmt(safeOriginal)}`}>
+                {fmt(safeOriginal)}
+              </s>
             )}
           </div>
 
@@ -143,11 +145,12 @@ export default function ProductCard({
               e.stopPropagation();
               onSelect?.(product);
             }}
+            aria-label={`${storeCount > 1 ? 'Compare offers for' : 'View'} ${title}`}
           >
             {storeCount > 1 ? 'Compare' : 'View'}
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

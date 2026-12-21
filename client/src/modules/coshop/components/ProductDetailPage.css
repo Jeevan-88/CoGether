@@ -705,3 +705,54 @@
 .coshop-pdp-rec-price{font-weight:800;font-size:14px}
 .coshop-pdp-category{align-self:flex-start}
 .coshop-pdp-offers,.coshop-pdp-reviews{width:min(1180px,100%)}
+
+
+/* ── Accessibility / responsive polish ── */
+.coshop-pdp-back-btn {
+  align-self: flex-start; background: none; border: 1px solid #e5e7eb;
+  border-radius: 9999px; padding: 8px 18px; font: inherit; font-size: 13px;
+  font-weight: 600; color: #111; cursor: pointer; min-height: 40px;
+}
+.coshop-pdp-back-btn:hover { border-color: #111; }
+.coshop-pdp-empty { color: #4b5563; font-size: 16px; margin: 24px 0; }
+.coshop-pdp-no-image { color: #6b7280; font-size: 14px; font-weight: 600; }
+.coshop-pdp-details-col, .coshop-pdp-hero-image-wrap { min-width: 0; }
+.coshop-pdp-price-row { flex-wrap: wrap; }
+.coshop-pdp-current-price, .coshop-pdp-original-price,
+.coshop-pdp-offer-price, .coshop-pdp-rec-price { font-variant-numeric: tabular-nums; }
+.coshop-pdp-arrow-btn { width: 44px; height: 44px; }
+.coshop-pdp-thumb-btn { width: 48px; height: 48px; }
+.coshop-pdp-qty-btn { min-width: 40px; min-height: 40px; }
+.coshop-pdp-qty-btn:disabled { opacity: .35; cursor: not-allowed; }
+.coshop-pdp-size-pill { min-height: 40px; }
+.coshop-pdp-tool-btn { min-height: 44px; }
+.coshop-pdp-add-cart-btn:disabled { opacity: .75; cursor: default; transform: none; }
+.coshop-pdp-swatch-ring { cursor: default; }
+.coshop-pdp-container button:focus-visible,
+.coshop-pdp-container a:focus-visible {
+  outline: 2px solid #739f20; outline-offset: 2px;
+}
+@media (max-width: 1024px) {
+  .coshop-pdp-thumbs-strip {
+    max-width: 100%; overflow-x: auto; padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .coshop-pdp-thumbs-strip::-webkit-scrollbar { display: none; }
+  .coshop-pdp-thumb-btn { flex-shrink: 0; }
+}
+@media (max-width: 640px) {
+  .coshop-pdp-container { padding: 12px 16px 80px; gap: 32px; }
+  .coshop-pdp-hero-image-wrap { width: 100%; max-width: 100%; height: auto; aspect-ratio: 4 / 5; }
+  .coshop-pdp-title { font-size: 22px; }
+  .coshop-pdp-current-price { font-size: 20px; }
+  .coshop-pdp-offer { flex-wrap: wrap; gap: 8px 12px; padding: 14px 16px; }
+  .coshop-pdp-offer-store { min-width: 0; }
+  .coshop-pdp-rec-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .coshop-pdp-share-row { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coshop-fly-curved-square { animation: none; display: none; }
+  .coshop-pdp-hero-img, .coshop-pdp-rec-card img, .coshop-pdp-offer,
+  .coshop-pdp-add-cart-btn, .coshop-pdp-buy-now-btn { transition: none; }
+  .coshop-pdp-offer:hover, .coshop-pdp-rec-card:hover img { transform: none; }
+}

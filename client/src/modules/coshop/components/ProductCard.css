@@ -292,3 +292,31 @@
   transform: translateY(-1px);
 }
 .shop-card-desc{margin:0;font-size:12px;line-height:1.4;color:#6b7280;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+
+/* ── Accessibility / responsive polish ── */
+.shop-product-card { min-width: 0; }
+.shop-card-body, .shop-price-group { min-width: 0; }
+.shop-brand-name, .shop-retailer-pill {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.shop-retailer-pill { max-width: calc(100% - 20px); }
+.shop-current-price, .shop-original-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shop-price-row { flex-wrap: wrap; }
+.shop-card-wishlist-btn { width: 40px; height: 40px; }
+.shop-btn-pill-action { min-height: 36px; }
+.shop-card-send-btn { min-height: 32px; }
+.shop-product-card button:focus-visible {
+  outline: 2px solid #739f20; outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .shop-product-card { border-radius: 20px; padding: 8px 8px 14px; }
+  .shop-card-title { font-size: 13px; min-height: 34px; }
+  .shop-current-price { font-size: 15px; }
+  .shop-btn-pill-action { padding: 6px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-product-card, .shop-card-img, .shop-card-wishlist-btn,
+  .shop-card-send-btn, .shop-btn-pill-action { transition: none; }
+  .shop-product-card:hover, .shop-product-card:hover .shop-card-img { transform: none; }
+}

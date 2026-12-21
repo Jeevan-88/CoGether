@@ -1,119 +1,21 @@
-import React, { useState } from 'react';
-import { 
-  ChevronLeft, ChevronRight, Heart, Share2, MoreHorizontal, 
-  Check, Star, ShoppingBag, ArrowRight, ShieldCheck, Truck, RefreshCw
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft, ChevronRight, Heart, Share2,
+  Check, Star, ShoppingBag
 } from 'lucide-react';
 import './ProductDetailPage.css';
-import { recommendationsFor, fmtMoney } from '../storefront.js';
-import { AFFILIATE_LINK_REL, amazonLink } from '../affiliate.js';
+import { recommendationsFor } from '../storefront.js';
+import { AFFILIATE_LINK_REL } from '../affiliate.js';
 
-export const LSKD_LEGGINGS_PRODUCT = {
-  id: 'lskd-fusion-legging',
-  title: 'O.G. Fusion Ultra High-Rise Full Length Legging Pockets - Black',
-  brand: 'LSKD',
-  brandRating: 'Retailer listing',
-  reviewsCount: 'No ratings shown — check the retailer listing',
-  price: 59,
-  currency: 'A$',
-  originalPrice: 95,
-  discount: 0,
-  colour: 'Black',
-  sizes: ['2XS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
-  images: [
-    '/coshop/products/lskd_legging_main.png',
-    '/coshop/products/lskd_thumb_1.png',
-    '/coshop/products/lskd_thumb_2.png',
-    '/coshop/products/lskd_thumb_3.png',
-    '/coshop/products/lskd_thumb_4.png',
-    '/coshop/products/lskd_thumb_5.png',
-    '/coshop/products/lskd_thumb_6.png'
-  ],
-  description: 'Iconic visual air unit with breathable mesh overlays and durable foam midsole for supreme athletic cushioning.',
-  retailerName: 'LSKD US',
-  retailerId: 'lskd'
+const positive = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
 };
-
-export const EDITORIAL_CATALOG_ITEMS = [
-  {
-    id: 'ed-1',
-    type: 'editorial',
-    title: 'Stretching 101',
-    subtitle: 'Travel mats, rollers, and acupressure tools.',
-    image: '/coshop/products/catalog_stretching_101.png',
-    bg: '#E5DED8'
-  },
-  {
-    id: 'ed-2',
-    type: 'product',
-    brand: 'LSKD US',
-    title: 'O.G. Fusion Ultra High-Rise Full...',
-    price: '$65.00',
-    originalPrice: '$95.00',
-    image: '/coshop/products/lskd_legging_main.png'
-  },
-  {
-    id: 'ed-3',
-    type: 'editorial',
-    title: 'Womens New Arrivals',
-    subtitle: 'High performance activewear.',
-    image: '/coshop/products/catalog_womens_new_arrivals.png',
-    bg: '#3B82F6'
-  },
-  {
-    id: 'ed-4',
-    type: 'product',
-    brand: 'LSKD US',
-    title: 'Fusion O.G High-Rise Full Length...',
-    price: '$65.00',
-    originalPrice: '$94.00',
-    image: '/coshop/products/catalog_tights_leggings.png'
-  },
-  {
-    id: 'ed-5',
-    type: 'editorial',
-    title: 'MUSCLE REPUBLIC',
-    subtitle: 'Activewear picks.',
-    image: '/coshop/products/catalog_muscle_republic.png',
-    bg: '#CBD5E1'
-  },
-  {
-    id: 'ed-6',
-    type: 'product',
-    brand: 'LSKD US',
-    title: 'Fusion Bonded High-Rise Full Leng...',
-    price: '$65.00',
-    originalPrice: '$94.00',
-    image: '/coshop/products/catalog_tights_leggings.png'
-  },
-  {
-    id: 'ed-7',
-    type: 'editorial',
-    title: 'The best sleep recipes',
-    subtitle: 'Sleep gummies, magnesium, soothing teas.',
-    image: '/coshop/products/catalog_sleep_recipes.png',
-    bg: '#F5EBE1'
-  },
-  {
-    id: 'ed-8',
-    type: 'editorial',
-    title: 'Tights & Leggings',
-    subtitle: 'Engineered for comfort and support.',
-    image: '/coshop/products/catalog_tights_leggings.png',
-    bg: '#E2E8F0'
-  },
-  {
-    id: 'ed-9',
-    type: 'product',
-    brand: 'LSKD US',
-    title: 'Fusion Bonded High-Rise Full Leng...',
-    price: '$89.00',
-    originalPrice: '$128.00',
-    image: '/coshop/products/cart_lskd_item.png'
-  }
-];
+const money = (currency, n) =>
+  `${currency}${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ProductDetailPage({
-  product = LSKD_LEGGINGS_PRODUCT,
+  product,
   onAddToCart,
   onToggleWishlist,
   isWishlisted = false,
@@ -121,298 +23,378 @@ export default function ProductDetailPage({
   onSelectProduct
 }) {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || '');
+  const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
   const [isFlying, setIsFlying] = useState(false);
+  const [shareNote, setShareNote] = useState('');
+  const timers = useRef([]);
 
-  const images = [...new Set((product?.images?.length ? product.images : [product?.thumbnail || product?.image]).filter(Boolean))];
+  const productKey = product?.id ?? product?.slug ?? product?.title ?? null;
 
-  const handlePrevImage = () => {
+  // A recommendation click swaps `product` in place: gallery position, size,
+  // quantity and the "Added" state must not leak from the previous product.
+  useEffect(() => {
+    setSelectedImageIdx(0);
+    setSelectedSize(product?.sizes?.[0] || '');
+    setQuantity(1);
+    setIsAdded(false);
+    setIsFlying(false);
+    setShareNote('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productKey]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  if (!product) {
+    return (
+      <div className="coshop-pdp-container" data-testid="coshop-product-detail-page">
+        <p className="coshop-pdp-empty">This product is unavailable.</p>
+        {onBack && (
+          <button type="button" className="coshop-pdp-back-btn" onClick={onBack}>← Back to shop</button>
+        )}
+      </div>
+    );
+  }
+
+  const images = [...new Set(
+    (Array.isArray(product.images) && product.images.length
+      ? product.images
+      : [product.thumbnail || product.image]
+    ).filter(Boolean)
+  )];
+  const safeIdx = Math.min(selectedImageIdx, Math.max(images.length - 1, 0));
+  const currency = product.currency || '₹';
+  const price = positive(product.price ?? product.priceValue);
+  const originalPrice = positive(product.originalPrice);
+  const showOriginal = price != null && originalPrice != null && originalPrice > price;
+  const discount = showOriginal ? Math.round((1 - price / originalPrice) * 100) : 0;
+  const rating = positive(product.rating);
+  const validRating = rating != null && rating <= 5 ? rating : null;
+  const reviewCount = positive(product.reviewCount ?? product.reviewsCount);
+
+  // Only real, linkable offers — no dead anchors, no duplicate merchants.
+  const rawOffers = Array.isArray(product.offers) && product.offers.length
+    ? product.offers
+    : [{ merchant: product.retailerName || 'Retailer', priceValue: price, affiliateUrl: product.affiliateUrl }];
+  const offers = [...new Map(
+    rawOffers
+      .filter((o) => o?.merchant && o?.affiliateUrl)
+      .map((o) => [`${o.merchant}|${o.affiliateUrl}`, o])
+  ).values()];
+
+  const recommendations = recommendationsFor(product).filter((item) => item?.id && item?.title);
+
+  const handlePrevImage = () =>
     setSelectedImageIdx((prev) => (prev === 0 ? images.length - 1 : prev - 1));
-  };
-
-  const handleNextImage = () => {
+  const handleNextImage = () =>
     setSelectedImageIdx((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-  };
 
   const handleAddToCartClick = () => {
-    // 1. Trigger flight animation
+    if (isFlying) return; // one add per flight — no accidental double-adds
     setIsFlying(true);
     setIsAdded(true);
+    onAddToCart?.({
+      ...product,
+      selectedSize,
+      quantity,
+      thumbnail: images[safeIdx] || images[0]
+    });
+    timers.current.push(setTimeout(() => setIsFlying(false), 850));
+    timers.current.push(setTimeout(() => setIsAdded(false), 2400));
+  };
 
-    // 2. Add to cart in parent state
-    if (onAddToCart) {
-      onAddToCart({
-        ...product,
-        selectedSize,
-        quantity,
-        thumbnail: images[selectedImageIdx] || images[0]
-      });
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.title, url: window.location.href });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareNote('Link copied');
+      } else {
+        setShareNote('Copy the page link to share');
+      }
+    } catch {
+      // User dismissed the share sheet, or clipboard was blocked: stay quiet.
     }
-
-    // 3. Reset flight after animation finishes
-    setTimeout(() => {
-      setIsFlying(false);
-    }, 850);
   };
 
   return (
     <div className="coshop-pdp-container" data-testid="coshop-product-detail-page">
-      {/* ── FLYING CURVED SQUARE ANIMATION TO LEFT CART ── */}
-      {isFlying && (
+      {onBack && (
+        <button type="button" className="coshop-pdp-back-btn" onClick={onBack}>← Back</button>
+      )}
+
+      {isFlying && images[safeIdx] && (
         <div className="coshop-fly-curved-square" aria-hidden="true">
-          <img 
-            src={images[selectedImageIdx] || images[0]} 
-            alt="Flying product" 
-            className="coshop-fly-img"
-          />
+          <img src={images[safeIdx]} alt="" className="coshop-fly-img" />
         </div>
       )}
 
-      {/* ── TOP PRODUCT SECTION (SCREENSHOT 1) ── */}
       <section className="coshop-pdp-main-row">
-        
-        {/* Left Vertical Gallery Strip */}
-        <div className="coshop-pdp-thumbs-strip" aria-label="Product thumbnails">
-          {images.map((imgUrl, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`coshop-pdp-thumb-btn ${selectedImageIdx === idx ? 'active' : ''}`}
-              onClick={() => setSelectedImageIdx(idx)}
-              aria-label={`View photo ${idx + 1}`}
-            >
-              <img src={imgUrl} alt={`Thumbnail ${idx + 1}`} className="coshop-pdp-thumb-img" />
-            </button>
-          ))}
-        </div>
+        {images.length > 1 && (
+          <div className="coshop-pdp-thumbs-strip" role="group" aria-label="Product photos">
+            {images.map((imgUrl, idx) => (
+              <button
+                key={imgUrl}
+                type="button"
+                className={`coshop-pdp-thumb-btn ${safeIdx === idx ? 'active' : ''}`}
+                onClick={() => setSelectedImageIdx(idx)}
+                aria-label={`View photo ${idx + 1} of ${images.length}`}
+                aria-pressed={safeIdx === idx}
+              >
+                <img src={imgUrl} alt="" className="coshop-pdp-thumb-img" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
 
-        {/* Center Large Main Image with Arrows */}
         <div className="coshop-pdp-hero-image-wrap">
-          <button 
-            type="button" 
-            className="coshop-pdp-arrow-btn prev" 
-            onClick={handlePrevImage}
-            aria-label="Previous image"
-          >
-            <ChevronLeft size={20} strokeWidth={2.4} />
-          </button>
+          {images.length > 1 && (
+            <button
+              type="button"
+              className="coshop-pdp-arrow-btn prev"
+              onClick={handlePrevImage}
+              aria-label="Previous photo"
+            >
+              <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
 
-          <img
-            src={images[selectedImageIdx] || images[0]}
-            alt={product.title}
-            className="coshop-pdp-hero-img"
-            style={product.imagePosition ? { objectPosition: product.imagePosition } : undefined}
-          />
+          {images[safeIdx] ? (
+            <img
+              src={images[safeIdx]}
+              alt={product.title}
+              className="coshop-pdp-hero-img"
+              style={product.imagePosition ? { objectPosition: product.imagePosition } : undefined}
+            />
+          ) : (
+            <span className="coshop-pdp-no-image">No photo available</span>
+          )}
 
-          <button 
-            type="button" 
-            className="coshop-pdp-arrow-btn next" 
-            onClick={handleNextImage}
-            aria-label="Next image"
-          >
-            <ChevronRight size={20} strokeWidth={2.4} />
-          </button>
+          {images.length > 1 && (
+            <button
+              type="button"
+              className="coshop-pdp-arrow-btn next"
+              onClick={handleNextImage}
+              aria-label="Next photo"
+            >
+              <ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        {/* Right Details Column */}
         <div className="coshop-pdp-details-col">
-          {/* Store Row */}
           <div className="coshop-pdp-store-row">
             <div className="coshop-pdp-store-badge-group">
-              <span className="coshop-pdp-store-avatar">
-                {product.brand?.[0] || 'L'}
+              <span className="coshop-pdp-store-avatar" aria-hidden="true">
+                {(product.brand || product.retailerName || 'C')[0]}
               </span>
               <div className="coshop-pdp-store-info">
-                <span className="coshop-pdp-store-name">{product.brand || 'LSKD'}</span>
-                <span className="coshop-pdp-store-rating">{product.brandRating || 'Retailer listing'}</span>
+                <span className="coshop-pdp-store-name">{product.brand || product.retailerName || 'CoShop'}</span>
+                {product.retailerName && product.brand && (
+                  <span className="coshop-pdp-store-rating">Sold by {product.retailerName}</span>
+                )}
               </div>
             </div>
-            <button type="button" className="coshop-pdp-more-btn" aria-label="More options">
-              <MoreHorizontal size={18} />
-            </button>
           </div>
 
-          {/* Product Title */}
           <h1 className="coshop-pdp-title">{product.title}</h1>
           {product.categoryLabel && <span className="coshop-pdp-category">{product.categoryLabel}</span>}
           {product.description && <p className="coshop-pdp-desc">{product.description}</p>}
 
-          {/* Star Rating Row */}
-          {product.rating ? (
+          {validRating && (
             <div className="coshop-pdp-ratings-row">
-              <span className="coshop-pdp-stars" aria-label={`Rated ${product.rating} out of 5`}>
-                {[1,2,3,4,5].map((n) => (
-                  <Star key={n} size={15} fill={n <= Math.round(product.rating) ? '#111' : 'none'} color="#111" />
+              <span
+                className="coshop-pdp-stars"
+                role="img"
+                aria-label={`Rated ${validRating} out of 5${reviewCount ? ` from ${reviewCount.toLocaleString('en-IN')} reviews` : ''}`}
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star key={n} size={15} aria-hidden="true" fill={n <= Math.round(validRating) ? '#111' : 'none'} color="#111" />
                 ))}
               </span>
-              <span className="coshop-pdp-rating-count">{product.rating}{product.reviewCount ? ` (${Number(product.reviewCount).toLocaleString('en-IN')})` : ''}</span>
-            </div>
-          ) : null}
-
-          {/* Price Row */}
-          <div className="coshop-pdp-price-row">
-            <span className="coshop-pdp-current-price" data-testid="pdp-price">
-              {product.currency || '₹'}{Number(product.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-            {product.originalPrice > product.price && (
-              <span className="coshop-pdp-original-price">
-                {product.currency || '₹'}{Number(product.originalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <span className="coshop-pdp-rating-count" aria-hidden="true">
+                {validRating}{reviewCount ? ` (${reviewCount.toLocaleString('en-IN')})` : ''}
               </span>
+            </div>
+          )}
+
+          <div className="coshop-pdp-price-row">
+            <span
+              className="coshop-pdp-current-price"
+              data-testid="pdp-price"
+              aria-label={price != null ? `Price ${money(currency, price)}` : 'Check price at retailer'}
+            >
+              {price != null ? money(currency, price) : 'Check price'}
+            </span>
+            {showOriginal && (
+              <s className="coshop-pdp-original-price" aria-label={`Original price ${money(currency, originalPrice)}`}>
+                {money(currency, originalPrice)}
+              </s>
             )}
-            {product.discount > 0 && (
-              <span className="coshop-pdp-discount-badge">{product.discount}% off</span>
-            )}
+            {discount > 0 && <span className="coshop-pdp-discount-badge">{discount}% off</span>}
           </div>
-          {/* Colour Swatch — only when the product actually has one */}
+
           {product.colour && (
-          <div className="coshop-pdp-option-block">
-            <span className="coshop-pdp-option-label">
-              Colour <strong>{product.colour || 'Black'}</strong>
-            </span>
-            <div className="coshop-pdp-swatch-ring active">
-              <img 
-                src={images[0]} 
-                alt="Black colour" 
-                className="coshop-pdp-swatch-img" 
-              />
+            <div className="coshop-pdp-option-block">
+              <span className="coshop-pdp-option-label">
+                Colour <strong>{product.colour}</strong>
+              </span>
+              {images[0] && (
+                <div className="coshop-pdp-swatch-ring active" aria-hidden="true">
+                  <img src={images[0]} alt="" className="coshop-pdp-swatch-img" />
+                </div>
+              )}
             </div>
-          </div>
           )}
 
-          {/* Size Pills — only for sized products (fashion/footwear) */}
           {product.sizes?.length > 0 && (
-          <div className="coshop-pdp-option-block">
-            <span className="coshop-pdp-option-label">
-              Size <strong>{selectedSize}</strong>
-            </span>
-            <div className="coshop-pdp-size-pills-row">
-              {product.sizes.map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  className={`coshop-pdp-size-pill ${selectedSize === size ? 'active' : ''}`}
-                  onClick={() => setSelectedSize(size)}
-                >
-                  {size}
-                </button>
-              ))}
+            <div className="coshop-pdp-option-block">
+              <span className="coshop-pdp-option-label" id="pdp-size-label">
+                Size <strong>{selectedSize}</strong>
+              </span>
+              <div className="coshop-pdp-size-pills-row" role="group" aria-labelledby="pdp-size-label">
+                {product.sizes.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    className={`coshop-pdp-size-pill ${selectedSize === size ? 'active' : ''}`}
+                    onClick={() => setSelectedSize(size)}
+                    aria-pressed={selectedSize === size}
+                    aria-label={`Size ${size}`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
           )}
 
-          {/* Quantity Selector */}
           <div className="coshop-pdp-option-block">
-            <span className="coshop-pdp-option-label">Quantity</span>
-            <div className="coshop-pdp-qty-pill">
-              <button 
-                type="button" 
-                className="coshop-pdp-qty-btn" 
-                onClick={() => setQuantity(Math.max(1, quantity - 1))}
+            <span className="coshop-pdp-option-label" id="pdp-qty-label">Quantity</span>
+            <div className="coshop-pdp-qty-pill" role="group" aria-labelledby="pdp-qty-label">
+              <button
+                type="button"
+                className="coshop-pdp-qty-btn"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                disabled={quantity <= 1}
+                aria-label="Decrease quantity"
               >
                 −
               </button>
-              <span className="coshop-pdp-qty-num">{quantity}</span>
-              <button 
-                type="button" 
-                className="coshop-pdp-qty-btn" 
-                onClick={() => setQuantity(quantity + 1)}
+              <span className="coshop-pdp-qty-num" aria-live="polite" aria-label={`Quantity ${quantity}`}>
+                {quantity}
+              </span>
+              <button
+                type="button"
+                className="coshop-pdp-qty-btn"
+                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                disabled={quantity >= 99}
+                aria-label="Increase quantity"
               >
                 +
               </button>
             </div>
           </div>
 
-          {/* Action Buttons: Green Primary Add To Cart + Black Buy Now */}
           <div className="coshop-pdp-actions-col">
             <button
               type="button"
               className={`coshop-pdp-add-cart-btn ${isAdded ? 'is-added' : ''}`}
               onClick={handleAddToCartClick}
+              disabled={isFlying}
+              aria-live="polite"
               data-testid="pdp-add-to-cart-btn"
             >
               {isAdded ? (
                 <>
-                  <Check size={18} strokeWidth={2.8} />
+                  <Check size={18} strokeWidth={2.8} aria-hidden="true" />
                   <span>Added to cart</span>
                 </>
               ) : (
                 <>
-                  <ShoppingBag size={18} strokeWidth={2.2} />
+                  <ShoppingBag size={18} strokeWidth={2.2} aria-hidden="true" />
                   <span>Add to cart</span>
                 </>
               )}
             </button>
 
+            {product.affiliateUrl && (
+              <button
+                type="button"
+                className="coshop-pdp-buy-now-btn"
+                onClick={() => window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer')}
+                aria-label={`Buy ${product.title} on ${product.retailerName || 'retailer'} (opens in new tab)`}
+              >
+                {`Buy on ${product.retailerName || 'retailer'} ↗`}
+              </button>
+            )}
+          </div>
+
+          <div className="coshop-pdp-share-row">
+            {onToggleWishlist && (
+              <button
+                type="button"
+                className={`coshop-pdp-tool-btn ${isWishlisted ? 'active' : ''}`}
+                onClick={() => onToggleWishlist(product)}
+                aria-pressed={isWishlisted}
+                aria-label={isWishlisted ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
+              >
+                <Heart size={16} aria-hidden="true" fill={isWishlisted ? '#739F20' : 'none'} color={isWishlisted ? '#739F20' : 'currentColor'} />
+                <span>{isWishlisted ? 'Saved' : 'Save'}</span>
+              </button>
+            )}
             <button
               type="button"
-              className="coshop-pdp-buy-now-btn"
-              onClick={() => {
-                if (product.affiliateUrl) {
-                  window.open(product.affiliateUrl, '_blank', 'noopener,noreferrer');
-                } else {
-                  handleAddToCartClick();
-                  window.open(amazonLink(product.title), '_blank', 'noopener,noreferrer');
-                }
-              }}
-            >
-              {`Buy on ${product.retailerName || 'Amazon India'} ↗`}
-            </button>
-          </div>
-
-          {/* Save & Share Secondary Row */}
-          <div className="coshop-pdp-share-row">
-            <button 
-              type="button" 
-              className={`coshop-pdp-tool-btn ${isWishlisted ? 'active' : ''}`}
-              onClick={() => onToggleWishlist?.(product)}
-            >
-              <Heart size={16} fill={isWishlisted ? '#739F20' : 'none'} color={isWishlisted ? '#739F20' : 'currentColor'} />
-              <span>{isWishlisted ? 'Saved' : 'Save'}</span>
-            </button>
-            <button 
-              type="button" 
               className="coshop-pdp-tool-btn"
-              onClick={() => {
-                if (navigator.share) {
-                  navigator.share({ title: product.title, url: window.location.href }).catch(() => {});
-                } else {
-                  navigator.clipboard?.writeText(window.location.href);
-                  alert('Product link copied to clipboard!');
-                }
-              }}
+              onClick={handleShare}
+              aria-label={`Share ${product.title}`}
             >
-              <Share2 size={16} />
-              <span>Share</span>
+              <Share2 size={16} aria-hidden="true" />
+              <span>{shareNote || 'Share'}</span>
             </button>
           </div>
-
         </div>
       </section>
 
-      {/* Marketplace prices: same product, every store, own affiliate links */}
-      <section className="coshop-pdp-offers" data-testid="pdp-marketplace-offers">
-        <h2>Available on</h2>
-        <div className="coshop-pdp-offer-list">
-          {(product.offers?.length ? product.offers : [{ merchant: product.retailerName || 'Amazon', priceValue: product.price, affiliateUrl: product.affiliateUrl }]).map((o) => (
-            <a key={o.merchant} className="coshop-pdp-offer" href={o.affiliateUrl} target="_blank" rel={AFFILIATE_LINK_REL}>
-              <span className="coshop-pdp-offer-store">{o.merchant}</span>
-              <span className="coshop-pdp-offer-price">{o.priceValue ? fmtMoney(o.priceValue) : 'Check live price'}</span>
-              <span className="coshop-pdp-offer-go">Buy ↗</span>
-            </a>
-          ))}
-        </div>
-        <p className="coshop-pdp-offer-note">Catalog price shown for the main store; live price on the marketplace page.</p>
-      </section>
+      {offers.length > 0 && (
+        <section className="coshop-pdp-offers" data-testid="pdp-marketplace-offers">
+          <h2>Available on</h2>
+          <div className="coshop-pdp-offer-list">
+            {offers.map((o) => {
+              const offerPrice = positive(o.priceValue ?? o.price);
+              return (
+                <a
+                  key={`${o.merchant}|${o.affiliateUrl}`}
+                  className="coshop-pdp-offer"
+                  href={o.affiliateUrl}
+                  target="_blank"
+                  rel={AFFILIATE_LINK_REL}
+                  aria-label={`Buy on ${o.merchant}${offerPrice ? ` for ${money('₹', offerPrice)}` : ''} (opens in new tab)`}
+                >
+                  <span className="coshop-pdp-offer-store">{o.merchant}</span>
+                  <span className="coshop-pdp-offer-price">
+                    {offerPrice ? money('₹', offerPrice) : 'Check live price'}
+                  </span>
+                  <span className="coshop-pdp-offer-go" aria-hidden="true">Buy ↗</span>
+                </a>
+              );
+            })}
+          </div>
+          <p className="coshop-pdp-offer-note">Live price on the marketplace page.</p>
+        </section>
+      )}
 
-      {/* Reviews: honest — no invented ratings */}
       <section className="coshop-pdp-reviews" data-testid="pdp-reviews">
         <h2>Reviews</h2>
-        {product.rating ? (
-          <p>Rated {product.rating} out of 5{product.reviewCount ? ` from ${Number(product.reviewCount).toLocaleString('en-IN')} reviews` : ''} on the marketplace listing.</p>
+        {validRating ? (
+          <p>
+            Rated {validRating} out of 5
+            {reviewCount ? ` from ${reviewCount.toLocaleString('en-IN')} reviews` : ''} on the marketplace listing.
+          </p>
         ) : (
-          <p>No CoShop reviews yet for this product. Read verified buyer reviews on {product.retailerName || 'the marketplace'} before you buy.</p>
+          <p>No CoShop reviews yet. Check buyer reviews on {product.retailerName || 'the marketplace'} before you buy.</p>
         )}
         {product.affiliateUrl && (
           <a className="coshop-pdp-reviews-link" href={product.affiliateUrl} target="_blank" rel={AFFILIATE_LINK_REL}>
@@ -421,21 +403,34 @@ export default function ProductDetailPage({
         )}
       </section>
 
-      {/* Recommendations: real catalog, same category first */}
-      <section className="coshop-pdp-catalog-section" data-testid="pdp-recommendations">
-        <h2 className="coshop-pdp-rec-title">You may also like</h2>
-        <div className="coshop-pdp-rec-grid">
-          {recommendationsFor(product).map((item) => (
-            <button key={item.id} type="button" className="coshop-pdp-rec-card" onClick={() => onSelectProduct?.(item)}>
-              <img src={item.image} alt={item.title} loading="lazy" />
-              <span className="coshop-pdp-rec-brand">{item.brand}</span>
-              <strong>{item.title}</strong>
-              <span className="coshop-pdp-rec-price">{fmtMoney(item.priceValue)} · {item.retailerName}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
+      {recommendations.length > 0 && (
+        <section className="coshop-pdp-catalog-section" data-testid="pdp-recommendations">
+          <h2 className="coshop-pdp-rec-title">You may also like</h2>
+          <div className="coshop-pdp-rec-grid">
+            {recommendations.map((item) => {
+              const recPrice = positive(item.priceValue ?? item.price);
+              const recImage = item.image || item.thumbnail;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="coshop-pdp-rec-card"
+                  onClick={() => onSelectProduct?.(item)}
+                  aria-label={`View ${item.title}${recPrice ? `, ${money('₹', recPrice)}` : ''}`}
+                >
+                  {recImage && <img src={recImage} alt="" loading="lazy" />}
+                  {item.brand && <span className="coshop-pdp-rec-brand">{item.brand}</span>}
+                  <strong>{item.title}</strong>
+                  <span className="coshop-pdp-rec-price">
+                    {recPrice ? money('₹', recPrice) : 'Check price'}
+                    {item.retailerName ? ` · ${item.retailerName}` : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
