@@ -9,7 +9,8 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await page.goto('/coshop');
   const hero = page.getByTestId('coshop-smart-hero');
   await expect(hero).toBeVisible({ timeout: 20000 });
-  await expect(hero).toContainText('Big sale');
+  await expect(hero).toContainText('Shop together');
+  await expect(page.getByTestId('coshop-duo-card')).toContainText('Smart Cart');
   await expect(hero).toContainText('Shop now');
   const heroBox = await hero.boundingBox();
   expect(heroBox.y).toBeLessThan(700);

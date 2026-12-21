@@ -27,6 +27,7 @@ import { searchCatalogProducts, resolveGoLink, formatIndicativePrice } from './c
 import { SHOWROOM_CATEGORIES } from './coshopRoomCatalog.js';
 import { parseMoney, fmtMoney, STOREFRONT_PRODUCTS, filterProducts, paginate, subcategoriesFor } from './storefront.js';
 import './CoShopHub.css';
+import './CoShopPremium.css';
 
 // Real HD product photo per category (lipstick, dress, shirt, cricket
 // bat...). Hover pops the photo out of its circle in 3D, shop.com style.
@@ -518,6 +519,10 @@ export default function CoShopHub({
                 <ShoppingCart size={19} />
                 {cartCount > 0 && <span className="coshop-header-cart-badge">{cartCount}</span>}
               </button>
+              <button type="button" className="coshop-header-icon-btn coshop-header-avatar" title={`Account: ${currentUsername}`}
+                onClick={() => { if (user && !user.isGuest && onOpenProfile) onOpenProfile(); else if (onOpenAuth) onOpenAuth('signin'); }}>
+                {profile?.avatar ? <img src={profile.avatar} alt="" /> : <span>{(currentUsername || 'G')[0].toUpperCase()}</span>}
+              </button>
               {(profile?.role === 'admin' || user?.role === 'admin' || profile?.isAdmin === true || user?.isAdmin === true) && (
               <button
                 type="button"
@@ -817,51 +822,38 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className="coshop-sale-hero" data-testid="coshop-smart-hero" aria-label="Sale">
-          <div className="coshop-sale-hero-main">
-            <div className="coshop-sale-copy">
-              <h1>Big sale,<br />smart cart.</h1>
-              <p>One cart. Every store. Pay less.</p>
-              <div className="coshop-smart-hero-ctas">
-                <button type="button" className="coshop-sale-shop-btn"
-                  onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
-                  Shop now
-                </button>
-                <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
-                  <Users size={16} /> Shop with friends
-                </button>
-                <button type="button" className="coshop-smart-cta-ghost" onClick={() => { setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>
-                  <Sparkles size={16} /> Smart Cart
-                </button>
-              </div>
-            </div>
-            <div className="coshop-sale-photos" aria-hidden="true">
-              <img src="/coshop/products/unique/extra-pink-dress.webp" alt="" />
-              <img src="/coshop/products/unique/extra-red-heels.webp" alt="" />
-              <img src="/coshop/products/unique/electronics-noise-cancelling-headphones-black.webp" alt="" />
-              <img src="/coshop/products/unique/men-wool-blend-jacket-navy.webp" alt="" />
-            </div>
-          </div>
-          <div className="coshop-sale-side">
-            {[
-              { brand: 'Beauty of Joseon', img: '/coshop/products/glow-serum-propolis-niacinamide-1-front.webp', price: '₹1,350.00', cat: 'beauty' },
-              { brand: 'Beige Stiletto Heels', img: '/coshop/products/unique/extra-beige-stiletto-heels.webp', price: '₹1,999.00', cat: 'women' },
-              { brand: 'Camel Wool Coat', img: '/coshop/products/unique/men-wool-blend-jacket.webp', price: '₹3,499.00', cat: 'men' },
-              { brand: 'ANC Headphones', img: '/coshop/products/unique/electronics-noise-cancelling-headphones.webp', price: '₹5,999.00', cat: 'electronics' }
-            ].map((c) => (
-              <button key={c.brand} type="button" className="coshop-sale-pick"
-                onClick={() => { setActiveCuratedCategory(c.cat); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
-                <img src={c.img} alt={c.brand} loading="lazy" />
-                <span className="coshop-sale-pick-price">{c.price}</span>
+        <section className="coshop-sale-hero coshop-premium-hero" data-testid="coshop-smart-hero" aria-label="CoShop"
+          onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect();
+            e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3));
+            e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3)); }}>
+          <div className="coshop-hero-copy">
+            <span className="coshop-hero-eyebrow">CoShop</span>
+            <h1>Shop <em>together.</em><br />Pay less.</h1>
+            <p>Every store. One cart. Split with a friend.</p>
+            <div className="coshop-smart-hero-ctas">
+              <button type="button" className="coshop-sale-shop-btn"
+                onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
+                Shop now
               </button>
-            ))}
-            <div className="coshop-sale-pick-brand">Trending picks</div>
+              <button type="button" className="coshop-smart-cta-ghost" onClick={handleStartSharedRoom}>
+                <Users size={16} /> Shop with friends
+              </button>
+            </div>
+            <button type="button" className="coshop-duo-card" data-testid="coshop-duo-card"
+              onClick={() => { setActiveView('smart-cart'); window.scrollTo({ top: 0 }); }}>
+              <span className="coshop-duo-faces"><i>You</i><i>Friend</i></span>
+              <span className="coshop-duo-lines"><strong>Smart Cart</strong><small>Me · Friend · Both — each pays their own</small></span>
+              <span className="coshop-duo-arrow">→</span>
+            </button>
           </div>
-          <button type="button" className="coshop-sale-fashion"
-            onClick={() => { setActiveCuratedCategory('women'); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }}>
-            <img src="/coshop/products/unique/extra-floral-green-dress.webp" alt="Women's dresses" loading="lazy" />
-            <span><strong>Polished fits</strong><small>Dresses, heels &amp; more.</small></span>
-          </button>
+          <div className="coshop-hero-stage" aria-hidden="true">
+            <div className="coshop-liquid-gold" />
+            <div className="coshop-stage-ring" />
+            <img className="coshop-stage-main" src="/coshop/products/unique/extra-red-heels.webp" alt="" />
+            <img className="coshop-stage-card a" src="/coshop/products/glow-serum-propolis-niacinamide-1-front.webp" alt="" />
+            <img className="coshop-stage-card b" src="/coshop/products/unique/electronics-noise-cancelling-headphones.webp" alt="" />
+            <span className="coshop-stage-chip">₹1,350</span>
+          </div>
         </section>
       )}
 
@@ -1027,14 +1019,15 @@ export default function CoShopHub({
           <div className="coshop-huge-title" data-testid="coshop-huge-title">
             <img key={activeCat.id} src={categoryPhoto(activeCat.id)} alt=""
               className="coshop-huge-float" aria-hidden="true" />
-            {catList.map((c, i) => (
-              <button key={c.id} type="button"
-                className={c.id === activeCat.id ? 'on' : ''}
-                style={{ order: (i - activeIdx + catList.length) % catList.length }}
-                onClick={() => { setActiveCuratedCategory(c.id); setStoreFilter('all'); setSubcategory('all'); }}>
-                {c.label}
-              </button>
-            ))}
+            <h2>{activeCat.label}</h2>
+            <div className="coshop-cat-switch">
+              {catList.map((c) => (
+                <button key={c.id} type="button" className={c.id === activeCat.id ? 'on' : ''}
+                  onClick={() => { setActiveCuratedCategory(c.id); setStoreFilter('all'); setSubcategory('all'); }}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {!searchQuery.trim() && (
