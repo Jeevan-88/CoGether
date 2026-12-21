@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { 
   Search, Sparkles, ShoppingBag, Heart, Users, Filter, 
   ArrowRight, Check, Star, ChevronRight, X, Compass, LayoutGrid, SlidersHorizontal, RotateCcw,
-  Tag, Play, Camera, Home, ShoppingCart, Gift, Flame, Package, PackagePlus, ExternalLink, Menu, User
+  Tag, Play, Camera, Home, ShoppingCart, Gift, Flame, Package, PackagePlus, ExternalLink, Menu, User,
+  Shirt, Armchair, Dumbbell, Baby, Trophy, UtensilsCrossed, Gamepad2, PawPrint
 } from 'lucide-react';
 // Code-split everything not needed for first paint. The 3D showroom pulls
 // in three.js (~660 KB) and a multi-MB room GLB; statically importing it
@@ -19,7 +20,6 @@ const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
 const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
 const CategoryModels3D = lazy(() => import('./components/CategoryModels3D.jsx'));
-const Hero3D = lazy(() => import('./components/Hero3D.jsx'));
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -37,14 +37,14 @@ const U = '/coshop/products/unique/';
 const CATEGORY_PHOTO = {
   beauty: `${U}beauty-matte-lipstick.webp`,
   women: `${U}women-floral-midi-dress.webp`,
-  men: `${U}men-checked-casual-shirt.webp`,
+  men: `${U}men-checked-casual-shirt-olive.webp`,
   electronics: `${U}electronics-noise-cancelling-headphones.webp`,
   'baby-toddler': `${U}baby-toddler-baby-onesie-cotton-set.webp`,
   sporting: `${U}sporting-cricket-bat-english-willow.webp`,
-  fitness: `${U}fitness-anti-skid-yoga-mat-6mm.webp`,
+  fitness: `${U}fitness-anti-skid-yoga-mat-6mm-olive.webp`,
   'food-drinks': `${U}food-drinks-roasted-almonds.webp`,
-  'toys-games': `${U}toys-games-jigsaw-puzzle-1000-pieces.webp`,
-  'pet-supplies': `${U}pet-supplies-dog-collar-leather.webp`,
+  'toys-games': `${U}toys-games-building-blocks-set.webp`,
+  'pet-supplies': `${U}pet-supplies-dog-collar-leather-olive.webp`,
   home: `${U}home-accent-chair-boucle.webp`,
 };
 const categoryPhoto = (id) => CATEGORY_PHOTO[id] || CATEGORY_PHOTO.beauty;
@@ -146,7 +146,6 @@ export default function CoShopHub({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
-  const [hero3dLive, setHero3dLive] = useState(false);
 
   // Filter & Sort State
   const [selectedRetailers, setSelectedRetailers] = useState([]);
@@ -837,15 +836,13 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className={`coshop-reference-hero${hero3dLive ? ' is-3d-live' : ''}`} data-testid="coshop-smart-hero" aria-label="CoShop">
-          {/* Reference image is the poster/fallback; the same scene then
-              comes alive as real movable 3D (drag to rotate). */}
+        <section className="coshop-reference-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
+          {/* Exact reference scene at full image quality. Owner rejected
+              the procedural 3D remake as cheap; only the real working
+              buttons overlay the image, in the reference positions. */}
           <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-green.webp"
             alt="CoShop — glossy green 3D letters above a watch, phone, headphones, earbuds and tablet on a round wooden podium"
             fetchPriority="high" />
-          <Suspense fallback={null}>
-            <Hero3D onReady={() => setHero3dLive(true)} />
-          </Suspense>
           <div className="coshop-hero-topbar">
             <button type="button" className="coshop-hero-icon" aria-label="Menu" title="Menu"
               data-testid="coshop-hero-menu" aria-expanded={heroMenuOpen}
@@ -896,10 +893,6 @@ export default function CoShopHub({
               </button>
             </form>
           )}
-          <button type="button" className="coshop-hero-scroll" aria-label="Scroll to catalogue"
-            onClick={() => document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' })}>
-            <ChevronRight size={22} strokeWidth={2.2} />
-          </button>
         </section>
       )}
 
@@ -1018,16 +1011,16 @@ export default function CoShopHub({
 
           <div className="coshop-categories-grid">
             {[
-              { id: 'beauty', name: 'Beauty', color: '#d97706' },
-              { id: 'women', name: 'Women', color: '#be185d' },
-              { id: 'men', name: 'Men', color: '#1e40af' },
-              { id: 'home', name: 'Home', color: '#c2410c' },
-              { id: 'fitness', name: 'Fitness & nutrition', color: '#334155' },
-              { id: 'baby-toddler', name: 'Baby & toddler', color: '#0284c7' },
-              { id: 'sporting', name: 'Sporting goods', color: '#15803d' },
-              { id: 'food-drinks', name: 'Food & drinks', color: '#a16207' },
-              { id: 'toys-games', name: 'Toys & games', color: '#7e22ce' },
-              { id: 'pet-supplies', name: 'Pet supplies', color: '#0f766e' }
+              { id: 'beauty', name: 'Beauty', color: '#d97706', Icon: Sparkles },
+              { id: 'women', name: 'Women', color: '#be185d', Icon: Shirt },
+              { id: 'men', name: 'Men', color: '#1e40af', Icon: User },
+              { id: 'home', name: 'Home', color: '#c2410c', Icon: Armchair },
+              { id: 'fitness', name: 'Fitness & nutrition', color: '#334155', Icon: Dumbbell },
+              { id: 'baby-toddler', name: 'Baby & toddler', color: '#0284c7', Icon: Baby },
+              { id: 'sporting', name: 'Sporting goods', color: '#15803d', Icon: Trophy },
+              { id: 'food-drinks', name: 'Food & drinks', color: '#a16207', Icon: UtensilsCrossed },
+              { id: 'toys-games', name: 'Toys & games', color: '#7e22ce', Icon: Gamepad2 },
+              { id: 'pet-supplies', name: 'Pet supplies', color: '#0f766e', Icon: PawPrint }
             ].map((cat) => (
               <div
                 key={cat.id}
@@ -1040,7 +1033,7 @@ export default function CoShopHub({
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
-                <span className="coshop-cat-grid-label">{cat.name}</span>
+                <span className="coshop-cat-grid-label"><cat.Icon size={17} strokeWidth={2.1} />{cat.name}</span>
                 <div className="coshop-cat-art-clip">
                   <div className="coshop-cat-art-inner">
                     <img src={categoryPhoto(cat.id)} alt={cat.name} className="coshop-cat-photo" loading="lazy" />
