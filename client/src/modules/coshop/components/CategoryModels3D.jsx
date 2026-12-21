@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // Real GLB models (not images): lipstick / heel / shirt / cricket bat /
-// headphones + liquid-gold blob. One WebGL canvas, models in a row.
-// Hover a model -> it spins a full 360. Drag -> rotate it yourself.
-// Click -> opens that category.
+// headphones + gold sculpture. One WebGL canvas, models in a row.
+// Calm by default: models sit still. Hover -> slow gentle turn.
+// Drag -> rotate it yourself. Click -> opens that category.
 export const CATEGORY_MODELS = [
   { id: 'beauty', label: 'Beauty', url: '/coshop/models/category/lipstick.glb', size: 2.5 },
   { id: 'women', label: 'Women', url: '/coshop/room-models/women_heels.glb', size: 2.3 },
@@ -177,25 +177,22 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
       raf = requestAnimationFrame(tick);
       if (!visible || document.hidden) { clock.getDelta(); return; }
       const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
       for (const [id, g] of groups) {
         const u = g.userData;
-        if (id === 'gold') {
-          u.spin += dt * 0.16;
-          g.scale.setScalar(1 + Math.sin(t * 0.9) * 0.025);
-        } else if (hovered === id && dragging !== id) {
-          u.vel += (dt * 7.5 - u.vel) * 0.08; // ease into a full 360 spin
+        // Static premium: no idle turntable, no bobbing, no pulsing.
+        // Only a slow turn while hovered, plus drag inertia that settles.
+        if (id !== 'gold' && hovered === id && dragging !== id) {
+          u.spin += dt * 0.55;
+        } else if (dragging !== id && Math.abs(u.vel) > 0.0001) {
+          u.vel *= 0.92;
           u.spin += u.vel;
-        } else if (dragging !== id) {
-          u.vel *= 0.94;
-          u.spin += u.vel + dt * 0.35; // gentle idle turntable
         }
         g.rotation.y = u.spin;
         g.rotation.z = u.lean || 0;
-        g.position.y = u.baseY + Math.sin(t * 1.4 + u.phase) * 0.07;
-        const target = hovered === id ? 1.13 : 1;
-        const s = g.scale.x + (target - g.scale.x) * 0.1;
-        if (id !== 'gold') g.scale.setScalar(s);
+        g.position.y = u.baseY;
+        const target = hovered === id && id !== 'gold' ? 1.04 : 1;
+        const s = g.scale.x + (target - g.scale.x) * 0.08;
+        g.scale.setScalar(s);
       }
       renderer.render(scene, camera);
     };
@@ -220,11 +217,11 @@ export default function CategoryModels3D({ onSelect, variant = 'strip' }) {
   }, [variant]);
 
   if (variant === 'hero') {
-    return <div ref={mountRef} className="coshop-3d-canvas" data-testid="coshop-hero-3d" aria-label="3D heel, lipstick, headphones and cricket bat on liquid gold." />;
+    return <div ref={mountRef} className="coshop-3d-canvas" data-testid="coshop-hero-3d" aria-label="3D heel, lipstick, headphones and cricket bat." />;
   }
   return (
     <div className="coshop-3d-strip" data-testid="coshop-3d-strip">
-      <div ref={mountRef} className="coshop-3d-canvas" aria-label="3D category models. Hover to spin 360 degrees, drag to rotate, click to open category." />
+      <div ref={mountRef} className="coshop-3d-canvas" aria-label="3D category models. Drag to rotate, click to open category." />
       <div className="coshop-3d-labels">
         {CATEGORY_MODELS.map((m) => (
           <button key={m.id} type="button" onClick={() => onSelect?.(m.id)}>{m.label}</button>

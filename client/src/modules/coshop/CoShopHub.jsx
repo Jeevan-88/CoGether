@@ -48,19 +48,10 @@ const CATEGORY_PHOTO = {
 };
 const categoryPhoto = (id) => CATEGORY_PHOTO[id] || CATEGORY_PHOTO.beauty;
 
-// Curvy dripping liquid-gold letters (like molten metal type): each letter
-// wobbles on its own curve, gold drips hang off a few, shine sweeps across.
-function LiquidGoldText({ text }) {
-  return (
-    <em className="coshop-liquid-text" aria-label={text}>
-      {[...text].map((ch, i) => (
-        <span key={i} className="coshop-liquid-letter" style={{ '--i': i }} aria-hidden="true">
-          {ch === ' ' ? '\u00a0' : ch}
-          {i % 3 === 1 && ch !== ' ' && <i className="coshop-liquid-drip" />}
-        </span>
-      ))}
-    </em>
-  );
+// Static premium gold word: real letters, one calm metallic gradient.
+// No per-letter wobble, drips or shine sweep (owner: too much AI animation).
+function GoldWord({ text }) {
+  return <em className="coshop-gold-word">{text}</em>;
 }
 
 
@@ -839,14 +830,10 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className="coshop-sale-hero coshop-premium-hero" data-testid="coshop-smart-hero" aria-label="CoShop"
-          onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3));
-            e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3)); }}>
-          <div className="coshop-liquid-edge" aria-hidden="true" />
+        <section className="coshop-sale-hero coshop-premium-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
           <div className="coshop-hero-copy">
             <span className="coshop-wood-sign">CO-SHOP</span>
-            <h1>Shop<br /><LiquidGoldText text="together." /><br />Pay less.</h1>
+            <h1>Shop<br /><GoldWord text="together." /><br />Pay less.</h1>
             <p>Every store. One cart. Split with a friend.</p>
             <div className="coshop-smart-hero-ctas">
               <button type="button" className="coshop-sale-shop-btn"
@@ -972,8 +959,7 @@ export default function CoShopHub({
 
         {/* ── 4B. CATEGORIES 2x5 GRID SECTION (EXACT REPLICA OF REFERENCE SCREENSHOTS 2, 3, 4) ── */}
         <section className="coshop-3d-section" aria-label="Shop by 3D category">
-          <div className="coshop-liquid-edge" aria-hidden="true" />
-          <h2 className="coshop-gold-heading"><LiquidGoldText text="Pick a world." /></h2>
+          <h2 className="coshop-gold-heading"><GoldWord text="Pick a world." /></h2>
           <Suspense fallback={<div className="coshop-3d-loading">Loading 3D models…</div>}>
             <CategoryModels3D onSelect={(id) => { setActiveCuratedCategory(id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }} />
           </Suspense>
@@ -1039,7 +1025,6 @@ export default function CoShopHub({
           const pageData = paginate(items, catalogPage, 48);
           return (
         <section id="coshop-curated-products" className="coshop-storefront">
-          <div className="coshop-liquid-edge" aria-hidden="true" />
           {/* Huge category title, neighbours grey, floating 3D product */}
           <div className="coshop-huge-title" data-testid="coshop-huge-title">
             <img key={activeCat.id} src={categoryPhoto(activeCat.id)} alt=""
