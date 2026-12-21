@@ -1381,33 +1381,72 @@
 .coshop-cat-hover-video{position:absolute;object-fit:fill;opacity:0;z-index:3;
   transition:opacity .18s ease;pointer-events:none;
   filter:drop-shadow(0 18px 22px rgba(60,40,15,.28))}
+/* Registration (2026-12-21): geometry below is solved from the frame-0
+   alpha bbox with shadow tails density-trimmed (columns/rows under 5%
+   density dropped), anchored so the product bottom sits on the wooden
+   base at the flat product's bottom, height matched to the flat
+   product, centre matched — uniform scale only, element aspect always
+   equals the video aspect so nothing is stretched. Where the flat and
+   video compositions have different aspect (fitness/baby/toys spread
+   wider in the video), height is compromised toward width so the
+   product mostly stays in the card: hover/flat height at frame 0 is
+   beauty .99, women 1.04, men .99, home 1.00, fitness .89, baby .92,
+   sporting 1.00, food 1.00, toys .85, pet .99. The previous geometry
+   matched width only (shadow included), so products shrank/grew and
+   floated off the wood at hover start. */
 .coshop-cat-grid-card[data-category="beauty"] .coshop-cat-hover-video{
-  left:27.55%;top:-7.51%;width:47.54%;height:62.59%}
+  left:16.05%;top:-11.99%;width:79.75%;height:105%}
 .coshop-cat-grid-card[data-category="home"] .coshop-cat-hover-video{
-  left:26.63%;top:-4.95%;width:59.07%;height:74.71%}
+  left:19%;top:4.15%;width:71.16%;height:90%}
 .coshop-cat-grid-card[data-category="women"] .coshop-cat-hover-video{
-  left:24.13%;top:-2.11%;width:67.61%;height:107.69%}
+  left:29.22%;top:-4.04%;width:57.14%;height:91%}
 .coshop-cat-grid-card[data-category="men"] .coshop-cat-hover-video{
-  left:9.34%;top:-67.24%;width:95.9%;height:147.46%}
+  left:1.81%;top:-69.02%;width:102.76%;height:158%}
 .coshop-cat-grid-card[data-category="fitness"] .coshop-cat-hover-video{
-  left:-1.91%;top:-25.2%;width:108.32%;height:100.67%}
+  left:-12.14%;top:-19.25%;width:122.66%;height:114%}
 .coshop-cat-grid-card[data-category="baby-toddler"] .coshop-cat-hover-video{
-  left:17.05%;top:-3.59%;width:85.0%;height:70.53%}
+  left:.98%;top:1.54%;width:107.25%;height:89%}
 .coshop-cat-grid-card[data-category="sporting"] .coshop-cat-hover-video{
   left:30.4%;top:4.4%;width:59.9%;height:84.5%}
 .coshop-cat-grid-card[data-category="food-drinks"] .coshop-cat-hover-video{
-  left:-1.09%;top:-9.56%;width:97.92%;height:80.37%}
+  left:-12.08%;top:-10.74%;width:112.09%;height:92%}
 .coshop-cat-grid-card[data-category="toys-games"] .coshop-cat-hover-video{
-  left:14.13%;top:8.87%;width:89.77%;height:61.19%}
+  left:-7.45%;top:18.1%;width:120.3%;height:82%}
 .coshop-cat-grid-card[data-category="pet-supplies"] .coshop-cat-hover-video{
-  left:-10.59%;top:-12.92%;width:127.83%;height:94.71%}
+  left:-8.8%;top:-4.96%;width:129.57%;height:96%}
+/* Label pill above the hover product, as in the flat card: the empty
+   plate clipped to the pill rect (x 5.2%..per-category, y 72.8%..92.8%). */
+.coshop-cat-pill-img{position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;opacity:0;z-index:4;transition:opacity .18s ease;
+  pointer-events:none}
+.coshop-cat-grid-card[data-category="beauty"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 56.3% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="women"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 49.2% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="men"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 57.8% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="home"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 54.3% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="fitness"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 20.3% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="baby-toddler"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 29.2% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="sporting"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 28% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="food-drinks"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 32.6% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="toys-games"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 30.6% 7.2% 5.2% round 999px)}
+.coshop-cat-grid-card[data-category="pet-supplies"] .coshop-cat-pill-img{
+  clip-path:inset(72.8% 34.8% 7.2% 5.2% round 999px)}
 .coshop-cat-grid-card.is-hover-playing .coshop-cat-reference-img{opacity:0}
 .coshop-cat-grid-card.is-hover-playing .coshop-cat-empty-img,
-.coshop-cat-grid-card.is-hover-playing .coshop-cat-hover-video{opacity:1}
+.coshop-cat-grid-card.is-hover-playing .coshop-cat-hover-video,
+.coshop-cat-grid-card.is-hover-playing .coshop-cat-pill-img{opacity:1}
 .coshop-cat-grid-card .coshop-cat-reference-img{transition:opacity .18s ease;border-radius:inherit}
 .coshop-pixel-root .coshop-cat-grid-card:hover .coshop-cat-reference-img{transform:none}
 .coshop-pixel-root .coshop-cat-grid-card{overflow:visible}
 .coshop-pixel-root .coshop-cat-grid-card.is-hover-playing{z-index:30}
 @media(prefers-reduced-motion:reduce){
-  .coshop-cat-empty-img,.coshop-cat-hover-video{display:none}
+  .coshop-cat-empty-img,.coshop-cat-hover-video,.coshop-cat-pill-img{display:none}
 }

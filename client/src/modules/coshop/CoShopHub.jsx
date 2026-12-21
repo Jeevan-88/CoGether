@@ -1110,6 +1110,11 @@ export default function CoShopHub({
                       className="coshop-cat-hover-video"
                       src={`/coshop/reference/cat-${cat.id}-hover.webm${HOVER_VIDEO_CATS[cat.id]}`}
                       muted loop playsInline preload="metadata" aria-hidden="true" />
+                    {/* Label pill stays on top of the hover product, exactly
+                        as in the flat card (same empty-plate image, clipped
+                        to the pill), so registering the product to the flat
+                        position never covers the category name. */}
+                    <img src={`/coshop/reference/cat-${cat.id}-empty.webp?v=4`} alt="" aria-hidden="true" className="coshop-cat-pill-img" loading="lazy" />
                   </>
                 )}
               </div>
