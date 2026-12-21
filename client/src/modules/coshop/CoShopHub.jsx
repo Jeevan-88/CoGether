@@ -20,6 +20,7 @@ const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
 const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
 const CategoryModels3D = lazy(() => import('./components/CategoryModels3D.jsx'));
+const CategorySpin360 = lazy(() => import('./components/CategorySpin360.jsx'));
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -146,6 +147,10 @@ export default function CoShopHub({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
+  const [spinCat, setSpinCat] = useState(null);
+  const spinTouchRef = useRef(null);
+  const reducedMotion = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // Filter & Sort State
   const [selectedRetailers, setSelectedRetailers] = useState([]);
@@ -384,6 +389,23 @@ export default function CoShopHub({
       </Suspense>
     );
   }
+
+
+// Transparent 360 spin per category card: existing GLBs where the card
+// product already had one, generated GLBs for the rest. size/offset place
+// the model over the photographed product's position in the card.
+const CATEGORY_SPIN = {
+  beauty: { url: '/coshop/models/category/lipstick.glb', size: 4.3, offsetX: 0.8 },
+  women: { url: '/coshop/room-models/women_couture_dress.glb', size: 4.6 },
+  men: { url: '/coshop/models/category/shirt.glb', size: 4.4 },
+  home: { url: '/coshop/room-models/home_armchair.glb', size: 4.6 },
+  fitness: { url: '/coshop/models/category/yoga-mat.glb', size: 5.0, offsetX: 0.3 },
+  'baby-toddler': { url: '/coshop/models/category/teddy.glb', size: 4.3, offsetX: -0.8 },
+  sporting: { url: '/coshop/models/category/bat.glb', size: 4.8, tiltZ: -0.5 },
+  'food-drinks': { url: '/coshop/models/category/almond-bowl.glb', size: 4.3 },
+  'toys-games': { url: '/coshop/models/category/controller.glb', size: 4.8, offsetX: -0.4 },
+  'pet-supplies': { url: '/coshop/models/category/collar.glb', size: 4.3, offsetX: 0.4 },
+};
 
   // 7 category pills with original CoShop 3D-style SVG artwork
   // (CategoryArt3D) in a changed palette — same size/placement as before.
@@ -1040,16 +1062,39 @@ export default function CoShopHub({
             ].map((cat) => (
               <div
                 key={cat.id}
-                className="coshop-cat-grid-card"
+                className={`coshop-cat-grid-card${spinCat === cat.id ? ' is-spinning' : ''}`}
                 data-category={cat.id}
                 data-hover-art="true"
+                role="button"
+                tabIndex={0}
+                aria-label={`${cat.name} category`}
                 style={{ backgroundColor: cat.color }}
+                onPointerEnter={(e) => {
+                  if (reducedMotion || e.pointerType === 'touch') return;
+                  fetch(CATEGORY_SPIN[cat.id].url).catch(() => {});
+                  setSpinCat(cat.id);
+                }}
+                onPointerLeave={() => setSpinCat((c) => (c === cat.id ? null : c))}
+                onFocus={() => { if (!reducedMotion) setSpinCat(cat.id); }}
+                onBlur={() => setSpinCat((c) => (c === cat.id ? null : c))}
+                onTouchStart={() => { spinTouchRef.current = cat.id; if (!reducedMotion) setSpinCat(cat.id); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
                 onClick={() => {
+                  // Touch: first tap spins the product, second tap opens.
+                  if (spinTouchRef.current === cat.id && spinCat === cat.id && !reducedMotion) {
+                    spinTouchRef.current = null;
+                    return;
+                  }
                   setActiveCuratedCategory(cat.id);
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
                 <img src={`/coshop/reference/cat-${cat.id}.webp`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
+                {spinCat === cat.id && !reducedMotion && (
+                  <Suspense fallback={null}>
+                    <CategorySpin360 {...CATEGORY_SPIN[cat.id]} />
+                  </Suspense>
+                )}
               </div>
             ))}
           </div>
