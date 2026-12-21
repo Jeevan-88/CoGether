@@ -298,7 +298,35 @@ class ProfileService {
     let newNormalized = current.username.toLowerCase();
 
     if (updates.username !== undefined && String(updates.username).trim().replace(/^@+/, '').toLowerCase() !== current.username.toLowerCase()) {
-      throw new Error('USERNAME_IMMUTABLE');
+      // Signup creates the profile with an auto-generated placeholder handle.
+      // The username the person picks during onboarding (Step 4) is applied
+      // once, at identity confirm (completeOnboarding), while onboarding is
+      // still incomplete. After onboarding the handle is permanent.
+      let onboardingIncomplete = false;
+      if (updates.completeOnboarding === true) {
+        try {
+          const state = await client.query(
+            'SELECT onboarding_completed FROM identity.users WHERE id = $1',
+            [userId]
+          );
+          onboardingIncomplete = state.rows.length > 0 && state.rows[0].onboarding_completed !== true;
+        } catch {
+          onboardingIncomplete = false;
+        }
+      }
+      if (!onboardingIncomplete) {
+        throw new Error('USERNAME_IMMUTABLE');
+      }
+      const valid = this.validateUsername(updates.username);
+      if (!valid.valid) {
+        throw new Error(valid.error);
+      }
+      const available = await this.isUsernameAvailable(valid.normalized, userId, client);
+      if (!available) {
+        throw new Error('USERNAME_ALREADY_TAKEN');
+      }
+      newUsername = valid.cleanUsername;
+      newNormalized = valid.normalized;
     }
 
     const firstName = updates.firstName !== undefined

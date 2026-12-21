@@ -845,7 +845,7 @@ export default function AuthModal({
     const cleanHandle = username.trim().replace(/^@+/, '');
     const finalAvatarConfig = avatarConfig || manifest?.defaults || {};
 
-    const res = await updateProfile({
+    let res = await updateProfile({
       firstName: cleanFirst,
       lastName: cleanLast,
       displayName: combinedDisplay,
@@ -854,13 +854,34 @@ export default function AuthModal({
       completeOnboarding: true
     });
 
+    // Older backends reject the onboarding username because signup already
+    // created a placeholder handle. Never trap the person on this screen:
+    // retry without the username so Confirm still completes with the
+    // username already on the account.
+    if (!res.success && res.error === 'USERNAME_IMMUTABLE') {
+      res = await updateProfile({
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        displayName: combinedDisplay,
+        avatarConfig: finalAvatarConfig,
+        completeOnboarding: true
+      });
+      if (res.success && res.profile?.username) {
+        setUsername(res.profile.username);
+      }
+    }
+
     setLoading(false);
 
     if (!res.success) {
       if (res.error === 'USERNAME_ALREADY_TAKEN') {
         setError('That username was just claimed by someone else. Please pick a new handle.');
+      } else if (res.error === 'USERNAME_IMMUTABLE') {
+        setError('Your username is already set and cannot be changed. Tap Confirm again to continue with your current username.');
+      } else if (res.message && !/^[A-Z][A-Z0-9_]+$/.test(res.message)) {
+        setError(res.message);
       } else {
-        setError(res.message || res.error || 'Failed to save your profile. Please try again.');
+        setError('Failed to save your profile. Please try again.');
       }
       return;
     }

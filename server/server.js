@@ -1842,7 +1842,21 @@ app.patch('/api/v1/me/profile', authenticateToken, requireMember, async (req, re
     res.json({ success: true, profile, ...(onboardingCompleted !== undefined ? { onboardingCompleted } : {}) });
   } catch (err) {
     const status = err.message === 'USERNAME_ALREADY_TAKEN' ? 409 : 400;
-    res.status(status).json({ success: false, error: err.message });
+    const messages = {
+      USERNAME_IMMUTABLE: 'Your username is already set and cannot be changed. Everything else was kept — tap Confirm again to continue with your current username.',
+      USERNAME_ALREADY_TAKEN: 'That username was just claimed by someone else. Please pick a new handle.',
+      USERNAME_REQUIRED: 'Please choose a username.',
+      USERNAME_TOO_SHORT: 'Username must be at least 3 characters.',
+      USERNAME_TOO_LONG: 'Username cannot exceed 30 characters.',
+      USERNAME_INVALID_CHARS: 'Letters, numbers and underscores only.',
+      USERNAME_RESERVED: 'That handle is reserved. Please choose another.',
+      PROFILE_NOT_FOUND: 'We could not find your profile. Please sign in again.'
+    };
+    res.status(status).json({
+      success: false,
+      error: err.message,
+      message: messages[err.message] || 'Failed to save your profile. Please try again.'
+    });
   }
 });
 
