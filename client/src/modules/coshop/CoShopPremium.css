@@ -1092,29 +1092,79 @@
 .coshop-pixel-root .coshop-huge-title{align-items:stretch}
 .coshop-pixel-root .coshop-category-head-row{justify-content:flex-start;width:100%}
 .coshop-pixel-root .coshop-huge-title h2{margin:0;flex:none}
-/* Catalogue = wooden furniture shelf (image-9117a7ef): walnut slat
-   pillars, warm LED glow under a continuous thick shelf plank per row,
-   cream cards 4-up. */
-.coshop-pixel-root .coshop-product-grid{
-  gap:64px clamp(18px,2vw,34px);
-  padding:36px clamp(44px,4.5vw,84px) 56px;border-radius:18px;
-  background:
-    repeating-linear-gradient(90deg,#5d3717 0 7px,#8a5527 7px 13px,#6e421e 13px 20px) left top/54px 100% no-repeat,
-    repeating-linear-gradient(90deg,#5d3717 0 7px,#8a5527 7px 13px,#6e421e 13px 20px) right top/54px 100% no-repeat,
-    linear-gradient(180deg,#f3e3c8,#ecd9b8 55%,#f6e8d2);
-  box-shadow:inset 0 0 0 1px rgba(112,67,35,.4),inset 0 24px 44px rgba(255,176,72,.20),0 30px 60px rgba(90,55,20,.18)}
-.coshop-pixel-root .coshop-shop-card{border-radius:26px;overflow:visible;
-  box-shadow:0 24px 44px rgba(90,55,20,.22),inset 0 1px 0 #fff}
-.coshop-pixel-root .coshop-shop-card-img{aspect-ratio:4/3;border-radius:26px 26px 0 0;background:#f1e2cb}
-.coshop-pixel-root .coshop-shop-card-img img{width:100%;height:100%;object-fit:cover}
-.coshop-pixel-root .coshop-shop-card::after{
-  left:calc(-1 * clamp(18px,2vw,34px));right:calc(-1 * clamp(18px,2vw,34px));
-  bottom:-38px;height:28px;border-radius:5px;z-index:3;
-  background:linear-gradient(180deg,#c98d4e 0,#9c6530 22%,#7a4a22 62%,#59331a 100%);
-  box-shadow:inset 0 2px 0 rgba(255,236,200,.85),inset 0 -3px 0 rgba(43,24,10,.55),
-    0 14px 26px rgba(255,166,54,.55),0 22px 34px rgba(90,55,20,.35)}
+/* Catalogue cupboard (owner 2026-12-21): keep the EXACT reference image
+   as the plate and overlay live cards on top — no reconstructed wooden
+   surfaces. Plate = catalogue-cupboard-plate.webp (reference
+   image-9117a7ef; walnut cupboard/shelves/LED/plants/marble pixel-exact,
+   only the 8 reference card faces blanked underneath the overlay).
+   Each bay of 8 live cards sits on one plate at the measured card slots:
+   cols x/w 141/345 529/339 904/343 1291/337, rows y/h 28/374 456/373
+   on 1742x903. Bays stack, so every 2 rows get the real cupboard. */
+.coshop-pixel-root .coshop-shop-card::after,
+.coshop-pixel-root .coshop-shop-card-img::after{display:none!important}
+@media(min-width:1025px){
+  .coshop-pixel-root .coshop-product-grid{
+    display:block;width:100vw;max-width:none;
+    margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    padding:0;gap:0;border-radius:0;background:none;box-shadow:none}
+  .coshop-pixel-root .coshop-cupboard-bay{
+    position:relative;aspect-ratio:1742/903;container-type:inline-size;
+    background:url('/coshop/catalogue-cupboard-plate.webp') center/100% 100% no-repeat}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card{
+    position:absolute;margin:0;display:flex;flex-direction:column;overflow:hidden;
+    border-radius:1.5cqw;background:#fffdf7;
+    box-shadow:0 1.2cqw 2.4cqw rgba(90,55,20,.20),inset 0 1px 0 #fff}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(4n+1){left:8.094%;width:19.805%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(4n+2){left:30.367%;width:19.460%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(4n+3){left:51.895%;width:19.690%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(4n+4){left:74.109%;width:19.345%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(-n+4){top:3.101%;height:41.417%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card:nth-child(n+5){top:50.498%;height:41.306%}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-img{
+    flex:1 1 auto;min-height:0;aspect-ratio:auto;border-radius:0;
+    background:linear-gradient(180deg,#f7ecd9,#f3e3c8)}
+  /* contain, not cover: whole product staged on cream like the reference,
+     never cropped by the wide slot */
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-img img{width:100%;height:100%;object-fit:contain}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-heart{
+    top:.7cqw;right:.7cqw;width:clamp(30px,2cqw,38px);height:clamp(30px,2cqw,38px)}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-info{
+    flex:none;display:flex;flex-direction:column;padding:.55cqw .85cqw .7cqw}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-brand{font-size:clamp(10px,.69cqw,12.5px)}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-card-info h3{
+    font-size:clamp(12.5px,.9cqw,16px);min-height:2.7em;margin:.15cqw 0 0}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-price-row{margin:.3cqw 0 .45cqw}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-price-row strong{font-size:clamp(15px,1.12cqw,20px)}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-add{
+    align-self:flex-start;padding:.5cqw 1.1cqw;min-height:2.05cqw;
+    font-size:clamp(12px,.8cqw,14.5px)}
+  .coshop-pixel-root .coshop-cupboard-bay .coshop-shop-buy{
+    margin-top:.45cqw;padding:.5cqw;min-height:2.05cqw;
+    display:grid;place-items:center;font-size:clamp(12px,.8cqw,14.5px)}
+}
+/* Small screens: 4-across overlay would be unreadable, so cards go 2-up
+   over the same exact plate (wood pillars/shelves visible around them),
+   still no reconstructed wood. */
+@media(max-width:1024px){
+  .coshop-pixel-root .coshop-product-grid{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:36px 14px;padding:30px 34px 44px;border-radius:0;
+    width:100vw;max-width:none;
+    margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);
+    background:url('/coshop/catalogue-cupboard-plate.webp') center top/100% auto repeat-y;
+    box-shadow:none}
+  .coshop-pixel-root .coshop-cupboard-bay{display:contents}
+  .coshop-pixel-root .coshop-shop-card{border-radius:22px;overflow:hidden;
+    box-shadow:0 18px 36px rgba(90,55,20,.24),inset 0 1px 0 #fff}
+  .coshop-pixel-root .coshop-shop-card-img{aspect-ratio:4/3;border-radius:0;
+    background:linear-gradient(180deg,#f7ecd9,#f3e3c8)}
+  .coshop-pixel-root .coshop-shop-card-img img{width:100%;height:100%;object-fit:contain}
+  .coshop-pixel-root .coshop-shop-card-info{padding:12px 14px 14px}
+  .coshop-pixel-root .coshop-shop-brand{font-size:11px;letter-spacing:.04em;white-space:nowrap}
+  .coshop-pixel-root .coshop-shop-card-info h3{min-height:2.7em;font-size:14.5px}
+  .coshop-pixel-root .coshop-shop-add,.coshop-pixel-root .coshop-shop-buy{
+    font-size:13.5px;padding:10px 8px;white-space:nowrap}
+}
 @media(max-width:700px){
-  .coshop-pixel-root .coshop-product-grid{gap:52px 12px;padding:24px 30px 44px;
-    background-size:26px 100%,26px 100%,auto}
-  .coshop-pixel-root .coshop-shop-card::after{left:-12px;right:-12px;bottom:-32px;height:22px}
+  .coshop-pixel-root .coshop-product-grid{gap:30px 12px;padding:24px 30px 40px}
 }

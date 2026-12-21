@@ -1107,8 +1107,13 @@ export default function CoShopHub({
             <label>Sort<select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="relevance">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
             <span className="coshop-lux-count">{items.length.toLocaleString('en-IN')} picks</span>
           </div>
+          {/* Catalogue cupboard: exact reference image as the plate
+              (catalogue-cupboard-plate.webp), live cards overlaid on its
+              8 card slots per bay — no reconstructed wooden surfaces. */}
           <div className="coshop-product-grid">
-            {pageData.items.map((prod) => (
+            {Array.from({ length: Math.ceil(pageData.items.length / 8) }, (_, bay) => (
+            <div className="coshop-cupboard-bay" key={bay}>
+            {pageData.items.slice(bay * 8, bay * 8 + 8).map((prod) => (
               <article key={prod.id} className="coshop-shop-card" data-testid="coshop-catalog-card"
                 onClick={() => openProductDetailPage(prod)}>
                 <div className="coshop-shop-card-img">
@@ -1149,6 +1154,8 @@ export default function CoShopHub({
                   </a>
                 </div>
               </article>
+            ))}
+            </div>
             ))}
             {items.length === 0 && (
               <p className="coshop-shop-empty" data-testid="coshop-catalog-empty">
