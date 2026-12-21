@@ -151,22 +151,36 @@ export default function CoShopHub({
   const [beautyPlaying, setBeautyPlaying] = useState(false);
   const beautyVideoRef = useRef(null);
   const beautyTouchTapRef = useRef(false);
+  const beautyHoverRef = useRef(false);
   const startBeautyVideo = () => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const v = beautyVideoRef.current;
     if (!v) return;
-    if (!v.src) v.src = '/coshop/reference/cat-beauty-hover.webm';
-    v.currentTime = 0;
+    beautyHoverRef.current = true;
+    // React's muted prop does not reliably set the property before
+    // autoplay checks in every browser; set it directly.
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    // Versioned URL: a hover during the deploy window cached the SPA
+    // HTML fallback for the bare .webm URL, which then never plays.
+    if (!v.src) v.src = '/coshop/reference/cat-beauty-hover.webm?v=2';
+    // Seeking before metadata loads can abort the play() in some
+    // browsers; only rewind once the video is actually seekable.
+    if (v.readyState > 0 && v.currentTime > 0.05) v.currentTime = 0;
     setBeautyPlaying(true);
-    v.play().catch(() => {});
+    const attempt = () => { if (beautyHoverRef.current) v.play().catch(() => {}); };
+    attempt();
+    if (v.paused) v.addEventListener('canplay', attempt, { once: true });
   };
   const stopBeautyVideo = () => {
     // Touch taps fire a synthetic mouseleave right after click; on
     // hover-less devices the video keeps playing until the next tap.
     if (window.matchMedia('(hover: none)').matches) return;
+    beautyHoverRef.current = false;
     const v = beautyVideoRef.current;
     setBeautyPlaying(false);
-    if (v) { v.pause(); v.currentTime = 0; }
+    if (v) { v.pause(); if (v.readyState > 0) v.currentTime = 0; }
   };
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
 
@@ -1089,8 +1103,10 @@ export default function CoShopHub({
                 {cat.id === 'beauty' && (
                   <>
                     <img src="/coshop/reference/cat-beauty-empty.webp" alt="" aria-hidden="true" className="coshop-beauty-empty-img" loading="lazy" />
-                    <video ref={beautyVideoRef} className="coshop-beauty-hover-video"
-                      muted loop playsInline preload="none" aria-hidden="true" />
+                    <video ref={(el) => { beautyVideoRef.current = el; if (el) { el.muted = true; el.defaultMuted = true; } }}
+                      className="coshop-beauty-hover-video"
+                      src="/coshop/reference/cat-beauty-hover.webm?v=2"
+                      muted loop playsInline preload="metadata" aria-hidden="true" />
                   </>
                 )}
               </div>
