@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-test('coshop storefront: sale hero, huge title, filters, cards, smart cart', async ({ page }) => { test.setTimeout(120000);
+test('coshop storefront: sale hero, huge title, filters, cards, smart cart', async ({ page }) => { test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Legacy stored cart (pre-fix Rs135000 + legging thumb) must self-heal.
   await page.addInitScript(() => localStorage.setItem('coshop-cart', JSON.stringify([
@@ -16,7 +16,15 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   expect(heroBox.y).toBeLessThan(700);
   // No disclosure wall up top
   await expect(page.locator('header')).not.toContainText('Affiliate disclosure');
+  await page.waitForTimeout(3500); // GLB models load + first frames
+  await expect(page.getByTestId('coshop-hero-3d')).toBeVisible();
+  await expect(page.locator('[data-testid="coshop-hero-3d"] canvas')).toHaveCount(1);
   await hero.screenshot({ path: 'workspace/coplay-screenshots/coshop-landing-top.png', timeout: 30000 });
+  await page.getByTestId('coshop-3d-strip').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId('coshop-3d-strip')).toContainText('Beauty');
+  await expect(page.getByTestId('coshop-3d-strip')).toContainText('Sporting');
+  await page.getByTestId('coshop-3d-strip').screenshot({ path: 'workspace/coplay-screenshots/coshop-3d-models.png', timeout: 30000 });
   await page.screenshot({ path: 'workspace/coplay-screenshots/coshop-header.png', timeout: 30000, clip: { x: 0, y: 0, width: 1440, height: 260 } });
   // Huge category title + filters + proper cards
   await page.getByTestId('coshop-huge-title').scrollIntoViewIfNeeded();

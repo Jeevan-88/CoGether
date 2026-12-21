@@ -18,6 +18,7 @@ const CoShopRoom = lazy(() => import('./components/CoShopRoom.jsx'));
 const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'));
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
 const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
+const CategoryModels3D = lazy(() => import('./components/CategoryModels3D.jsx'));
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -828,7 +829,7 @@ export default function CoShopHub({
             e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3)); }}>
           <div className="coshop-hero-copy">
             <span className="coshop-hero-eyebrow">CoShop</span>
-            <h1>Shop <em>together.</em><br />Pay less.</h1>
+            <h1>Shop <em className="coshop-gold-text" data-text="together.">together.</em><br />Pay less.</h1>
             <p>Every store. One cart. Split with a friend.</p>
             <div className="coshop-smart-hero-ctas">
               <button type="button" className="coshop-sale-shop-btn"
@@ -846,13 +847,11 @@ export default function CoShopHub({
               <span className="coshop-duo-arrow">→</span>
             </button>
           </div>
-          <div className="coshop-hero-stage" aria-hidden="true">
-            <div className="coshop-liquid-gold" />
-            <div className="coshop-stage-ring" />
-            <img className="coshop-stage-main" src="/coshop/products/unique/extra-red-heels.webp" alt="" />
-            <img className="coshop-stage-card a" src="/coshop/products/glow-serum-propolis-niacinamide-1-front.webp" alt="" />
-            <img className="coshop-stage-card b" src="/coshop/products/unique/electronics-noise-cancelling-headphones.webp" alt="" />
-            <span className="coshop-stage-chip">₹1,350</span>
+          <div className="coshop-hero-stage">
+            <Suspense fallback={<div className="coshop-3d-loading">Loading 3D…</div>}>
+              <CategoryModels3D variant="hero" onSelect={(id) => { setActiveCuratedCategory(id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }} />
+            </Suspense>
+            <span className="coshop-stage-chip">Drag · 360°</span>
           </div>
         </section>
       )}
@@ -955,6 +954,13 @@ export default function CoShopHub({
         )}
 
         {/* ── 4B. CATEGORIES 2x5 GRID SECTION (EXACT REPLICA OF REFERENCE SCREENSHOTS 2, 3, 4) ── */}
+        <section className="coshop-3d-section" aria-label="Shop by 3D category">
+          <h2 className="coshop-gold-heading"><span className="coshop-gold-text" data-text="Pick a world.">Pick a world.</span></h2>
+          <Suspense fallback={<div className="coshop-3d-loading">Loading 3D models…</div>}>
+            <CategoryModels3D onSelect={(id) => { setActiveCuratedCategory(id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }} />
+          </Suspense>
+        </section>
+
         <section className="coshop-categories-grid-section" data-testid="categories-grid-section">
           <div className="coshop-section-title-wrap">
             <h2 className="coshop-categories-heading">
