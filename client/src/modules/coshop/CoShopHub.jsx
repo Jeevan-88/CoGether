@@ -1012,12 +1012,6 @@ export default function CoShopHub({
         )}
 
         {/* ── 4B. CATEGORIES 2x5 GRID SECTION (EXACT REPLICA OF REFERENCE SCREENSHOTS 2, 3, 4) ── */}
-        <section className="coshop-3d-section" aria-label="Shop by 3D category">
-          <h2 className="coshop-gold-heading"><GoldWord text="Pick a world." /></h2>
-          <Suspense fallback={<div className="coshop-3d-loading">Loading 3D models…</div>}>
-            <CategoryModels3D onSelect={(id) => { setActiveCuratedCategory(id); document.getElementById('coshop-curated-products')?.scrollIntoView({ behavior: 'smooth' }); }} />
-          </Suspense>
-        </section>
 
         <section className="coshop-categories-grid-section" data-testid="categories-grid-section">
           <div className="coshop-section-title-wrap">
@@ -1051,12 +1045,7 @@ export default function CoShopHub({
                   document.querySelector('[data-testid="banner-carousel-section"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
-                <span className="coshop-cat-grid-label"><cat.Icon size={17} strokeWidth={2.1} />{cat.name}</span>
-                <div className="coshop-cat-art-clip">
-                  <div className="coshop-cat-art-inner">
-                    <img src={categoryPhoto(cat.id)} alt={cat.name} className="coshop-cat-photo" loading="lazy" />
-                  </div>
-                </div>
+                <img src={`/coshop/reference/cat-${cat.id}.webp`} alt={cat.name} className="coshop-cat-reference-img" loading="lazy" />
               </div>
             ))}
           </div>
@@ -1081,9 +1070,15 @@ export default function CoShopHub({
         <section id="coshop-curated-products" className="coshop-storefront">
           {/* Huge category title, neighbours grey, floating 3D product */}
           <div className="coshop-huge-title" data-testid="coshop-huge-title">
-            <img key={activeCat.id} src={categoryPhoto(activeCat.id)} alt=""
-              className="coshop-huge-float" aria-hidden="true" />
-            <h2>{activeCat.label}</h2>
+            <div className="coshop-category-head-row">
+              <h2>{activeCat.label}</h2>
+              <form className="coshop-inline-search" onSubmit={handleSearchSubmit}>
+                <Search size={20} strokeWidth={2.2} />
+                <input type="text" placeholder="What are you shopping for today?"
+                  value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} aria-label="Search products" />
+                <button type="submit" aria-label="Search"><ArrowRight size={18} strokeWidth={2.4} /></button>
+              </form>
+            </div>
             <div className="coshop-cat-switch">
               {catList.map((c) => (
                 <button key={c.id} type="button" className={c.id === activeCat.id ? 'on' : ''}
@@ -1180,27 +1175,6 @@ export default function CoShopHub({
       )}
 
       </main>
-
-      {/* ── TRANSLUCENT FLOATING BOTTOM SEARCH BAR (REVEALED AFTER SCROLLING PAST HEADER) ── */}
-      <div className={`coshop-translucent-search-pill-wrap ${showBottomSearchPill ? 'is-visible' : ''}`} data-testid="translucent-bottom-search-pill">
-        <form onSubmit={handleSearchSubmit} className="coshop-translucent-search-form">
-          <input
-            type="text"
-            data-testid="bottom-search-input"
-            className="coshop-translucent-search-input"
-            placeholder="What are you shopping for today?"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <button
-            type="submit"
-            className="coshop-translucent-search-btn"
-            aria-label="Submit search"
-          >
-            <ArrowRight size={18} strokeWidth={2.4} />
-          </button>
-        </form>
-      </div>
 
       {/* ── /go/<slug> resolution panel: disclosure + honest link state ── */}
       {goSlug && (() => {

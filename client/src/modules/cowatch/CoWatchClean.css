@@ -774,3 +774,6 @@
   .cw2-group-count{display:none}
   .cw2-face.waiting .cw2-face-name{display:none}
 }
+/* Audit fix: duplicate CoWatch logo (sidebar + top nav) on desktop */
+@media(min-width:861px){.cw2-nav-logo{display:none!important}}
+@media(max-width:860px){.cw2-nav-logo{display:inline-flex!important}}

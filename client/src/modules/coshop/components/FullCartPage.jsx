@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, MoreHorizontal, Plus, Minus, ArrowRight, Check } from 'lucide-react';
+import { Trash2, MoreHorizontal, Plus, Minus, ArrowRight, Check, ShoppingCart, Truck, Package, ShieldCheck, Heart } from 'lucide-react';
 import './FullCartPage.css';
 
 
@@ -44,9 +44,15 @@ export default function FullCartPage({
     }
   };
 
+  const allItems = groups.flatMap((g) => g.items);
+  const totalCountAll = allItems.reduce((n, it) => n + it.quantity, 0);
+  const grandTotal = allItems.reduce((sum, it) => sum + it.price * it.quantity, 0);
+  const fmt = (v) => '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (
     <div className="coshop-full-cart-page" data-testid="coshop-full-cart-page">
-      <h1 className="coshop-cart-main-heading">Your cart</h1>
+      <div className="coshop-cart-head"><ShoppingCart size={40} strokeWidth={1.8} />
+        <div><h1 className="coshop-cart-main-heading">Your Cart <span>({totalCountAll})</span></h1>
+        <p>Review your items and proceed to checkout.</p></div></div>
 
       <div className="coshop-cart-grid-layout">
         {/* Left Column: Multi-Store Carts */}
@@ -153,8 +159,17 @@ export default function FullCartPage({
           })}
         </div>
 
-        {/* Right Column: "You might also like" Card */}
         <div className="coshop-cart-recom-col">
+          <div className="coshop-order-summary">
+            <h2>Order Summary</h2>
+            <div className="coshop-summary-row"><span>Subtotal ({totalCountAll} {totalCountAll === 1 ? 'item' : 'items'})</span><strong>{fmt(grandTotal)}</strong></div>
+            <div className="coshop-summary-row"><span>Delivery</span><strong className="coshop-free">Free</strong></div>
+            <div className="coshop-summary-row coshop-summary-total"><span>Total</span><strong>{fmt(grandTotal)}</strong></div>
+            <button type="button" className="coshop-store-checkout-btn" disabled={groups.length === 0}
+              onClick={() => groups[0] && onCheckoutGroup && onCheckoutGroup(groups[0])}>
+              Proceed to Checkout <ArrowRight size={18} /></button>
+            <p className="coshop-secure-note"><ShieldCheck size={17} /> Secure and encrypted checkout</p>
+          </div>
           <div className="coshop-recom-card">
             <h2 className="coshop-recom-card-title">You might also like</h2>
             
@@ -196,6 +211,11 @@ export default function FullCartPage({
             </div>
           </div>
         </div>
+      </div>
+      <div className="coshop-cart-trustbar">
+        <span><Truck size={26} /><b>Free Delivery<small>On all orders</small></b></span>
+        <span><Package size={26} /><b>Easy Returns<small>Within 7 days</small></b></span>
+        <span><ShieldCheck size={26} /><b>Secure Payments<small>100% protected</small></b></span>
       </div>
     </div>
   );
