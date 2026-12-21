@@ -187,11 +187,29 @@ export default function CoShopHub({
   const [showBottomSearchPill, setShowBottomSearchPill] = useState(false);
   useEffect(() => {
     const onScroll = () => {
-      setShowBottomSearchPill(window.scrollY > 170);
+      // The pill is fixed bottom-centre; while the category/subcategory
+      // chip rows pass underneath it, it covers chips people are trying
+      // to tap. Yield (hide) until the rows have scrolled clear.
+      const pill = {
+        top: window.innerHeight - 76, bottom: window.innerHeight - 24,
+        left: window.innerWidth / 2 - 260, right: window.innerWidth / 2 + 260,
+      };
+      const chipsCovered = [...document.querySelectorAll(
+        '.coshop-cat-switch, .coshop-subcat-row'
+      )].some((el) => {
+        const b = el.getBoundingClientRect();
+        return b.left < pill.right && b.right > pill.left
+          && b.top < pill.bottom && b.bottom > pill.top;
+      });
+      setShowBottomSearchPill(window.scrollY > 170 && !chipsCovered);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   // Helper to open any curated/showroom product in the detailed PDP view
