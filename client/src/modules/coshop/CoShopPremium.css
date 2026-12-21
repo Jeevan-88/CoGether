@@ -664,3 +664,19 @@
   box-shadow:0 26px 56px rgba(70,50,20,.18)}
 .coshop-pixel-root .coshop-header-inner .coshop-cat-label{color:#f3e2c2!important}
 .coshop-pixel-root .coshop-logo-text,.coshop-pixel-root .coshop-brand-name{color:#f3e2c2!important;background:none!important;-webkit-text-fill-color:#f3e2c2}
+
+/* Master luxury pass: exact palette, living hero, shelf depth, filters */
+.coshop-pixel-root{--cs-emerald:#063B26;--cs-forest:#0B5135;--cs-champagne:#C6A15B;--cs-ivory:#F8F5EF;--cs-marble:#EEE8DC;--cs-walnut:#704323;--cs-ink:#17251C}
+.coshop-reference-hero{--hx:0;--hy:0;overflow:hidden;background:var(--cs-marble)}
+.coshop-reference-hero-img{transform:scale(1.035) translate(calc(var(--hx)*-14px),calc(var(--hy)*-10px));transition:transform 1.2s cubic-bezier(.22,1,.36,1);will-change:transform}
+.coshop-hero-light{position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(420px 260px at calc(50% + var(--hx)*30%) calc(38% + var(--hy)*24%),rgba(255,246,214,.34),transparent 65%);mix-blend-mode:soft-light;transition:background .8s}
+.coshop-lux-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 22px}
+.coshop-lux-filters label{display:flex;align-items:center;gap:8px;font:600 13px/1 inherit;color:var(--cs-emerald);background:rgba(248,245,239,.9);border:1px solid rgba(198,161,91,.55);border-radius:999px;padding:7px 8px 7px 14px;box-shadow:0 6px 18px rgba(6,59,38,.06)}
+.coshop-lux-filters select{border:0;background:transparent;font:inherit;color:var(--cs-ink);cursor:pointer;min-height:32px}
+.coshop-lux-filters select:focus-visible,.coshop-pixel-root button:focus-visible,.coshop-pixel-root a:focus-visible{outline:2px solid var(--cs-champagne);outline-offset:2px}
+.coshop-lux-count{margin-left:auto;color:rgba(23,37,28,.55);font-size:13px;font-weight:600}
+.coshop-pixel-root .coshop-categories-heading,.coshop-pixel-root .coshop-huge-title h2{font-family:Georgia,'Times New Roman',serif;font-weight:600;color:var(--cs-emerald)}
+.coshop-pixel-root .coshop-shop-card{border:1px solid rgba(198,161,91,.45);background:linear-gradient(180deg,#fffdf8,var(--cs-ivory));box-shadow:0 18px 38px rgba(112,67,35,.14),inset 0 1px 0 #fff}
+.coshop-pixel-root .coshop-shop-card::after{background:linear-gradient(180deg,#8a5a33,var(--cs-walnut) 55%,#4e2c14);box-shadow:0 -1px 0 rgba(198,161,91,.8),0 10px 18px rgba(78,44,20,.35)}
+@media (max-width:700px){.coshop-lux-count{display:none}.coshop-lux-filters label{flex:1}.coshop-lux-filters select{width:100%}}
+@media (prefers-reduced-motion:reduce){.coshop-reference-hero-img{transform:none;transition:none}.coshop-hero-light{display:none}}

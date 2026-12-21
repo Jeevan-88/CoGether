@@ -245,7 +245,8 @@ export default function CoShopHub({
   // Cart & Wishlist State
   const [cartItems, setCartItems] = useState(() => { try { return sanitizeCart(JSON.parse(localStorage.getItem('coshop-cart'))); } catch { return []; } });
   useEffect(() => { localStorage.setItem('coshop-cart', JSON.stringify(cartItems)); setCartCount(cartItems.reduce((n,i)=>n+(i.quantity||1),0)); }, [cartItems]);
-  const [wishlist, setWishlist] = useState([]);
+  const [wishlist, setWishlist] = useState(() => { try { return JSON.parse(localStorage.getItem('coshop-wishlist')) || []; } catch { return []; } });
+  useEffect(() => { try { localStorage.setItem('coshop-wishlist', JSON.stringify(wishlist)); } catch {} }, [wishlist]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isBagModalOpen, setIsBagModalOpen] = useState(false);
   const [isWishlistModalOpen, setIsWishlistModalOpen] = useState(false);
@@ -854,13 +855,16 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className="coshop-reference-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
+        <section className="coshop-reference-hero" data-testid="coshop-smart-hero" aria-label="CoShop"
+          onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--hx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); e.currentTarget.style.setProperty('--hy', ((e.clientY - r.top) / r.height - .5).toFixed(3)); }}
+          onMouseLeave={(e) => { e.currentTarget.style.setProperty('--hx', 0); e.currentTarget.style.setProperty('--hy', 0); }}>
           {/* Exact reference scene at full image quality. Owner rejected
               the procedural 3D remake as cheap; only the real working
               buttons overlay the image, in the reference positions. */}
           <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-green.webp"
             alt="CoShop — glossy green 3D letters above a watch, phone, headphones, earbuds and tablet on a round wooden podium"
             fetchPriority="high" />
+          <div className="coshop-hero-light" aria-hidden="true" />
           <div className="coshop-hero-topbar">
             <button type="button" className="coshop-hero-icon" aria-label="Menu" title="Menu"
               data-testid="coshop-hero-menu" aria-expanded={heroMenuOpen}
@@ -1097,6 +1101,12 @@ export default function CoShopHub({
                 onClick={() => setSubcategory(sub.name)}>{sub.name}</button>
             ))}
           </div>)}
+          <div className="coshop-lux-filters" data-testid="coshop-filters">
+            <label>Store<select aria-label="Filter by store" value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>{stores.map((st) => <option key={st} value={st}>{st === 'all' ? 'All stores' : st}</option>)}</select></label>
+            <label>Price<select aria-label="Filter by price" value={priceBand} onChange={(e) => setPriceBand(e.target.value)}><option value="all">Any price</option><option value="u1k">Under ₹1,000</option><option value="1-5k">₹1,000–5,000</option><option value="5k+">₹5,000+</option></select></label>
+            <label>Sort<select aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="relevance">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
+            <span className="coshop-lux-count">{items.length.toLocaleString('en-IN')} picks</span>
+          </div>
           <div className="coshop-product-grid">
             {pageData.items.map((prod) => (
               <article key={prod.id} className="coshop-shop-card" data-testid="coshop-catalog-card"

@@ -34,7 +34,7 @@ test('coshop storefront: sale hero, huge title, filters, cards, smart cart', asy
   await page.waitForTimeout(700);
   await page.getByTestId('coshop-huge-title').screenshot({ path: 'workspace/coplay-screenshots/coshop-huge-title.png', timeout: 30000 });
   await expect(page.locator('body')).not.toContainText('Holiday Sale');
-  await expect(page.getByTestId('coshop-filters')).toHaveCount(0);
+  await expect(page.getByTestId('coshop-filters')).toHaveCount(1);
   await expect(page.getByTestId('coshop-catalog-count')).toHaveCount(0);
   await expect(page.getByTestId('coshop-smart-panel')).toHaveCount(0);
   const cards = page.getByTestId('coshop-catalog-card');
