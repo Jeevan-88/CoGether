@@ -19,6 +19,7 @@ const ProductDetailPage = lazy(() => import('./components/ProductDetailPage.jsx'
 const FullCartPage = lazy(() => import('./components/FullCartPage.jsx'));
 const SmartShopPanel = lazy(() => import('./components/SmartShopPanel.jsx'));
 const CategoryModels3D = lazy(() => import('./components/CategoryModels3D.jsx'));
+const Hero3D = lazy(() => import('./components/Hero3D.jsx'));
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
 import { useAuth } from '../../core/AuthContext.jsx';
 import { API_URL } from '../../config/api.js';
@@ -145,6 +146,7 @@ export default function CoShopHub({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
   const [heroSearchOpen, setHeroSearchOpen] = useState(false);
+  const [hero3dLive, setHero3dLive] = useState(false);
 
   // Filter & Sort State
   const [selectedRetailers, setSelectedRetailers] = useState([]);
@@ -835,10 +837,15 @@ export default function CoShopHub({
            categories, so the landing looked unchanged. Hero + panel now
            render first, above the 3D showroom. Less text, more benefit. */}
       {activeView === 'discovery' && (
-        <section className="coshop-reference-hero" data-testid="coshop-smart-hero" aria-label="CoShop">
+        <section className={`coshop-reference-hero${hero3dLive ? ' is-3d-live' : ''}`} data-testid="coshop-smart-hero" aria-label="CoShop">
+          {/* Reference image is the poster/fallback; the same scene then
+              comes alive as real movable 3D (drag to rotate). */}
           <img className="coshop-reference-hero-img" src="/coshop/hero-coshop-green.webp"
             alt="CoShop — glossy green 3D letters above a watch, phone, headphones, earbuds and tablet on a round wooden podium"
             fetchPriority="high" />
+          <Suspense fallback={null}>
+            <Hero3D onReady={() => setHero3dLive(true)} />
+          </Suspense>
           <div className="coshop-hero-topbar">
             <button type="button" className="coshop-hero-icon" aria-label="Menu" title="Menu"
               data-testid="coshop-hero-menu" aria-expanded={heroMenuOpen}

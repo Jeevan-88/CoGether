@@ -296,7 +296,11 @@
 .coshop-reference-hero{position:relative;width:100%;aspect-ratio:1952/1088;max-height:100svh;
   overflow:hidden;background:#f4f1ea}
 .coshop-reference-hero-img{position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;object-position:center;display:block}
+  object-fit:cover;object-position:center;display:block;
+  transition:opacity .9s ease}
+.coshop-hero-3d{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .9s ease}
+.coshop-reference-hero.is-3d-live .coshop-hero-3d{opacity:1}
+.coshop-reference-hero.is-3d-live .coshop-reference-hero-img{opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .95s}
 .coshop-hero-topbar{position:absolute;top:0;left:0;right:0;z-index:5;
   display:flex;align-items:flex-start;justify-content:space-between;
   padding:clamp(14px,2.2vw,34px) clamp(18px,3vw,48px)}
@@ -341,4 +345,126 @@
   .coshop-hero-top-actions{gap:4px}
   .coshop-hero-icon svg{width:24px;height:24px}
   .coshop-hero-c{font-size:34px;top:12px}
+}
+
+/* ── Below-hero reference pages: marble + gold + wooden shelves.
+   Same identity as the 3D hero (cream wall, deep green, wood, gold).
+   Marble = layered soft veins; shelf = walnut plank with grain lines
+   and a polished top edge. Buttons keep working, only skin changes. ── */
+.coshop-pixel-root{
+  --cs-marble:
+    linear-gradient(115deg,transparent 46%,rgba(176,164,140,.16) 47%,transparent 48.5%),
+    linear-gradient(64deg,transparent 62%,rgba(212,175,55,.14) 63%,transparent 64.5%),
+    linear-gradient(158deg,transparent 24%,rgba(150,140,118,.13) 25%,transparent 26.5%),
+    linear-gradient(180deg,#fdfbf6,#f6f1e6);
+  --cs-wood:
+    repeating-linear-gradient(93deg,rgba(70,38,14,.20) 0 1px,transparent 1px 26px),
+    repeating-linear-gradient(88deg,rgba(214,160,102,.16) 0 2px,transparent 2px 41px),
+    linear-gradient(180deg,#b0713a,#8a5527 45%,#6e421e);
+  --cs-gold-line:linear-gradient(115deg,#8a5a12,#d4af37 30%,#fff3b0 50%,#d4af37 70%,#8a5a12);
+}
+.coshop-pixel-root .coshop-3d-section,
+.coshop-pixel-root .coshop-categories-grid-section,
+.coshop-pixel-root .coshop-storefront,
+.coshop-pixel-root .coshop-continue-section{
+  background:var(--cs-marble);border-radius:36px;
+  padding:clamp(24px,3.4vw,48px);margin-top:clamp(22px,3vw,40px);
+  border:1px solid rgba(212,175,55,.28);
+  box-shadow:inset 0 1px 0 #fff,0 30px 70px rgba(6,53,31,.08);
+}
+/* Categories grid: marble cards standing on a wooden shelf */
+.coshop-pixel-root .coshop-cat-grid-card{
+  background:var(--cs-marble)!important;border:1.5px solid transparent;
+  background:var(--cs-marble) padding-box,var(--cs-gold-line) border-box!important;
+  border-radius:26px;position:relative;padding-bottom:26px;
+}
+.coshop-pixel-root .coshop-cat-grid-card::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:20px;
+  background:var(--cs-wood);box-shadow:inset 0 2px 0 rgba(255,230,190,.65),0 -6px 14px rgba(70,38,14,.18);
+}
+.coshop-pixel-root .coshop-cat-grid-card:hover{transform:translateY(-4px);
+  box-shadow:0 34px 70px rgba(6,53,31,.18),0 0 0 1px rgba(212,175,55,.45)}
+.coshop-pixel-root .coshop-cat-grid-label{color:var(--cs-green)!important}
+/* Product cards on wooden shelves */
+.coshop-pixel-root .coshop-shop-card{
+  background:var(--cs-marble);border:1.5px solid transparent;
+  background:var(--cs-marble) padding-box,var(--cs-gold-line) border-box;
+  border-radius:26px;position:relative;padding-bottom:24px;
+}
+.coshop-pixel-root .coshop-shop-card::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:18px;
+  background:var(--cs-wood);box-shadow:inset 0 2px 0 rgba(255,230,190,.65),0 -6px 14px rgba(70,38,14,.16);
+}
+.coshop-pixel-root .coshop-shop-card:hover{transform:translateY(-4px);
+  box-shadow:0 36px 74px rgba(6,53,31,.18),0 0 0 1px rgba(212,175,55,.5)}
+.coshop-pixel-root .coshop-shop-card-img{background:#fff;border-bottom:1px solid rgba(212,175,55,.35)}
+.coshop-pixel-root .coshop-shop-price-row strong{
+  background:var(--cs-gold-line);-webkit-background-clip:text;background-clip:text;color:transparent}
+.coshop-pixel-root .coshop-shop-add{background:var(--cs-green)!important;color:#fff!important;
+  border-radius:999px;box-shadow:0 10px 24px rgba(6,53,31,.25)}
+.coshop-pixel-root .coshop-shop-add:hover{background:var(--cs-green2)!important;transform:translateY(-1px)}
+.coshop-pixel-root .coshop-shop-buy{border:1.5px solid transparent;border-radius:999px;color:var(--cs-green);
+  background:linear-gradient(#fff,#fff) padding-box,var(--cs-gold-line) border-box;font-weight:700}
+.coshop-pixel-root .coshop-shop-heart{background:rgba(255,255,255,.92);border:1px solid rgba(212,175,55,.55);
+  color:var(--cs-green);box-shadow:0 8px 20px rgba(6,53,31,.14)}
+.coshop-pixel-root .coshop-pagination button{background:#fff;border:1px solid rgba(212,175,55,.5);
+  color:var(--cs-green);border-radius:999px;font-weight:700}
+.coshop-pixel-root .coshop-pagination button:disabled{opacity:.4}
+/* Cart: marble gold page */
+.coshop-pixel-root .coshop-full-cart-page{background:var(--cs-marble);border-radius:36px;
+  border:1px solid rgba(212,175,55,.3);padding:clamp(22px,3.4vw,48px);
+  box-shadow:inset 0 1px 0 #fff,0 30px 70px rgba(6,53,31,.08)}
+.coshop-pixel-root .coshop-cart-main-heading{color:var(--cs-green);letter-spacing:-.03em}
+.coshop-pixel-root .coshop-store-cart-card,
+.coshop-pixel-root .coshop-empty-cart-card,
+.coshop-pixel-root .coshop-recom-card{
+  background:#fff;border:1.5px solid transparent;border-radius:28px;position:relative;padding-bottom:22px;
+  background:linear-gradient(#fff,#fff) padding-box,var(--cs-gold-line) border-box;
+  box-shadow:0 22px 52px rgba(6,53,31,.10);overflow:hidden}
+.coshop-pixel-root .coshop-store-cart-card::after,
+.coshop-pixel-root .coshop-recom-card::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:16px;background:var(--cs-wood);
+  box-shadow:inset 0 2px 0 rgba(255,230,190,.65)}
+.coshop-pixel-root .coshop-cart-item-img,.coshop-pixel-root .coshop-recom-thumb-img{
+  border-radius:18px;border:1px solid rgba(212,175,55,.4);background:#fff}
+.coshop-pixel-root .coshop-cart-item-title,.coshop-pixel-root .coshop-recom-item-title{color:var(--cs-green)}
+.coshop-pixel-root .coshop-cart-item-unit-price,.coshop-pixel-root .coshop-recom-price{
+  background:var(--cs-gold-line);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:850}
+.coshop-pixel-root .coshop-store-checkout-btn{background:var(--cs-green)!important;color:#fff!important;
+  border-radius:999px;border:0;box-shadow:0 14px 32px rgba(6,53,31,.28)}
+.coshop-pixel-root .coshop-store-checkout-btn:hover{background:var(--cs-green2)!important;transform:translateY(-1px)}
+.coshop-pixel-root .coshop-cart-qty-counter{border:1px solid rgba(212,175,55,.55);border-radius:999px;background:#fff}
+.coshop-pixel-root .coshop-cart-counter-btn{color:var(--cs-green);background:none;border:0;cursor:pointer}
+.coshop-pixel-root .coshop-cart-save-later-btn{color:rgba(6,53,31,.6);background:none;border:0;cursor:pointer}
+.coshop-pixel-root .coshop-store-badge-avatar{background:var(--cs-green);color:#fff}
+/* PDP gallery: marble stage, gold frame, wooden shelf under gallery */
+.coshop-pixel-root .coshop-pdp-container{background:var(--cs-marble);border-radius:36px;
+  border:1px solid rgba(212,175,55,.3);padding:clamp(22px,3.4vw,48px);
+  box-shadow:inset 0 1px 0 #fff,0 30px 70px rgba(6,53,31,.08)}
+.coshop-pixel-root .coshop-pdp-hero-image-wrap{background:#fff;border:1.5px solid transparent;border-radius:30px;
+  background:linear-gradient(#fff,#fff) padding-box,var(--cs-gold-line) border-box;
+  box-shadow:0 30px 70px rgba(6,53,31,.14);position:relative;overflow:hidden;padding-bottom:20px}
+.coshop-pixel-root .coshop-pdp-hero-image-wrap::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:18px;background:var(--cs-wood);
+  box-shadow:inset 0 2px 0 rgba(255,230,190,.65)}
+.coshop-pixel-root .coshop-pdp-arrow-btn{background:rgba(255,255,255,.94);border:1px solid rgba(212,175,55,.6);
+  color:var(--cs-green);box-shadow:0 12px 28px rgba(6,53,31,.16)}
+.coshop-pixel-root .coshop-pdp-swatch-img{border-radius:16px;border:1.5px solid rgba(212,175,55,.45);background:#fff}
+.coshop-pixel-root .coshop-pdp-current-price{
+  background:var(--cs-gold-line);-webkit-background-clip:text;background-clip:text;color:transparent}
+.coshop-pixel-root .coshop-pdp-buy-now-btn{background:var(--cs-green)!important;color:#fff!important;
+  border-radius:999px;border:0;box-shadow:0 14px 32px rgba(6,53,31,.28)}
+.coshop-pixel-root .coshop-pdp-buy-now-btn:hover{background:var(--cs-green2)!important;transform:translateY(-1px)}
+.coshop-pixel-root .coshop-pdp-offer{background:#fff;border:1px solid rgba(212,175,55,.45);border-radius:20px}
+.coshop-pixel-root .coshop-pdp-offer-go{background:var(--cs-green);color:#fff;border-radius:999px}
+.coshop-pixel-root .coshop-pdp-rec-card{background:#fff;border:1.5px solid transparent;border-radius:24px;
+  background:linear-gradient(#fff,#fff) padding-box,var(--cs-gold-line) border-box;position:relative;
+  padding-bottom:20px;overflow:hidden;box-shadow:0 18px 44px rgba(6,53,31,.10)}
+.coshop-pixel-root .coshop-pdp-rec-card::after{content:"";position:absolute;left:0;right:0;bottom:0;
+  height:15px;background:var(--cs-wood);box-shadow:inset 0 2px 0 rgba(255,230,190,.65)}
+.coshop-pixel-root .coshop-pdp-qty-pill{border:1px solid rgba(212,175,55,.55);border-radius:999px;background:#fff}
+@media(max-width:700px){
+  .coshop-pixel-root .coshop-3d-section,.coshop-pixel-root .coshop-categories-grid-section,
+  .coshop-pixel-root .coshop-storefront,.coshop-pixel-root .coshop-full-cart-page,
+  .coshop-pixel-root .coshop-pdp-container{border-radius:26px;padding:18px 14px}
 }
