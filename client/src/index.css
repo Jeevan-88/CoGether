@@ -157,3 +157,62 @@ input {
 .fade-in {
   animation: appleFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ===== App-like mobile shell (all divisions) =====
+   Miniaturised same experience, native-app feel: no horizontal scroll,
+   momentum touch scrolling, safe-area insets, 44px tap targets, no
+   iOS input zoom, no tap flash, dvh so browser chrome never clips. */
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#root { min-height: 100dvh; overflow-x: clip; }
+img, video, canvas, svg { max-width: 100%; }
+
+.cogether-install-sheet {
+  position: fixed; left: 12px; right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 10050; display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 20px;
+  background: rgba(13, 15, 22, 0.94); color: #f8fafc;
+  border: 1px solid rgba(255,255,255,0.16);
+  box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  animation: cogetherInstallIn .45s cubic-bezier(.16,1,.3,1) both;
+  font-family: var(--font-display);
+}
+.cogether-install-sheet img { border-radius: 12px; flex: none; }
+.cogether-install-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.cogether-install-copy strong { font-size: 15px; }
+.cogether-install-copy span { font-size: 12.5px; line-height: 1.35; color: #cbd5e1; }
+.cogether-install-btn {
+  flex: none; min-height: 44px; padding: 0 20px; border-radius: 999px;
+  background: #e50914; color: #fff; font-weight: 800; font-size: 14px;
+}
+.cogether-install-close {
+  flex: none; width: 44px; height: 44px; border-radius: 999px;
+  background: transparent; color: #94a3b8; font-size: 15px;
+}
+@keyframes cogetherInstallIn {
+  from { opacity: 0; transform: translateY(24px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 721px) {
+  .cogether-install-sheet { left: auto; right: 20px; width: 400px; }
+}
+
+@media (max-width: 860px) {
+  /* Prevent iOS focus zoom; keep every control thumb-sized. */
+  input, select, textarea { font-size: 16px !important; }
+  button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+  /* Momentum scroll for every horizontal rail (rows, chips, shelves). */
+  * { scrollbar-width: none; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .cogether-install-sheet { animation: none; }
+}

@@ -8,7 +8,7 @@
   top: 60px;
   right: -360px;
   bottom: 24px;
-  width: 320px;
+  width: min(320px, calc(100vw - 24px));
   background-color: #ffffff;
   border-radius: 28px 0 0 28px;
   box-shadow: rgba(0, 0, 0, 0.12) 0px 4px 24px 0px;

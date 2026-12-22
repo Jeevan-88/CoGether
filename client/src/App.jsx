@@ -7,6 +7,7 @@ import analytics from './core/analytics.js';
 
 import { SocialProvider, useSocial } from './core/SocialContext.jsx';
 import IncomingGameInviteBanner from './modules/social/IncomingGameInviteBanner.jsx';
+import InstallPrompt from './components/common/InstallPrompt.jsx';
 import {
   parseCurrentRoute,
   pushRoute,
@@ -521,6 +522,7 @@ function MainApp() {
     <>
       <Suspense fallback={routeFallback}>{renderMainContent()}</Suspense>
       <IncomingGameInviteBanner onAcceptInvite={() => setActiveTab('gamesHub')} />
+      <InstallPrompt />
 
       {showAuth && (
         <Suspense fallback={null}>

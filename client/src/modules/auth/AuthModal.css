@@ -2111,3 +2111,8 @@
 .titanium-signature { position: relative; z-index: 4; margin-bottom: 10px; }
 .titanium-signature-label { font-size: 8.5px; font-weight: 800; letter-spacing: .16em; color: #5b6579; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
 .titanium-signature-canvas { display: block; width: 100%; height: 58px; border-bottom: 1px solid rgba(15,23,42,.28); box-shadow: 0 1px 0 rgba(255,255,255,.65); }
+
+/* iOS: 16px inputs stop focus zoom */
+@media (max-width: 860px) {
+  .auth-modal input, .auth-modal select, .auth-modal textarea { font-size: 16px; }
+}
