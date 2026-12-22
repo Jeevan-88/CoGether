@@ -1386,14 +1386,18 @@
    density dropped), anchored so the product bottom sits on the wooden
    base at the flat product's bottom, height matched to the flat
    product, centre matched — uniform scale only, element aspect always
-   equals the video aspect so nothing is stretched. Where the flat and
-   video compositions have different aspect (fitness/baby/toys spread
-   wider in the video), height is compromised toward width so the
-   product mostly stays in the card: hover/flat height at frame 0 is
-   beauty .99, women 1.04, men .99, home 1.00, fitness .89, baby .92,
-   sporting 1.00, food 1.00, toys .85, pet .99. The previous geometry
-   matched width only (shadow included), so products shrank/grew and
-   floated off the wood at hover start. */
+   equals the video aspect so nothing is stretched. Hover/flat height
+   at frame 0 is beauty .99, women 1.04, men .99, home 1.00, fitness
+   1.00, baby 1.00, sporting 1.00, food 1.00, toys 1.00, pet .99.
+   Fitness/baby/toys spread wider in the video than in the flat image,
+   so matching height (2026-12-22, replacing the .89/.92/.85 height
+   compromise that shrank them on hover) lets the product pop out
+   sideways over the neighbouring card — overflow is visible and the
+   hovered card sits above neighbours, same half-out feel as
+   women/men/sporting; the label pill renders on top, so the name
+   stays readable. The previous geometry matched width only (shadow
+   included), so products shrank/grew and floated off the wood at
+   hover start. */
 .coshop-cat-grid-card[data-category="beauty"] .coshop-cat-hover-video{
   left:16.05%;top:-11.99%;width:79.75%;height:105%}
 .coshop-cat-grid-card[data-category="home"] .coshop-cat-hover-video{
@@ -1403,15 +1407,15 @@
 .coshop-cat-grid-card[data-category="men"] .coshop-cat-hover-video{
   left:1.81%;top:-69.02%;width:102.76%;height:158%}
 .coshop-cat-grid-card[data-category="fitness"] .coshop-cat-hover-video{
-  left:-12.14%;top:-19.25%;width:122.66%;height:114%}
+  left:-20.18%;top:-32.83%;width:142.15%;height:132.11%}
 .coshop-cat-grid-card[data-category="baby-toddler"] .coshop-cat-hover-video{
-  left:.98%;top:1.54%;width:107.25%;height:89%}
+  left:2.07%;top:-2.17%;width:113.59%;height:94.26%}
 .coshop-cat-grid-card[data-category="sporting"] .coshop-cat-hover-video{
   left:30.4%;top:4.4%;width:59.9%;height:84.5%}
 .coshop-cat-grid-card[data-category="food-drinks"] .coshop-cat-hover-video{
   left:-12.08%;top:-10.74%;width:112.09%;height:92%}
 .coshop-cat-grid-card[data-category="toys-games"] .coshop-cat-hover-video{
-  left:-7.45%;top:18.1%;width:120.3%;height:82%}
+  left:-12.25%;top:8.36%;width:139.84%;height:95.32%}
 .coshop-cat-grid-card[data-category="pet-supplies"] .coshop-cat-hover-video{
   left:-8.8%;top:-4.96%;width:129.57%;height:96%}
 /* Label pill above the hover product, as in the flat card: the empty
