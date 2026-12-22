@@ -1454,3 +1454,7 @@
 @media(prefers-reduced-motion:reduce){
   .coshop-cat-empty-img,.coshop-cat-hover-video,.coshop-cat-pill-img{display:none}
 }
+/* Packed-alpha source video (iOS): decoded off-screen, drawn to the
+   .coshop-cat-hover-video canvas above. Not display:none — iOS may
+   refuse to play a display:none video. */
+.coshop-cat-hover-source{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}

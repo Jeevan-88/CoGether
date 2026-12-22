@@ -150,37 +150,85 @@ export default function CoShopHub({
   // — same wooden table, label and gold frame. Beauty/Home stay in
   // the flat product's place; Women/Men pop half out of the card
   // (shop.com style). Mouse-leave returns to the flat original card.
-  const HOVER_VIDEO_CATS = { beauty: '?v=4', women: '?v=4', men: '?v=4', home: '?v=4', fitness: '?v=4', 'baby-toddler': '?v=4', sporting: '?v=4', 'food-drinks': '?v=4', 'toys-games': '?v=4', 'pet-supplies': '?v=4' };
+  const HOVER_VIDEO_CATS = { beauty: '?v=5', women: '?v=5', men: '?v=5', home: '?v=5', fitness: '?v=5', 'baby-toddler': '?v=5', sporting: '?v=5', 'food-drinks': '?v=5', 'toys-games': '?v=5', 'pet-supplies': '?v=5' };
+  // iOS Safari / every iOS browser (WebKit) cannot decode VP9/WebM at
+  // all — that is why the 3D hover videos never played on iPhone.
+  // Those browsers get a packed-alpha H.264 MP4 (RGB top half, alpha
+  // bottom half; scripts/generate-coshop-hover-packed-alpha.sh)
+  // unpacked in a WebGL canvas. Chrome/Android/desktop keep VP9 alpha.
+  const [hoverNeedsPacked] = useState(() => {
+    try { return !document.createElement('video').canPlayType('video/webm; codecs="vp9"'); }
+    catch { return false; }
+  });
+  const hoverVideoSrc = (catId) => hoverNeedsPacked
+    ? `/coshop/reference/cat-${catId}-hover-packed.mp4${HOVER_VIDEO_CATS[catId]}`
+    : `/coshop/reference/cat-${catId}-hover.webm${HOVER_VIDEO_CATS[catId]}`;
   const [hoverPlayingCat, setHoverPlayingCat] = useState(null);
   const hoverVideoRefs = useRef({});
+  const hoverCanvasRefs = useRef({});
+  const hoverRafRef = useRef(null);
   const hoverTouchTapRef = useRef(null);
   const hoverIntentRef = useRef(null);
+  const drawPackedHover = (catId) => {
+    const v = hoverVideoRefs.current[catId];
+    const canvas = hoverCanvasRefs.current[catId];
+    if (!v || !canvas || hoverIntentRef.current !== catId) return;
+    if (v.readyState >= 2 && v.videoWidth) {
+      if (canvas.width !== v.videoWidth) { canvas.width = v.videoWidth; canvas.height = v.videoHeight / 2; }
+      let gl = canvas._packedGl;
+      if (!gl) {
+        gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false });
+        if (!gl) return;
+        const sh = (type, src) => { const h = gl.createShader(type); gl.shaderSource(h, src); gl.compileShader(h); return h; };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}'));
+        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;void main(){float y=(1.0-uv.y)*0.5;vec3 rgb=texture2D(t,vec2(uv.x,y)).rgb;float a=texture2D(t,vec2(uv.x,y+0.5)).r;gl_FragColor=vec4(rgb,a);}'));
+        gl.linkProgram(prog); gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        canvas._packedGl = gl;
+      }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); } catch { return; }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    hoverRafRef.current = requestAnimationFrame(() => drawPackedHover(catId));
+  };
   const startHoverVideo = (catId) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const v = hoverVideoRefs.current[catId];
     if (!v) return;
+    // One product at a time (mobile tap on a second card stops the first).
+    Object.entries(hoverVideoRefs.current).forEach(([id, other]) => {
+      if (id !== catId && other && !other.paused) { other.pause(); if (other.readyState > 0) other.currentTime = 0; }
+    });
     hoverIntentRef.current = catId;
-    // React's muted prop does not reliably set the property before
-    // autoplay checks in every browser; set it directly.
     v.muted = true;
     v.defaultMuted = true;
     v.playsInline = true;
-    // Versioned URL: a hover during the deploy window cached the SPA
-    // HTML fallback for the bare .webm URL, which then never plays.
-    if (!v.src) v.src = `/coshop/reference/cat-${catId}-hover.webm${HOVER_VIDEO_CATS[catId]}`;
-    // Seeking before metadata loads can abort the play() in some
-    // browsers; only rewind once the video is actually seekable.
+    v.setAttribute('webkit-playsinline', '');
+    if (!v.src) v.src = hoverVideoSrc(catId);
     if (v.readyState > 0 && v.currentTime > 0.05) v.currentTime = 0;
-    setHoverPlayingCat(catId);
+    // Flat card only hides once frames actually play (onPlaying below);
+    // a failed/slow load must never leave an empty plate on mobile.
     const attempt = () => { if (hoverIntentRef.current === catId) v.play().catch(() => {}); };
     attempt();
     if (v.paused) v.addEventListener('canplay', attempt, { once: true });
   };
-  const stopHoverVideo = (catId) => {
-    // Touch taps fire a synthetic mouseleave right after click; on
-    // hover-less devices the video keeps playing until the next tap.
-    if (window.matchMedia('(hover: none)').matches) return;
+  const stopHoverVideo = (catId, force = false) => {
+    if (!force && window.matchMedia('(hover: none)').matches) return;
     if (hoverIntentRef.current === catId) hoverIntentRef.current = null;
+    if (hoverRafRef.current) cancelAnimationFrame(hoverRafRef.current);
     const v = hoverVideoRefs.current[catId];
     setHoverPlayingCat((cur) => (cur === catId ? null : cur));
     if (v) { v.pause(); if (v.readyState > 0) v.currentTime = 0; }
@@ -1106,10 +1154,20 @@ export default function CoShopHub({
                 {HOVER_VIDEO_CATS[cat.id] && (
                   <>
                     <img src={`/coshop/reference/cat-${cat.id}-empty.webp?v=4`} alt="" aria-hidden="true" className="coshop-cat-empty-img" loading="lazy" />
-                    <video ref={(el) => { hoverVideoRefs.current[cat.id] = el; if (el) { el.muted = true; el.defaultMuted = true; } }}
-                      className="coshop-cat-hover-video"
-                      src={`/coshop/reference/cat-${cat.id}-hover.webm${HOVER_VIDEO_CATS[cat.id]}`}
-                      muted loop playsInline preload="metadata" aria-hidden="true" />
+                    {hoverNeedsPacked && (
+                      <canvas ref={(el) => { hoverCanvasRefs.current[cat.id] = el; }}
+                        className="coshop-cat-hover-video" aria-hidden="true" />
+                    )}
+                    <video ref={(el) => { hoverVideoRefs.current[cat.id] = el; if (el) { el.muted = true; el.defaultMuted = true; el.playsInline = true; } }}
+                      className={hoverNeedsPacked ? 'coshop-cat-hover-source' : 'coshop-cat-hover-video'}
+                      src={hoverVideoSrc(cat.id)}
+                      onPlaying={() => {
+                        if (hoverIntentRef.current !== cat.id) return;
+                        setHoverPlayingCat(cat.id);
+                        if (hoverNeedsPacked) drawPackedHover(cat.id);
+                      }}
+                      onError={() => stopHoverVideo(cat.id, true)}
+                      muted loop playsInline preload={hoverNeedsPacked ? 'none' : 'metadata'} aria-hidden="true" />
                     {/* Label pill stays on top of the hover product, exactly
                         as in the flat card (same empty-plate image, clipped
                         to the pill), so registering the product to the flat
