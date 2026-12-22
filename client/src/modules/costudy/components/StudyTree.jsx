@@ -8,6 +8,7 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom }) 
   const [stage, setStage] = useState('doors'); // doors | btech | tree
   const [done, setDone] = useState(() => getTreeDone());
   const [sel, setSel] = useState(null);
+  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.7 : 1));
   const byId = useMemo(() => Object.fromEntries(TREE_NODES.map((n) => [n.id, n])), []);
   const pct = Math.round((done.size / TREE_NODES.length) * 100);
   const scrollRef = useRef(null);
@@ -23,8 +24,19 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom }) 
     const doors = stage === 'doors' ? DOORS : BTECH_BRANCHES;
     return (
       <div className="st-paper" data-testid="costudy-doors">
-        <h1 className="st-title">{stage === 'doors' ? 'Pick your door 🚪' : 'B.Tech — pick branch'}</h1>
-        <p className="st-sub">one door → one huge tree → job</p>
+        <div className="st-hero">
+          <div>
+            <h1 className="st-title">{stage === 'doors' ? 'Pick your door' : 'B.Tech — pick branch'}</h1>
+            <p className="st-sub">door → tree → job</p>
+          </div>
+          {next && (
+            <button type="button" className="st-continue" onClick={() => setStage('tree')}>
+              <small>▶ continue · {pct}% grown</small>
+              <b>{next.label.replace('\n', ' ')}</b>
+              <span>{next.learn} →</span>
+            </button>
+          )}
+        </div>
         <div className="st-doors">
           {doors.map((d, i) => (
             <button key={d.id} type="button" disabled={!d.open}
@@ -49,15 +61,19 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom }) 
     <div className="st-paper" data-testid="costudy-tree">
       <div className="st-tree-head">
         <button className="st-chip" onClick={() => setStage('doors')}>← doors</button>
-        <h1 className="st-title">🌳 CSE Tree</h1>
+        <h1 className="st-title">CSE Tree</h1>
         <span className="st-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <i style={{ width: `${pct}%` }} /><b>{done.size}/{TREE_NODES.length} · {pct}%</b>
         </span>
-        {next && <button className="st-chip st-next" onClick={() => setSel(next)}>▶ next: {next.label.replace('\n', ' ')}</button>}
+        {next && <button className="st-chip st-next" onClick={() => setSel(next)}>▶ {next.label.replace('\n', ' ')}</button>}
         <button className="st-chip" onClick={onOpenRoom}>📹 friend</button>
+        <span className="st-zoom" role="group" aria-label="Tree zoom">
+          <button type="button" className={zoom === 1 ? 'on' : ''} onClick={() => setZoom(1)}>fit</button>
+          <button type="button" className={zoom > 1 ? 'on' : ''} onClick={() => setZoom(1.7)}>zoom +</button>
+        </span>
       </div>
       <div className="st-scroll" ref={scrollRef}>
-        <div className="st-canvas">
+        <div className="st-canvas" style={{ width: zoom === 1 ? undefined : `${zoom * 100}%` }}>
           <svg className="st-svg" viewBox="0 0 1240 980" aria-hidden="true">
             {/* trunk + roots, sketchy double-stroke */}
             <path className="st-trunk" d="M585 980 C600 800 590 650 605 480 C615 360 610 220 620 110" />

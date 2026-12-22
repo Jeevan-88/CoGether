@@ -10,7 +10,8 @@ import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
 import MergedCameraView from './MergedCameraView';
 import CogetherAvatarRenderer from '../auth/CogetherAvatarRenderer.jsx';
-import { searchCatalog, totalLocalLessons, syncLocalProgressToServer, getCompletedNodeIds, knownNodeIds } from './data/localCatalog.js';
+import { searchCatalog, totalLocalLessons, syncLocalProgressToServer, getCompletedNodeIds, knownNodeIds, mergeCompletedNodeIds } from './data/localCatalog.js';
+import { loadStudyMode, saveStudyMode, newRoomCode, connectSharedStudy } from './data/sharedStudy.js';
 
 /**
  * CoStudy World — 2D Learning City & Gamified CSE Knowledge World
@@ -58,6 +59,37 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     activeMission: `${totalLocalLessons()} lessons open across the city`
     };
   });
+
+  // Solo / Together — together shares progress with a partner both ways.
+  const [studyMode, setStudyMode] = useState(() => loadStudyMode());
+  const [shared, setShared] = useState({ connected: false, partner: null, feed: [] });
+  const [joinCode, setJoinCode] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const sharedRef = React.useRef(null);
+  const applySharedCompletion = React.useCallback((nodeId, from, title) => {
+    const before = getCompletedNodeIds();
+    if (before.has(nodeId)) return;
+    mergeCompletedNodeIds([nodeId]);
+    if (countedNodesRef.current && !countedNodesRef.current.has(nodeId)) {
+      countedNodesRef.current.add(nodeId);
+      setPlayerStats((prev) => { const xp = prev.xp + 100; return { ...prev, xp, level: 1 + Math.floor(xp / 200) }; });
+    }
+    setShared((prev) => ({ ...prev, feed: [`${from} finished ${title || 'a lesson'} — +100 XP for both 🎉`, ...prev.feed].slice(0, 4) }));
+  }, []);
+  React.useEffect(() => {
+    saveStudyMode(studyMode.mode, studyMode.room);
+    if (studyMode.mode !== 'together' || !studyMode.room) { setShared((p) => ({ ...p, connected: false, partner: null })); return undefined; }
+    let dead = false;
+    connectSharedStudy({
+      room: studyMode.room, username: displayName, getCompleted: getCompletedNodeIds,
+      onStatus: (c) => { if (!dead) setShared((p) => ({ ...p, connected: c })); },
+      onPartner: (p) => { if (!dead) setShared((prev) => ({ ...prev, partner: p.online ? (p.name || prev.partner || 'Partner') : null })); },
+      onProgress: (p) => applySharedCompletion(p.nodeId, p.from || 'Partner', p.title),
+      onState: (p) => { (p.completedNodeIds || []).forEach((id) => applySharedCompletion(id, p.from || 'Partner', 'a lesson')); }
+    }).then((conn) => { if (dead) conn.disconnect(); else sharedRef.current = conn; });
+    return () => { dead = true; sharedRef.current?.disconnect(); sharedRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studyMode.mode, studyMode.room]);
 
   React.useEffect(() => {
     if (!accessToken || user?.isGuest) return;
@@ -118,6 +150,10 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
       const xp = prev.xp + 100;
       return { ...prev, xp, level: 1 + Math.floor(xp / 200) };
     });
+    if (studyMode.mode === 'together') {
+      sharedRef.current?.emitProgress(nodeId, selectedNode?.title);
+      setShared((prev) => ({ ...prev, feed: [`You finished ${selectedNode?.title || 'a lesson'} — partner gets it too 🎉`, ...prev.feed].slice(0, 4) }));
+    }
   };
 
   // Selection from University Semester Modal. The curriculum API returns
@@ -338,6 +374,33 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           </div>
         </div>
 
+        <div className="cs-mode-bar" role="group" aria-label="Study mode">
+          <div className="cs-mode-toggle">
+            <button type="button" className={studyMode.mode === 'solo' ? 'on' : ''} onClick={() => setStudyMode((m) => ({ ...m, mode: 'solo' }))}>🧑 Solo</button>
+            <button type="button" className={studyMode.mode === 'together' ? 'on' : ''}
+              onClick={() => setStudyMode((m) => ({ mode: 'together', room: m.room || newRoomCode() }))}>👥 Together</button>
+          </div>
+          {studyMode.mode === 'together' ? (
+            <div className="cs-shared-box">
+              <span className={`cs-shared-dot${shared.connected ? ' live' : ''}`} />
+              <b>{shared.partner ? `${shared.partner} is studying with you` : shared.connected ? 'Waiting for partner…' : 'Connecting…'}</b>
+              <span className="cs-shared-room">room {studyMode.room}</span>
+              <button type="button" onClick={() => {
+                navigator.clipboard?.writeText(`${window.location.origin}/costudy?studyRoom=${studyMode.room}`);
+                setCopiedInvite(true); setTimeout(() => setCopiedInvite(false), 2000);
+              }}>{copiedInvite ? '✓ copied' : '🔗 invite link'}</button>
+              <form onSubmit={(e) => { e.preventDefault(); const c = joinCode.trim().toLowerCase(); if (/^[a-z0-9-]{4,32}$/.test(c)) { setStudyMode({ mode: 'together', room: c }); setJoinCode(''); } }}>
+                <input value={joinCode} onChange={(e) => setJoinCode(e.target.value)} placeholder="join code" aria-label="Join room code" />
+                <button type="submit">Join</button>
+              </form>
+              <button type="button" onClick={() => setCurrentView('STUDY_ROOM')}>📹 camera</button>
+            </div>
+          ) : (
+            <span className="cs-mode-note">your progress, your pace — switch to Together and every lesson counts for both</span>
+          )}
+          {shared.feed.length > 0 && <div className="cs-shared-feed">{shared.feed.map((f, i) => <span key={i}>{f}</span>)}</div>}
+        </div>
+
         {/* 0. Doors -> huge sketchy tree (home) */}
         {currentView === 'TREE' && (
           <StudyTree
@@ -396,6 +459,13 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           </div>
         )}
       </main>
+
+      <nav className="cs-mobile-nav" aria-label="CoStudy">
+        <button type="button" className={currentView === 'TREE' ? 'on' : ''} onClick={() => setCurrentView('TREE')}><span>🌳</span>Tree</button>
+        <button type="button" className={currentView === 'CITY_MAP' ? 'on' : ''} onClick={() => setCurrentView('CITY_MAP')}><span>🏙️</span>City</button>
+        <button type="button" onClick={() => setShowCampusModal(true)}><span>🎓</span>Campus</button>
+        <button type="button" className={currentView === 'STUDY_ROOM' ? 'on' : ''} onClick={() => setCurrentView('STUDY_ROOM')}><span>📹</span>Friend</button>
+      </nav>
 
       {/* University Campus Modal (B.Tech CSE 1-8 Semesters) */}
       {showCampusModal && (

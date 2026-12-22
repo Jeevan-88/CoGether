@@ -1346,3 +1346,85 @@
     display: none;
   }
 }
+
+/* Premium mobile app shell */
+.cs-mobile-nav{display:none}
+.cs-lesson-progress{height:6px;background:#ece7da;flex:none}
+.cs-lesson-progress i{display:block;height:100%;background:linear-gradient(90deg,#6bcb77,#ccff00);transition:width .35s ease}
+.cs-lesson-cta{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;margin-top:24px;padding:14px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#fff 32%)}
+.cs-lesson-cta .cs-node-action-btn{min-height:52px;padding:10px 22px;border-radius:999px;font-size:.95rem}
+.cs-quiz-option{min-height:56px;padding:14px 16px;border-radius:14px;font-size:1rem!important;transition:transform .12s}
+.cs-quiz-option:active{transform:scale(.985)}
+.cs-step-tab{min-height:44px}
+.cs-search-input{min-height:44px;font-size:16px}
+@media(max-width:900px){
+ .cs-hud{padding:8px 12px;gap:8px}
+ .cs-hud-actions .cs-btn-academic,.cs-hud-actions .cs-btn-studyroom{display:none}
+ .cs-stat-chip{padding:4px 8px;font-size:.78rem}
+ .cs-subnav-bar{display:none}
+ .cs-body-area{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .cs-mobile-nav{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:40;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(11,11,11,.94);border:2px solid #0b0b0b;border-radius:22px;padding:6px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+ .cs-mobile-nav button{border:0;background:transparent;color:#fff;font-family:inherit;font-weight:800;font-size:.72rem;border-radius:16px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer}
+ .cs-mobile-nav button span{font-size:1.15rem;line-height:1}
+ .cs-mobile-nav button.on{background:#ccff00;color:#0b0b0b}
+ .cs-mobile-nav button:active{transform:scale(.96)}
+ .cs-lesson-article{border-radius:22px;box-shadow:4px 5px 0 #0b0b0b}
+ .cs-stepper-ribbon{padding:6px 10px;scrollbar-width:none}
+ .cs-stepper-ribbon::-webkit-scrollbar{display:none}
+}
+@media(prefers-reduced-motion:reduce){.cs-lesson-progress i{transition:none}}
+.cs-mode-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#fffdf4;border-bottom:2px solid #0b0b0b;z-index:9}
+.cs-mode-toggle{display:inline-flex;border:2.5px solid #0b0b0b;border-radius:999px;overflow:hidden;box-shadow:3px 3px 0 #0b0b0b;background:#fff}
+.cs-mode-toggle button{border:0;background:transparent;font-family:inherit;font-weight:900;font-size:.9rem;padding:8px 18px;min-height:44px;cursor:pointer}
+.cs-mode-toggle button.on{background:#ccff00}
+.cs-mode-note{font-size:.82rem;font-weight:700;color:#666}
+.cs-shared-box{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:.85rem}
+.cs-shared-dot{width:11px;height:11px;border-radius:50%;background:#bbb;border:2px solid #0b0b0b}
+.cs-shared-dot.live{background:#3d9b4f;box-shadow:0 0 8px #3d9b4f}
+.cs-shared-room{background:#fdf6e3;border:1.5px solid #0b0b0b;border-radius:999px;padding:2px 10px;font-weight:800}
+.cs-shared-box button{font-family:inherit;font-weight:800;border:2px solid #0b0b0b;background:#ffe066;border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;box-shadow:2px 2px 0 #0b0b0b}
+.cs-shared-box form{display:inline-flex;gap:6px}
+.cs-shared-box input{border:2px solid #0b0b0b;border-radius:999px;padding:6px 12px;font-size:16px;width:110px;font-family:inherit}
+.cs-shared-feed{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.cs-shared-feed span{background:#dff5d2;border:1.5px solid #0b0b0b;border-radius:999px;padding:3px 12px;font-size:.8rem;font-weight:800}
+@media(max-width:900px){.cs-mode-bar{padding:8px 10px}.cs-mode-note{display:none}}
+
+/* Minimal cream line shell */
+.costudy-root{background:#fdf8ec}
+.costudy-root::before{opacity:.25}
+.cs-hud{background:#fdf8ec;border-bottom:1.5px solid #17130c;box-shadow:none;padding:7px 16px}
+.cs-brand-badge{background:transparent;color:#17130c;border:0;box-shadow:none;font-size:1rem;letter-spacing:.04em;padding:4px 2px}
+.cs-brand-tag{display:none}
+.cs-mission-pill{display:none}
+.cs-search-input{border:1.5px solid #17130c;border-radius:999px;background:#fffdf6;box-shadow:none;min-width:0}
+.cs-search-input-wrap{min-width:0}
+.cs-stat-chip{background:transparent;border:1.5px solid #17130c;box-shadow:none;border-radius:999px;font-size:.75rem;padding:3px 9px}
+.cs-btn-academic,.cs-btn-studyroom{background:transparent;border:1.5px solid #17130c;box-shadow:none;border-radius:999px;font-size:.78rem;padding:5px 12px}
+.cs-mode-bar{background:#fdf8ec;border-bottom:1px solid #17130c22;padding:5px 16px}
+.cs-mode-toggle{border:0;box-shadow:none;background:transparent}
+.cs-mode-toggle button{font-size:.85rem;padding:6px 10px;min-height:40px;color:#17130c88;border-bottom:2px solid transparent;border-radius:0}
+.cs-mode-toggle button.on{background:transparent;color:#17130c;border-bottom-color:#17130c}
+.cs-shared-box button{background:transparent;box-shadow:none;border:1.5px solid #17130c}
+.cs-shared-feed span{background:transparent}
+.cs-mobile-nav{background:rgba(253,248,236,.96);border:1.5px solid #17130c;box-shadow:3px 3px 0 #17130c}
+.cs-mobile-nav button{color:#17130c88}.cs-mobile-nav button.on{background:#17130c;color:#fdf8ec}
+.cs-lesson-stage{background:#fdf8ec}
+.cs-lesson-article{background:#fffdf6;border:2px solid #17130c;box-shadow:4px 4px 0 #17130c}
+.cs-stepper-ribbon{background:#fdf8ec;border-bottom:1.5px solid #17130c;box-shadow:none}
+.cs-step-tab.active{background:#17130c}
+.cs-lesson-progress{background:#17130c14}.cs-lesson-progress i{background:#17130c}
+@media(max-width:900px){
+ .cs-hud{flex-wrap:nowrap}
+ .cs-hud-center{order:0;width:auto;flex:1}
+ .cs-hud-actions{gap:6px;flex-wrap:nowrap}
+ .cs-hud-actions .cs-stat-chip:first-child{display:none}
+}
+.cs-brand-badge{white-space:nowrap}
+@media(max-width:900px){
+ .cs-brand-badge{font-size:.82rem}
+ .cs-hud-actions>button:last-child span{display:none}
+ .cs-hud-actions>button:last-child{padding:3px!important}
+ .cs-search-input{padding-left:30px}
+}
+.cs-subnav-bar{display:none}
+.cs-hud-actions>button:last-child{color:#17130c!important;background:transparent!important;border:1.5px solid #17130c!important}

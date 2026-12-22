@@ -2779,6 +2779,38 @@ io.on('connection', (socket) => {
     io.to(socket.roomId).emit('chat-message', messagePayload);
   });
 
+  // CoStudy Together — shared progress room. Either partner completing
+  // a lesson relays to the room; late joiners union a state snapshot.
+  // Payloads are sanitized: node ids / titles only, capped lists.
+  socket.on('costudy:join', ({ roomCode } = {}) => {
+    if (!roomCode || typeof roomCode !== 'string' || !/^[a-z0-9-]{4,32}$/i.test(roomCode)) return;
+    if (socket.costudyRoom) socket.leave(`costudy:${socket.costudyRoom}`);
+    socket.costudyRoom = roomCode.toLowerCase();
+    socket.join(`costudy:${socket.costudyRoom}`);
+    socket.to(`costudy:${socket.costudyRoom}`).emit('costudy:partner', {
+      name: socket.displayName || socket.username || 'Partner', online: true
+    });
+    const size = io.sockets.adapter.rooms.get(`costudy:${socket.costudyRoom}`)?.size || 1;
+    socket.emit('costudy:partner', { name: null, online: size > 1, count: size });
+  });
+  socket.on('costudy:progress', ({ nodeId, title } = {}) => {
+    if (!socket.costudyRoom || typeof nodeId !== 'string' || !/^[a-z0-9_-]{1,80}$/i.test(nodeId)) return;
+    socket.to(`costudy:${socket.costudyRoom}`).emit('costudy:progress', {
+      nodeId, title: typeof title === 'string' ? title.slice(0, 120) : '',
+      from: socket.displayName || socket.username || 'Partner'
+    });
+  });
+  socket.on('costudy:state-request', () => {
+    if (socket.costudyRoom) socket.to(`costudy:${socket.costudyRoom}`).emit('costudy:state-request', {});
+  });
+  socket.on('costudy:state', ({ completedNodeIds } = {}) => {
+    if (!socket.costudyRoom || !Array.isArray(completedNodeIds)) return;
+    const ids = completedNodeIds.filter((id) => typeof id === 'string' && /^[a-z0-9_-]{1,80}$/i.test(id)).slice(0, 500);
+    socket.to(`costudy:${socket.costudyRoom}`).emit('costudy:state', {
+      completedNodeIds: ids, from: socket.displayName || socket.username || 'Partner'
+    });
+  });
+
   // Co-Watch Synchronized Video Stream Control (Legacy Bridge)
   socket.on('video-sync', (payload) => {
     if (!socket.roomId) return;

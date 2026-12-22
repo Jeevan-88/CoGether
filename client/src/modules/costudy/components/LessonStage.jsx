@@ -195,6 +195,7 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
   const stepLocked = (stepId) =>
     !quizGateOpen && (stepId === 'PRACTICE' || stepId === 'COMPLETE');
   const nextLesson = getNextLocalNode(nodeId);
+  const stepPct = Math.round(((steps.findIndex((x) => x.id === activeStep) + 1) / steps.length) * 100);
 
   const handleComplete = () => {
     if (completed || !quizGateOpen) return; // no double XP / skipped quiz
@@ -251,6 +252,7 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
         ))}
       </div>
 
+      <div className="cs-lesson-progress" aria-hidden="true"><i style={{ width: `${stepPct}%` }} /></div>
       <div className="cs-stage-body">
         {activeStep === 'LEARN' && (
           <div className="cs-stage-split-left" style={{ maxWidth: '880px', margin: '0 auto' }}>
@@ -286,7 +288,7 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
                   : renderMarkdown(lesson.content_markdown)}
               </div>
 
-              <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+              <div className="cs-lesson-cta">
                 <button className="cs-node-action-btn" onClick={nextStep}>
                   {quiz.length ? 'Check yourself →' : hasSandbox ? 'Try it in the sandbox →' : 'Finish lesson →'}
                 </button>
@@ -312,8 +314,9 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
                         <button
                           key={oi}
                           onClick={() => { setAnswers((a) => ({ ...a, [qi]: oi })); setQuizChecked(false); }}
+                          className="cs-quiz-option"
                           style={{
-                            textAlign: 'left', padding: '10px 14px', borderRadius: '6px', cursor: 'pointer',
+                            textAlign: 'left', cursor: 'pointer',
                             fontWeight: 600, fontSize: '0.9rem',
                             border: '2px solid #0B0B0B',
                             background: showResult && isRight ? '#C8F169'
@@ -339,7 +342,7 @@ export default function LessonStage({ nodeId, subject, onNodeComplete, onBackToR
                   {quizScore === quiz.length ? ' — perfect!' : ' — review the explanations above, then continue.'}
                 </p>
               )}
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '16px' }}>
+              <div className="cs-lesson-cta">
                 <button
                   className="cs-node-action-btn"
                   disabled={!allAnswered}
