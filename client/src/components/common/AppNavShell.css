@@ -329,3 +329,17 @@
   filter: brightness(1.15);
   transform: translateY(-0.5px);
 }
+
+/* Phones: service pills scroll sideways instead of clipping */
+@media (max-width: 768px) {
+  .app-nav-services-bar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    min-width: 0;
+  }
+  .app-nav-services-bar::-webkit-scrollbar { display: none; }
+  .app-nav-service-pill { flex: none; }
+}
