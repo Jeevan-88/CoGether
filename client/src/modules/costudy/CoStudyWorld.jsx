@@ -4,7 +4,7 @@ import { API_URL } from '../../config/api.js';
 import './CoStudyLayout.css';
 import LearningCityMap from './components/LearningCityMap';
 import CourseTree from './components/CourseTree';
-import StudyTree from './components/StudyTree';
+import StickmanStory from './components/StickmanStory';
 import BuildingInteriorView from './components/BuildingInteriorView';
 import LessonStage from './components/LessonStage';
 import SemesterCampusModal from './components/SemesterCampusModal';
@@ -403,7 +403,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
         {/* 0. Doors -> huge sketchy tree (home) */}
         {currentView === 'TREE' && (
-          <StudyTree
+          <StickmanStory
             onSelectBuilding={handleSelectBuilding}
             onOpenCity={() => setCurrentView('CITY_MAP')}
             onOpenRoom={() => setCurrentView('STUDY_ROOM')}

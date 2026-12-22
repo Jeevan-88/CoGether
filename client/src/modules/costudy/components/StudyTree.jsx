@@ -4,8 +4,8 @@ import { LOCAL_BUILDINGS } from '../data/localCatalog.js';
 import './StudyTree.css';
 
 /** Sketchy cartoon doors -> huge hand-drawn CSE tree. Less text, more benefit. */
-export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom }) {
-  const [stage, setStage] = useState('doors'); // doors | btech | tree
+export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom, initialStage = 'doors' }) {
+  const [stage, setStage] = useState(initialStage); // doors | btech | tree
   const [done, setDone] = useState(() => getTreeDone());
   const [sel, setSel] = useState(null);
   const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.7 : 1));
