@@ -1,0 +1,179 @@
+/* CoStudy city — black monochrome: black ground, white stickman,
+   grey line buildings, white line buttons. Transform/opacity motion only. */
+
+.ce-root{
+  position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;
+  background:#000;color:#fff;overflow:hidden;
+  font-family:inherit;-webkit-tap-highlight-color:transparent;
+}
+.ce-root,.ce-root *{box-sizing:border-box}
+
+/* thin progress line, very top */
+.ce-progress{height:3px;background:#2b2b2b;flex:none}
+.ce-progress-fill{height:100%;background:#fff;transform-origin:left center;
+  transition:transform .5s ease}
+
+/* top bar: back · wallet · % */
+.ce-top{display:flex;align-items:center;gap:10px;padding:12px 16px 2px;flex:none}
+.ce-line-btn,.ce-wallet,.ce-walk-btn,.ce-enter{
+  background:#000;color:#fff;border:2px solid #fff;border-radius:999px;
+  font:inherit;cursor:pointer;min-height:44px;
+  transition:transform .15s ease,opacity .15s ease;
+}
+.ce-line-btn{padding:6px 18px;font-size:15px;letter-spacing:.04em}
+.ce-line-btn:hover,.ce-walk-btn:hover{background:#fff;color:#000}
+.ce-line-btn:active,.ce-walk-btn:active,.ce-enter:active{transform:scale(.95)}
+.ce-line-btn:focus-visible,.ce-walk-btn:focus-visible,.ce-enter:focus-visible{
+  outline:2px dashed #fff;outline-offset:3px}
+.ce-wallet{display:inline-flex;align-items:center;gap:8px;padding:5px 16px 5px 12px;cursor:default}
+.ce-wallet svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.ce-wallet b{font-size:17px;line-height:1}
+.ce-pct{margin-left:auto;color:#9a9a9a;font-size:13px;letter-spacing:.14em}
+
+/* stage */
+.ce-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.ce-stage{position:relative;flex:none;max-width:100%}
+.ce-svg{position:absolute;inset:0;width:100%;height:100%}
+.ce-svg path,.ce-svg rect,.ce-svg circle{
+  fill:none;stroke:#a8a8a8;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ce-svg .ce-fill{fill:#fff;stroke:none}
+.ce-svg .ce-wall{fill:#232323;stroke:#b5b5b5}
+.ce-svg .ce-roof{stroke:#e8e8e8;stroke-width:4}
+.ce-svg .ce-win{fill:#101010;stroke:#7d7d7d;stroke-width:2.4}
+.ce-svg .ce-win-lit{fill:#f2f2f2;stroke:#f2f2f2;stroke-width:2.4}
+.ce-svg .ce-skyline rect{fill:#141414;stroke:#2e2e2e;stroke-width:2}
+.ce-svg .ce-ground{stroke:#fff;stroke-width:3.5}
+.ce-svg .ce-road{fill:#1b1b1b;stroke:none}
+.ce-svg .ce-dashes rect{fill:#d9d9d9;stroke:none;animation:ce-dash 1.1s linear infinite}
+.ce-svg .ce-crossing{fill:#cfcfcf;stroke:none;opacity:.75}
+.ce-svg .ce-door-label{fill:#e6e6e6;stroke:none;font-size:15px;font-weight:700;
+  letter-spacing:2px;text-anchor:middle;font-family:inherit}
+.ce-svg .ce-lock rect{fill:#000;stroke:#fff;stroke-width:3}
+.ce-svg .ce-lock path{stroke:#fff;stroke-width:3}
+
+/* sky life */
+.ce-sun-face{fill:#1e1e1e;stroke:#fff;stroke-width:3.5}
+.ce-sun path{stroke:#fff}
+.ce-sun-rays{transform-box:fill-box;transform-origin:center;animation:ce-spin 46s linear infinite}
+.ce-cloud path{fill:#191919;stroke:#8f8f8f;stroke-width:2.6}
+.ce-cloud-a{animation:ce-drift 26s ease-in-out infinite alternate}
+.ce-cloud-b{animation:ce-drift 34s ease-in-out infinite alternate-reverse}
+.ce-cloud-c{animation:ce-drift 30s ease-in-out infinite alternate}
+.ce-birds{animation:ce-birds 38s linear infinite}
+.ce-birds path{stroke:#cfcfcf;stroke-width:2.6}
+.ce-smoke{fill:#3a3a3a;stroke:#6f6f6f;stroke-width:2;opacity:0;animation:ce-smoke 3.6s ease-out infinite}
+.ce-smoke-b{animation-delay:1.8s}
+.ce-flag{fill:#e8e8e8;stroke:#e8e8e8;transform-box:fill-box;transform-origin:left center;
+  animation:ce-flag 1.6s ease-in-out infinite alternate}
+.ce-beacon{fill:#fff;stroke:#fff;animation:ce-blink 1.8s ease-in-out infinite}
+.ce-light-a{fill:#fff;stroke:#fff;animation:ce-blink 2.6s steps(1) infinite}
+.ce-light-b{fill:#555;stroke:#888;animation:ce-blink 2.6s steps(1) infinite reverse}
+.ce-tree path{stroke:#9a9a9a}
+.ce-tree circle{fill:#1d1d1d;stroke:#8a8a8a;stroke-width:2.6}
+.ce-tree{transform-box:fill-box;transform-origin:50% 100%;animation:ce-sway 5s ease-in-out infinite alternate}
+.ce-tree-b{animation-duration:6.4s;animation-direction:alternate-reverse}
+.ce-lamp path{stroke:#bdbdbd}
+.ce-lamp-bulb{fill:#fff;stroke:#fff;animation:ce-glow 3s ease-in-out infinite}
+.ce-car{animation:ce-car 19s linear infinite}
+.ce-car path{fill:#262626;stroke:#e8e8e8;stroke-width:3}
+.ce-car .ce-wheel{fill:#000;stroke:#fff}
+
+@keyframes ce-spin{to{transform:rotate(360deg)}}
+@keyframes ce-drift{from{transform:translateX(-46px)}to{transform:translateX(64px)}}
+@keyframes ce-birds{from{transform:translate(-160px,150px)}to{transform:translate(1260px,96px)}}
+@keyframes ce-smoke{0%{transform:translateY(0);opacity:0}25%{opacity:.85}
+  100%{transform:translate(14px,-52px);opacity:0}}
+@keyframes ce-flag{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes ce-blink{0%,55%{opacity:1}56%,100%{opacity:.15}}
+@keyframes ce-glow{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes ce-sway{from{transform:rotate(-1.1deg)}to{transform:rotate(1.1deg)}}
+@keyframes ce-dash{to{transform:translateX(-96px)}}
+@keyframes ce-car{from{transform:translateX(-190px)}to{transform:translateX(1240px)}}
+
+/* district tap targets + signs */
+.ce-district{
+  position:absolute;z-index:2;width:13.5%;transform:translateX(-50%);
+  background:transparent;border:0;padding:0;cursor:pointer;font:inherit;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+.ce-district:hover,.ce-district:focus-visible{
+  outline:2px dashed rgba(255,255,255,.75);outline-offset:-7px;border-radius:14px}
+.ce-sign{
+  position:absolute;top:0;left:50%;transform:translate(-50%,-118%);
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  background:#000;color:#fff;border:2px solid #fff;border-radius:999px;
+  padding:3px 12px;font-size:clamp(8px,1.15vw,12px);font-weight:700;letter-spacing:.16em;
+  transition:transform .18s ease;
+}
+.ce-district:hover .ce-sign,.ce-district:focus-visible .ce-sign{
+  transform:translate(-50%,-132%)}
+.ce-district.is-near .ce-sign{background:#fff;color:#000}
+.ce-sign-lock{width:10px;height:15px;fill:none;stroke:currentColor;stroke-width:3;
+  stroke-linecap:round;stroke-linejoin:round}
+.ce-sign-lock .ce-fill{fill:currentColor;stroke:none}
+
+/* hero */
+.ce-hero{position:absolute;left:0;z-index:3;pointer-events:none;will-change:transform;
+  transition-property:transform;transition-timing-function:ease-in-out}
+.ce-hero-svg{display:block;width:100%;height:auto;overflow:visible}
+.ce-hero-svg path,.ce-hero-svg circle,.ce-hero-svg rect{
+  fill:none;stroke:#fff;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round}
+.ce-hero-svg .ce-hero-head{fill:#000}
+.ce-hero-svg .ce-hero-bag{fill:#333;stroke-width:3.4}
+.ce-hero-svg .ce-fill{fill:#fff;stroke:none}
+.ce-hero-bob{animation:ce-bob 2.2s ease-in-out infinite}
+.ce-hero-svg.is-walking .ce-hero-bob{animation:ce-bob-walk .42s ease-in-out infinite}
+.ce-limb{transform-box:fill-box}
+.ce-arm-back,.ce-leg-back{transform-origin:100% 0}
+.ce-arm-front,.ce-leg-front{transform-origin:0 0}
+.ce-hero-svg.is-walking .ce-arm-front,.ce-hero-svg.is-walking .ce-leg-back{
+  animation:ce-swing .42s ease-in-out infinite alternate}
+.ce-hero-svg.is-walking .ce-arm-back,.ce-hero-svg.is-walking .ce-leg-front{
+  animation:ce-swing .42s ease-in-out infinite alternate-reverse}
+.ce-hero-label{
+  position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;background:#000;color:#fff;border:1.6px solid #fff;border-radius:999px;
+  padding:2px 11px;font-size:12px;letter-spacing:.05em}
+.ce-hero-shadow{
+  position:absolute;left:50%;bottom:-7px;width:72%;height:9px;border-radius:50%;
+  background:#fff;opacity:.16;transform:translateX(-50%)}
+.ce-hero-shadow.is-walking{animation:ce-shadow .42s ease-in-out infinite alternate}
+
+@keyframes ce-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.4px)}}
+@keyframes ce-bob-walk{0%,100%{transform:translateY(0)}50%{transform:translateY(-4.5px)}}
+@keyframes ce-swing{from{transform:rotate(-27deg)}to{transform:rotate(27deg)}}
+@keyframes ce-shadow{from{transform:translateX(-50%) scaleX(.82);opacity:.11}
+  to{transform:translateX(-50%) scaleX(1.05);opacity:.2}}
+
+/* enter */
+.ce-enter{
+  position:absolute;z-index:4;bottom:19%;transform:translateX(-50%);
+  background:#fff;color:#000;padding:8px 22px;font-size:16px;font-weight:700;
+  letter-spacing:.05em;white-space:nowrap;animation:ce-pop .28s ease both}
+.ce-enter:hover{transform:translateX(-50%) translateY(-2px)}
+.ce-enter.is-locked{background:#000;color:#8a8a8a;border-color:#555;cursor:not-allowed}
+@keyframes ce-pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}
+  to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* bottom walk controls */
+.ce-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:4px 16px calc(14px + env(safe-area-inset-bottom));flex:none}
+.ce-walk-btn{width:64px;height:50px;font-size:24px;line-height:1;touch-action:none;
+  user-select:none;-webkit-user-select:none}
+.ce-hint{color:#7d7d7d;font-size:13px;letter-spacing:.08em;text-align:center}
+
+@media (max-width:560px){
+  .ce-top{padding:10px 12px 0}
+  .ce-controls{padding:2px 12px calc(12px + env(safe-area-inset-bottom))}
+  .ce-hint{display:none}
+  .ce-walk-btn{width:72px;height:54px}
+  .ce-sign{padding:2px 7px;letter-spacing:.08em;border-width:1.6px}
+  .ce-enter{font-size:14px;padding:7px 16px}
+  .ce-hero-label{font-size:11px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .ce-root *,.ce-root *::before,.ce-root *::after{
+    animation:none!important;transition:none!important}
+}

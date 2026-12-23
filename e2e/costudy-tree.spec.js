@@ -6,10 +6,12 @@ test('costudy: age door -> stickman story -> wallet -> career -> road unlocks', 
   await page.locator('.ss-door', { hasText: '17–19' }).click();
   await expect(page.getByTestId('costudy-story')).toBeVisible();
   await page.screenshot({ path: 'workspace/coplay-screenshots/costudy-story.png' });
-  await page.locator('.ss-chip', { hasText: 'skip' }).click();
+  await page.getByRole('button', { name: 'Skip story' }).click();
   await expect(page.getByTestId('costudy-career')).toBeVisible();
-  await expect(page.getByTestId('costudy-wallet')).toContainText('₹100');
-  await page.locator('.ss-door', { hasText: 'B.Tech CSE' }).click();
+  await expect(page.getByTestId('costudy-wallet')).toContainText('100');
+  expect(await page.locator('.ss-door[data-career]').count()).toBe(24);
+  await expect(page.locator('.ss-sub')).toContainText('455 subjects');
+  await page.locator('[data-career="cse"]').click();
   await expect(page.getByTestId('costudy-road')).toBeVisible();
   expect(await page.locator('.ss-node').count()).toBeGreaterThanOrEqual(24);
   await expect(page.locator('[data-node="computer"]')).toHaveAttribute('data-state', 'open');
@@ -22,9 +24,9 @@ test('costudy: age door -> stickman story -> wallet -> career -> road unlocks', 
     await page.locator('.ss-go.alt').click();
   }
   await expect(page.locator('[data-node="html"]')).toHaveAttribute('data-state', 'open');
-  await expect(page.getByTestId('costudy-wallet')).toContainText('₹300');
+  await expect(page.getByTestId('costudy-wallet')).toContainText('300');
   await page.locator('[data-node="html"]').click();
-  await expect(page.locator('.ss-go', { hasText: 'start lesson' })).toBeVisible();
+  await expect(page.locator('.ss-go', { hasText: 'Open lesson room' })).toBeVisible();
   await page.locator('.ss-x').click();
   // tree still reachable
   await page.locator('.ss-chip', { hasText: 'tree' }).click();
@@ -34,5 +36,21 @@ test('costudy: age door -> stickman story -> wallet -> career -> road unlocks', 
   await page.reload();
   await expect(page.getByTestId('costudy-road')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('[data-node="computer"]')).toHaveAttribute('data-state', 'done');
-  await expect(page.getByTestId('costudy-wallet')).toContainText('₹300');
+  await expect(page.getByTestId('costudy-wallet')).toContainText('300');
+  // every career road opens: aviation subjects + 399 search
+  await page.locator('.ss-chip', { hasText: 'careers' }).click();
+  await page.locator('[data-career="aviation"]').click();
+  await expect(page.getByTestId('costudy-megaroad')).toBeVisible();
+  expect(await page.locator('[data-subject]').count()).toBeGreaterThanOrEqual(12);
+  await page.locator('.mr-search input').fill('cyber');
+  await expect(page.locator('.mr-result').first()).toBeVisible();
+  await page.screenshot({ path: 'workspace/audit-screenshots/costudy-aviation-road.png' });
+  // monochrome city: walk to hotel, enter its road
+  await page.locator('.ss-chip', { hasText: 'Careers' }).click();
+  await page.locator('.ss-chip', { hasText: 'City' }).click();
+  await expect(page.getByTestId('costudy-city')).toBeVisible();
+  await page.screenshot({ path: 'workspace/audit-screenshots/costudy-city.png' });
+  await page.locator('[data-district="hotel"]').click();
+  await page.getByTestId('costudy-city-enter').click({ timeout: 15000 });
+  await expect(page.getByTestId('costudy-megaroad')).toBeVisible();
 });

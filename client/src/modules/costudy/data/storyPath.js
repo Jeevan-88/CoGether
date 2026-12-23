@@ -6,7 +6,7 @@
 import { TREE_NODES } from './treePath.js';
 
 export const AGE_DOORS = [
-  { id: 'kid', age: '5–10', label: 'School kid', line: 'bag bigger than me 🎒', color: '#ffd93d' },
+  { id: 'kid', age: '5–10', label: 'School kid', line: 'bag bigger than me ', color: '#ffd93d' },
   { id: 'teen', age: '11–16', label: 'School + dreams', line: 'marks… and big dreams', color: '#6bcb77' },
   { id: 'college', age: '17–19', label: 'College gate', line: 'new city, new life', color: '#4d96ff' },
   { id: 'adult', age: '20+', label: 'Job / switch', line: 'never too late', color: '#ff9f45' },
@@ -76,11 +76,11 @@ export const ROAD = ORDER.map((id, i) => ({
 
 // Character development as the road is walked.
 export function heroStage(doneCount) {
-  if (doneCount >= 24) return { id: 'founder', label: 'own office 🏢' };
-  if (doneCount >= 16) return { id: 'tie', label: 'interview ready 👔' };
-  if (doneCount >= 9) return { id: 'glasses', label: 'builder 🤓' };
-  if (doneCount >= 3) return { id: 'cap', label: 'coder 🧢' };
-  return { id: 'bag', label: 'student 🎒' };
+  if (doneCount >= 24) return { id: 'founder', label: 'own office ' };
+  if (doneCount >= 16) return { id: 'tie', label: 'interview ready ' };
+  if (doneCount >= 9) return { id: 'glasses', label: 'builder ' };
+  if (doneCount >= 3) return { id: 'cap', label: 'coder ' };
+  return { id: 'bag', label: 'student ' };
 }
 
 const KEY = 'costudy-story-v1';

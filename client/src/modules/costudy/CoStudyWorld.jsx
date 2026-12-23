@@ -74,7 +74,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
       countedNodesRef.current.add(nodeId);
       setPlayerStats((prev) => { const xp = prev.xp + 100; return { ...prev, xp, level: 1 + Math.floor(xp / 200) }; });
     }
-    setShared((prev) => ({ ...prev, feed: [`${from} finished ${title || 'a lesson'} — +100 XP for both 🎉`, ...prev.feed].slice(0, 4) }));
+    setShared((prev) => ({ ...prev, feed: [`${from} finished ${title || 'a lesson'} — +100 XP for both `, ...prev.feed].slice(0, 4) }));
   }, []);
   React.useEffect(() => {
     saveStudyMode(studyMode.mode, studyMode.room);
@@ -152,7 +152,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
     });
     if (studyMode.mode === 'together') {
       sharedRef.current?.emitProgress(nodeId, selectedNode?.title);
-      setShared((prev) => ({ ...prev, feed: [`You finished ${selectedNode?.title || 'a lesson'} — partner gets it too 🎉`, ...prev.feed].slice(0, 4) }));
+      setShared((prev) => ({ ...prev, feed: [`You finished ${selectedNode?.title || 'a lesson'} — partner gets it too `, ...prev.feed].slice(0, 4) }));
     }
   };
 
@@ -196,7 +196,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             onClick={() => setCurrentView('TREE')}
             title="Return to the Tree"
           >
-            <span>🏙️</span>
+            <span aria-hidden="true">○</span>
             <span>CO-STUDY TREE</span>
           </div>
           <span className="cs-brand-tag">CSE CITY</span>
@@ -211,7 +211,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
           </div>
 
           <div className="cs-search-input-wrap" style={{ position: 'relative' }}>
-            <span className="cs-search-icon">🔍</span>
+            <span className="cs-search-icon"></span>
             <input
               type="text"
               className="cs-search-input"
@@ -247,7 +247,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
                       }}
                     >
                       <span style={{ fontWeight: 900, fontSize: '0.86rem', color: '#0B0B0B' }}>
-                        {result.type === 'lesson' ? '📖 ' : '🎓 '}{result.title}
+                        {result.type === 'lesson' ? ' ' : ' '}{result.title}
                       </span>
                       <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#777' }}>
                         {result.subtitle}
@@ -263,12 +263,12 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
         {/* Right Actions & Player Stats */}
         <div className="cs-hud-actions">
           <div className="cs-stat-chip" title="Continuous Study Streak">
-            <span>🔥</span>
+            <span aria-hidden="true">○</span>
             <span>{playerStats.streakDays}D STREAK</span>
           </div>
 
           <div className="cs-stat-chip" title="Knowledge XP">
-            <span>⚡</span>
+            <span aria-hidden="true">○</span>
             <span>{playerStats.xp} XP</span>
           </div>
 
@@ -277,7 +277,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             onClick={() => setShowCampusModal(true)}
             title="Open B.Tech CSE University Curriculum"
           >
-            <span>🎓</span>
+            <span aria-hidden="true">○</span>
             <span>B.Tech CSE Campus</span>
           </button>
 
@@ -286,7 +286,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
             onClick={() => setCurrentView(currentView === 'STUDY_ROOM' ? 'TREE' : 'STUDY_ROOM')}
             title="Launch Duo Camera Co-Working Study Desk"
           >
-            <span>📹</span>
+            <span aria-hidden="true">○</span>
             <span>{currentView === 'STUDY_ROOM' ? 'Exit Room' : 'Duo Study Room'}</span>
           </button>
 
@@ -335,7 +335,7 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
               className="cs-crumb-link"
               onClick={() => setCurrentView('TREE')}
             >
-              🌳 Doors & Tree
+               Doors & Tree
             </span>
 
             {currentView !== 'CITY_MAP' && selectedBuilding && (
@@ -376,9 +376,9 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
 
         <div className="cs-mode-bar" role="group" aria-label="Study mode">
           <div className="cs-mode-toggle">
-            <button type="button" className={studyMode.mode === 'solo' ? 'on' : ''} onClick={() => setStudyMode((m) => ({ ...m, mode: 'solo' }))}>🧑 Solo</button>
+            <button type="button" className={studyMode.mode === 'solo' ? 'on' : ''} onClick={() => setStudyMode((m) => ({ ...m, mode: 'solo' }))}> Solo</button>
             <button type="button" className={studyMode.mode === 'together' ? 'on' : ''}
-              onClick={() => setStudyMode((m) => ({ mode: 'together', room: m.room || newRoomCode() }))}>👥 Together</button>
+              onClick={() => setStudyMode((m) => ({ mode: 'together', room: m.room || newRoomCode() }))}> Together</button>
           </div>
           {studyMode.mode === 'together' ? (
             <div className="cs-shared-box">
@@ -388,12 +388,12 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
               <button type="button" onClick={() => {
                 navigator.clipboard?.writeText(`${window.location.origin}/costudy?studyRoom=${studyMode.room}`);
                 setCopiedInvite(true); setTimeout(() => setCopiedInvite(false), 2000);
-              }}>{copiedInvite ? '✓ copied' : '🔗 invite link'}</button>
+              }}>{copiedInvite ? '✓ copied' : ' invite link'}</button>
               <form onSubmit={(e) => { e.preventDefault(); const c = joinCode.trim().toLowerCase(); if (/^[a-z0-9-]{4,32}$/.test(c)) { setStudyMode({ mode: 'together', room: c }); setJoinCode(''); } }}>
                 <input value={joinCode} onChange={(e) => setJoinCode(e.target.value)} placeholder="join code" aria-label="Join room code" />
                 <button type="submit">Join</button>
               </form>
-              <button type="button" onClick={() => setCurrentView('STUDY_ROOM')}>📹 camera</button>
+              <button type="button" onClick={() => setCurrentView('STUDY_ROOM')}> camera</button>
             </div>
           ) : (
             <span className="cs-mode-note">your progress, your pace — switch to Together and every lesson counts for both</span>
@@ -461,10 +461,10 @@ export default function CoStudyWorld({ onBackToHome, onSelectService, onOpenProf
       </main>
 
       <nav className="cs-mobile-nav" aria-label="CoStudy">
-        <button type="button" className={currentView === 'TREE' ? 'on' : ''} onClick={() => setCurrentView('TREE')}><span>🌳</span>Tree</button>
-        <button type="button" className={currentView === 'CITY_MAP' ? 'on' : ''} onClick={() => setCurrentView('CITY_MAP')}><span>🏙️</span>City</button>
-        <button type="button" onClick={() => setShowCampusModal(true)}><span>🎓</span>Campus</button>
-        <button type="button" className={currentView === 'STUDY_ROOM' ? 'on' : ''} onClick={() => setCurrentView('STUDY_ROOM')}><span>📹</span>Friend</button>
+        <button type="button" className={currentView === 'TREE' ? 'on' : ''} onClick={() => setCurrentView('TREE')}><span aria-hidden="true">○</span>Tree</button>
+        <button type="button" className={currentView === 'CITY_MAP' ? 'on' : ''} onClick={() => setCurrentView('CITY_MAP')}><span aria-hidden="true">○</span>City</button>
+        <button type="button" onClick={() => setShowCampusModal(true)}><span aria-hidden="true">○</span>Campus</button>
+        <button type="button" className={currentView === 'STUDY_ROOM' ? 'on' : ''} onClick={() => setCurrentView('STUDY_ROOM')}><span aria-hidden="true">○</span>Friend</button>
       </nav>
 
       {/* University Campus Modal (B.Tech CSE 1-8 Semesters) */}

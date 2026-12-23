@@ -44,14 +44,14 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom, in
               style={{ '--c': d.color, transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}
               onClick={() => setStage(d.id === 'btech' ? 'btech' : 'tree')}>
               <span className="st-door-frame"><span className="st-knob" /></span>
-              <b>{d.label}</b><small>{d.open ? d.sub : 'growing soon 🌱'}</small>
+              <b>{d.label}</b><small>{d.open ? d.sub : 'growing soon '}</small>
             </button>
           ))}
         </div>
         <div className="st-row">
           {stage === 'btech' && <button className="st-chip" onClick={() => setStage('doors')}>← doors</button>}
-          <button className="st-chip" onClick={onOpenCity}>🏙️ city map</button>
-          <button className="st-chip" onClick={onOpenRoom}>📹 study with friend</button>
+          <button className="st-chip" onClick={onOpenCity}> city map</button>
+          <button className="st-chip" onClick={onOpenRoom}> study with friend</button>
         </div>
       </div>
     );
@@ -66,7 +66,7 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom, in
           <i style={{ width: `${pct}%` }} /><b>{done.size}/{TREE_NODES.length} · {pct}%</b>
         </span>
         {next && <button className="st-chip st-next" onClick={() => setSel(next)}>▶ {next.label.replace('\n', ' ')}</button>}
-        <button className="st-chip" onClick={onOpenRoom}>📹 friend</button>
+        <button className="st-chip" onClick={onOpenRoom}> friend</button>
         <span className="st-zoom" role="group" aria-label="Tree zoom">
           <button type="button" className={zoom === 1 ? 'on' : ''} onClick={() => setZoom(1)}>fit</button>
           <button type="button" className={zoom > 1 ? 'on' : ''} onClick={() => setZoom(1.7)}>zoom +</button>
@@ -99,7 +99,7 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom, in
                 style={{ left: `${(n.x / 1240) * 100}%`, top: `${(n.y / 980) * 100}%`, '--c': BRANCH_COLORS[n.branch] }}
                 onClick={() => setSel(n)}
                 aria-label={`${n.label.replace('\n', ' ')} — ${st}`}>
-                <span>{st === 'done' ? '✓' : st === 'locked' ? '🔒' : '●'}</span>
+                <span>{st === 'done' ? '✓' : st === 'locked' ? '—' : '●'}</span>
                 {n.label.split('\n').map((l) => <b key={l}>{l}</b>)}
               </button>
             );
@@ -112,7 +112,7 @@ export default function StudyTree({ onSelectBuilding, onOpenCity, onOpenRoom, in
           <h2>{sel.label.replace('\n', ' ')}</h2>
           <p>{sel.learn}</p>
           {nodeState(sel, done) === 'locked'
-            ? <p className="st-lock">🔒 first finish: {sel.needs.filter((x) => !done.has(x)).map((x) => byId[x].label.replace('\n', ' ')).join(' + ')}</p>
+            ? <p className="st-lock">— first finish: {sel.needs.filter((x) => !done.has(x)).map((x) => byId[x].label.replace('\n', ' ')).join(' + ')}</p>
             : <>
               {sel.building && <button className="st-go" onClick={() => openLesson(sel)}>▶ start lesson</button>}
               {nodeState(sel, done) !== 'done'
